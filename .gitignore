@@ -1,0 +1,52 @@
+# Xcode
+build/
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.xcworkspace/xcuserdata/
+DerivedData/
+*.xcworkspace/
+
+# Pods
+Pods/
+Podfile.lock
+
+# CocoaPods
+*.podspec.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Debugging
+.lldbinit
+
+# Environment
+.env
+.env.local
+GoogleService-Info.plist
+
+# Firebase
+.plist
+
+# OS
+Thumbs.db
+
+# Project specific
+*.xcarchive/
+*.ipa
+*.app/
+.firebase/

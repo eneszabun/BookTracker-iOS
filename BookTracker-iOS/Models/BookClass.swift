@@ -1,0 +1,56 @@
+import Foundation
+
+struct BookClass: Identifiable, Codable {
+    let id: String
+    let title: String
+    let authors: [String]
+    let description: String
+    let imageLinks: ImageLinks?
+    let averageRating: Double?
+    let language: String
+    let publishedDate: String
+    let pageCount: Int?
+    let isbn: String?
+    let industryIdentifiers: [IndustryIdentifier]?
+    
+    enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case authors
+        case description
+        case imageLinks
+        case averageRating
+        case language
+        case publishedDate
+        case pageCount
+        case isbn
+        case industryIdentifiers
+    }
+}
+
+struct ImageLinks: Codable {
+    let smallThumbnail: String?
+    let thumbnail: String?
+    
+    enum CodingKeys: String, CodingKey {
+        case smallThumbnail
+        case thumbnail
+    }
+}
+
+struct IndustryIdentifier: Codable {
+    let type: String
+    let identifier: String
+}
+
+extension BookClass {
+    var displayImageURL: URL? {
+        if let thumbnail = imageLinks?.thumbnail {
+            return URL(string: thumbnail)
+        }
+        if let smallThumbnail = imageLinks?.smallThumbnail {
+            return URL(string: smallThumbnail)
+        }
+        return nil
+    }
+}
