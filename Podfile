@@ -1,7 +1,5 @@
 platform :ios, '14.0'
 
-project 'BookTracker-iOS/BookTracker-iOS.xcodeproj'
-
 target 'BookTracker-iOS' do
   pod 'Firebase/Core'
   pod 'Firebase/Auth'
