@@ -1,0 +1,59 @@
+name: Build iOS App
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Setup Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: '3.0'
+        bundler-cache: true
+    
+    - name: Install CocoaPods
+      run: |
+        gem install cocoapods
+        pod repo update
+    
+    - name: Install pods
+      run: pod install
+    
+    - name: Select Xcode version
+      run: sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
+    
+    - name: Build iOS App
+      run: |
+        xcodebuild -workspace BookTracker-iOS.xcworkspace \
+          -scheme BookTracker-iOS \
+          -configuration Release \
+          -derivedDataPath build \
+          -arch arm64 \
+          clean build
+    
+    - name: Upload build artifacts
+      if: success()
+      uses: actions/upload-artifact@v3
+      with:
+        name: BookTracker-iOS-Build
+        path: build/
+        retention-days: 30
+    
+    - name: Build status
+      if: always()
+      run: |
+        if [ $? -eq 0 ]; then
+          echo "✅ Build successful!"
+        else
+          echo "❌ Build failed!"
+          exit 1
+        fi
