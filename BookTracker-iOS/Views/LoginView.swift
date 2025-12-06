@@ -10,8 +10,8 @@ struct LoginView: View {
     var body: some View {
         VStack(spacing: 20) {
             Text("Giriş Yap")
-                .font(.title)
-                .fontWeight(.bold)
+                .font(Theme.title())
+                .foregroundColor(Theme.textPrimary)
             
             Spacer()
             
@@ -23,22 +23,24 @@ struct LoginView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding()
-                    .background(Color.blue)
-                    .foregroundColor(.white)
+                    .background(Theme.accentColor)
+                    .foregroundColor(Theme.textPrimary)
                     .cornerRadius(8)
+                    .font(Theme.headline())
                 }
                 .disabled(isLoading)
             }
             
             if let error = errorMessage {
                 Text(error)
-                    .foregroundColor(.red)
-                    .font(.caption)
+                    .foregroundColor(Theme.accentColor)
+                    .font(Theme.caption())
             }
             
             Spacer()
         }
         .padding()
+        .background(Theme.backgroundColor.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
     }
     

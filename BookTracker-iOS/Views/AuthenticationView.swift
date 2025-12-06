@@ -8,15 +8,15 @@ struct AuthenticationView: View {
             VStack(spacing: 20) {
                 Image(systemName: "books.vertical.fill")
                     .font(.system(size: 60))
-                    .foregroundColor(.accentColor)
+                    .foregroundColor(Theme.accentColor)
                 
                 Text("BookTracker")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
+                    .font(Theme.largeTitle())
+                    .foregroundColor(Theme.textPrimary)
                 
                 Text("Kitap kütüphanenizi yönetin")
-                    .font(.body)
-                    .foregroundColor(.gray)
+                    .font(Theme.body())
+                    .foregroundColor(Theme.textSecondary)
                 
                 Spacer()
                 
@@ -24,12 +24,14 @@ struct AuthenticationView: View {
                     Text("Giriş Yap")
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(Color.accentColor)
+                        .background(Theme.accentColor)
                         .foregroundColor(.white)
                         .cornerRadius(8)
+                        .font(Theme.headline())
                 }
             }
             .padding()
+            .background(Theme.backgroundColor.ignoresSafeArea())
         }
     }
 }
