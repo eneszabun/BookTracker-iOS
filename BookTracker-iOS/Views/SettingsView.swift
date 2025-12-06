@@ -6,7 +6,7 @@ struct SettingsView: View {
     @State private var showLogoutAlert = false
     
     var body: some View {
-        NavigationStack {
+        NavigationView {
             VStack {
                 List {
                     Section("Uygulama Ayarları") {

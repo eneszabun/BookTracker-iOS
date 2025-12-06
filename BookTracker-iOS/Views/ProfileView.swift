@@ -5,7 +5,7 @@ struct ProfileView: View {
     @StateObject private var viewModel = ProfileViewModel()
     
     var body: some View {
-        NavigationStack {
+        NavigationView {
             VStack(spacing: 20) {
                 // Profil Resmi
                 if let imageURL = viewModel.profileImageURL {

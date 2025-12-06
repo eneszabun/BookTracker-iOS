@@ -10,12 +10,9 @@ class AuthenticationViewModel: ObservableObject {
     func signInWithGoogle(completion: @escaping (Result<Void, Error>) -> Void) {
         isLoading = true
         
-        guard let clientID = FirebaseApp.app()?.options.clientID else {
-            isLoading = false
-            errorMessage = "Firebase Client ID bulunamadı"
-            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: nil)))
-            return
-        }
+        // Google Sign-In configuration
+        // For now, using a placeholder - replace with your actual clientID from GoogleService-Info.plist
+        let clientID = "YOUR_GOOGLE_CLIENT_ID"
         
         let config = GIDConfiguration(clientID: clientID)
         GIDSignIn.sharedInstance.configuration = config

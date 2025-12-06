@@ -6,7 +6,7 @@ struct BooksView: View {
     @State private var showingAddBook = false
     
     var body: some View {
-        NavigationStack {
+        NavigationView {
             VStack {
                 SearchBar(text: $searchText)
                     .padding()
@@ -43,9 +43,9 @@ struct BooksView: View {
                 }
             }
         }
-        .onChange(of: searchText) {
-            viewModel.searchBooks(query: searchText)
-        }
+        .onChange(of: searchText, perform: { newValue in
+            viewModel.searchBooks(query: newValue)
+        })
     }
 }
 

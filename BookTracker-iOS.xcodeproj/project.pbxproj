@@ -8,13 +8,65 @@
 
 /* Begin PBXBuildFile section */
 		023C7FA71FD6801A733DEF3D /* libPods-BookTracker-iOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 54F41C3C99333E6F8B544383 /* libPods-BookTracker-iOS.a */; };
+		0517DB531CAD49D5B1D89070 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E40730DFFCB2498899FDCF29 /* ProfileView.swift */; };
+		0FC2B4EA7A3541B28CB80B81 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F638D08A08C4F56B3323944 /* Constants.swift */; };
+		14FAA268BDBB4C4C936B750C /* CurrentUser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E7515D09B604F2F8C75CB45 /* CurrentUser.swift */; };
+		1F11868B7DAA405688EED566 /* AuthenticationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06CA497B456140859985BBCE /* AuthenticationViewModel.swift */; };
+		210FF39367164734884D9DBD /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7264033CB3EC443F8B4F9DA5 /* SettingsView.swift */; };
+		3858C6C9DE894031AF501A1E /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFA5E56672DB49FDA7D39285 /* RootView.swift */; };
+		4350684170DE45668D2D147E /* UserSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB41CC4EC58B4CFF899E851C /* UserSessionManager.swift */; };
+		4460AA6AC17CA5C8D815B2BC /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 8873E1BAFB4D39D747577E1A /* GoogleService-Info.plist */; };
+		4FF48C55DB094B52A7D89DE7 /* BookViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7A1B0436884FCEB90E4BD3 /* BookViewModel.swift */; };
+		5E69CE82BFCB4A789B556811 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2FACD6CF5A404384D20A56 /* AppDelegate.swift */; };
+		65CF7862BEE54F8FA46BA08C /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 758161F2CA4B48B39E4EABE7 /* LoginView.swift */; };
+		67F1C13292E444748D2E3553 /* FirebaseAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3FE53D4E80A4166954270BD /* FirebaseAuthService.swift */; };
+		6C0DB6077F0242009D563610 /* AuthenticationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65555A94422D4504A733DF03 /* AuthenticationView.swift */; };
+		73A911C243B14F5991477855 /* BookCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED32118F44BA4353BA956C79 /* BookCardView.swift */; };
+		85B6DEBB54BF454B9192C09A /* BookClass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93418C2CDB714B8D88FEE9F5 /* BookClass.swift */; };
+		8D9D26D89D734710AD9BFB45 /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF764489F164ACF85602614 /* Extensions.swift */; };
+		93EFBACCCE5D438D9147ADE8 /* SearchBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7ABF92BD02F4D7789E54123 /* SearchBar.swift */; };
+		A0D74299411A4DEB9A99F806 /* ProfileViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C3A8BBF59F41AEB0379F2A /* ProfileViewModel.swift */; };
+		A9E942D452034D3EA4503E0C /* FirestoreService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 441C0DA2566344A88A123CE0 /* FirestoreService.swift */; };
+		C8267777BB5D406BBE67A6D8 /* WantToReadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20472F16FC8942869A6DB340 /* WantToReadView.swift */; };
+		CA4BEA156D5E431E942056B2 /* GoogleBooksService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E324340C0F7142FC9DDB54AD /* GoogleBooksService.swift */; };
+		CFE61C73A0E64ADF845A24E8 /* BooksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 458C28DA0FCB4A5898088677 /* BooksView.swift */; };
+		E6E33D1DA235491FB46E35F2 /* UserProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBCE1AF9B93F42ABB6C06812 /* UserProfile.swift */; };
+		F9C0675C2D5F4597AB512E6C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 310E52E5446D487FBD5FFD20 /* HomeView.swift */; };
+		FB51E22D2B6C45EDBA912856 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84D16A2F66A42C3B12DECFE /* Theme.swift */; };
+		FE8774C7C9B54E02A43FB6B5 /* BookTrackerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 750BE7D9D5E74C65AEE98366 /* BookTrackerApp.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0000000000000006000000000000000E /* BookTracker-iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "BookTracker-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		06CA497B456140859985BBCE /* AuthenticationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/AuthenticationViewModel.swift; sourceTree = "<group>"; };
+		20472F16FC8942869A6DB340 /* WantToReadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/WantToReadView.swift; sourceTree = "<group>"; };
+		2F7A1B0436884FCEB90E4BD3 /* BookViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/BookViewModel.swift; sourceTree = "<group>"; };
+		310E52E5446D487FBD5FFD20 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/HomeView.swift; sourceTree = "<group>"; };
+		441C0DA2566344A88A123CE0 /* FirestoreService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FirestoreService.swift; sourceTree = "<group>"; };
+		458C28DA0FCB4A5898088677 /* BooksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/BooksView.swift; sourceTree = "<group>"; };
+		4F638D08A08C4F56B3323944 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Constants.swift; sourceTree = "<group>"; };
 		54F41C3C99333E6F8B544383 /* libPods-BookTracker-iOS.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-BookTracker-iOS.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		65555A94422D4504A733DF03 /* AuthenticationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/AuthenticationView.swift; sourceTree = "<group>"; };
+		7264033CB3EC443F8B4F9DA5 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/SettingsView.swift; sourceTree = "<group>"; };
+		750BE7D9D5E74C65AEE98366 /* BookTrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/BookTrackerApp.swift; sourceTree = "<group>"; };
+		758161F2CA4B48B39E4EABE7 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/LoginView.swift; sourceTree = "<group>"; };
 		7C0BE84497AE84F1106D70A3 /* Pods-BookTracker-iOS.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-BookTracker-iOS.release.xcconfig"; path = "Target Support Files/Pods-BookTracker-iOS/Pods-BookTracker-iOS.release.xcconfig"; sourceTree = "<group>"; };
+		7E2FACD6CF5A404384D20A56 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AppDelegate.swift; sourceTree = "<group>"; };
+		7E7515D09B604F2F8C75CB45 /* CurrentUser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/CurrentUser.swift; sourceTree = "<group>"; };
+		8873E1BAFB4D39D747577E1A /* GoogleService-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "BookTracker-iOS/GoogleService-Info.plist"; sourceTree = "<group>"; };
+		8FF764489F164ACF85602614 /* Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Extensions.swift; sourceTree = "<group>"; };
+		93418C2CDB714B8D88FEE9F5 /* BookClass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/BookClass.swift; sourceTree = "<group>"; };
+		A84D16A2F66A42C3B12DECFE /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Theme.swift; sourceTree = "<group>"; };
+		AB41CC4EC58B4CFF899E851C /* UserSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Managers/UserSessionManager.swift; sourceTree = "<group>"; };
+		BFA5E56672DB49FDA7D39285 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/RootView.swift; sourceTree = "<group>"; };
+		C3FE53D4E80A4166954270BD /* FirebaseAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FirebaseAuthService.swift; sourceTree = "<group>"; };
+		E324340C0F7142FC9DDB54AD /* GoogleBooksService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/GoogleBooksService.swift; sourceTree = "<group>"; };
+		E40730DFFCB2498899FDCF29 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/ProfileView.swift; sourceTree = "<group>"; };
+		E5C3A8BBF59F41AEB0379F2A /* ProfileViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/ProfileViewModel.swift; sourceTree = "<group>"; };
+		EBCE1AF9B93F42ABB6C06812 /* UserProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/UserProfile.swift; sourceTree = "<group>"; };
+		ED32118F44BA4353BA956C79 /* BookCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/BookCardView.swift; sourceTree = "<group>"; };
 		F416BDC0F73C74F64E6CE73B /* Pods-BookTracker-iOS.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-BookTracker-iOS.debug.xcconfig"; path = "Target Support Files/Pods-BookTracker-iOS/Pods-BookTracker-iOS.debug.xcconfig"; sourceTree = "<group>"; };
+		F7ABF92BD02F4D7789E54123 /* SearchBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/SearchBar.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -32,11 +84,45 @@
 		0000000000000005000000000000000E = {
 			isa = PBXGroup;
 			children = (
+				AA5555555555555555555555 /* BookTracker-iOS */,
 				E41151CB105F1393BA2D7931 /* Products */,
 				F03353B8B97CB77EC0B8630A /* Pods */,
 				B55E8695010B53F9CF23A293 /* Frameworks */,
+				8873E1BAFB4D39D747577E1A /* GoogleService-Info.plist */,
 			);
 			sourceTree = "<group>";
+		};
+		AA5555555555555555555555 /* BookTracker-iOS */ = {
+			isa = PBXGroup;
+			children = (
+				7E2FACD6CF5A404384D20A56 /* AppDelegate.swift */,
+				65555A94422D4504A733DF03 /* AuthenticationView.swift */,
+				06CA497B456140859985BBCE /* AuthenticationViewModel.swift */,
+				ED32118F44BA4353BA956C79 /* BookCardView.swift */,
+				93418C2CDB714B8D88FEE9F5 /* BookClass.swift */,
+				750BE7D9D5E74C65AEE98366 /* BookTrackerApp.swift */,
+				2F7A1B0436884FCEB90E4BD3 /* BookViewModel.swift */,
+				458C28DA0FCB4A5898088677 /* BooksView.swift */,
+				4F638D08A08C4F56B3323944 /* Constants.swift */,
+				7E7515D09B604F2F8C75CB45 /* CurrentUser.swift */,
+				8FF764489F164ACF85602614 /* Extensions.swift */,
+				C3FE53D4E80A4166954270BD /* FirebaseAuthService.swift */,
+				441C0DA2566344A88A123CE0 /* FirestoreService.swift */,
+				E324340C0F7142FC9DDB54AD /* GoogleBooksService.swift */,
+				310E52E5446D487FBD5FFD20 /* HomeView.swift */,
+				758161F2CA4B48B39E4EABE7 /* LoginView.swift */,
+				E40730DFFCB2498899FDCF29 /* ProfileView.swift */,
+				E5C3A8BBF59F41AEB0379F2A /* ProfileViewModel.swift */,
+				BFA5E56672DB49FDA7D39285 /* RootView.swift */,
+				F7ABF92BD02F4D7789E54123 /* SearchBar.swift */,
+				7264033CB3EC443F8B4F9DA5 /* SettingsView.swift */,
+				A84D16A2F66A42C3B12DECFE /* Theme.swift */,
+				EBCE1AF9B93F42ABB6C06812 /* UserProfile.swift */,
+				AB41CC4EC58B4CFF899E851C /* UserSessionManager.swift */,
+				20472F16FC8942869A6DB340 /* WantToReadView.swift */,
+			);
+			path = "BookTracker-iOS";
+			sourceTree = SOURCE_ROOT;
 		};
 		B55E8695010B53F9CF23A293 /* Frameworks */ = {
 			isa = PBXGroup;
@@ -49,6 +135,7 @@
 		E41151CB105F1393BA2D7931 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				0000000000000006000000000000000E /* BookTracker-iOS.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -71,8 +158,10 @@
 			buildConfigurationList = 0000000000000003000000000000000E /* Build configuration list for PBXNativeTarget "BookTracker-iOS" */;
 			buildPhases = (
 				3359BE4865901CBE3DD4AE04 /* [CP] Check Pods Manifest.lock */,
+				AA7777777777777777777777 /* Sources */,
 				ABFF64BAE70028440E02CBC9 /* Frameworks */,
 				F7DDC9984CDB07FE80567297 /* [CP] Copy Pods Resources */,
+				B13A539788B8D36A5CDBD476 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -114,6 +203,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B13A539788B8D36A5CDBD476 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4460AA6AC17CA5C8D815B2BC /* GoogleService-Info.plist in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		3359BE4865901CBE3DD4AE04 /* [CP] Check Pods Manifest.lock */ = {
@@ -157,15 +257,51 @@
 		};
 /* End PBXShellScriptBuildPhase section */
 
+/* Begin PBXSourcesBuildPhase section */
+		AA7777777777777777777777 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E69CE82BFCB4A789B556811 /* AppDelegate.swift in Sources */,
+				6C0DB6077F0242009D563610 /* AuthenticationView.swift in Sources */,
+				1F11868B7DAA405688EED566 /* AuthenticationViewModel.swift in Sources */,
+				73A911C243B14F5991477855 /* BookCardView.swift in Sources */,
+				85B6DEBB54BF454B9192C09A /* BookClass.swift in Sources */,
+				FE8774C7C9B54E02A43FB6B5 /* BookTrackerApp.swift in Sources */,
+				4FF48C55DB094B52A7D89DE7 /* BookViewModel.swift in Sources */,
+				CFE61C73A0E64ADF845A24E8 /* BooksView.swift in Sources */,
+				0FC2B4EA7A3541B28CB80B81 /* Constants.swift in Sources */,
+				14FAA268BDBB4C4C936B750C /* CurrentUser.swift in Sources */,
+				8D9D26D89D734710AD9BFB45 /* Extensions.swift in Sources */,
+				67F1C13292E444748D2E3553 /* FirebaseAuthService.swift in Sources */,
+				A9E942D452034D3EA4503E0C /* FirestoreService.swift in Sources */,
+				CA4BEA156D5E431E942056B2 /* GoogleBooksService.swift in Sources */,
+				F9C0675C2D5F4597AB512E6C /* HomeView.swift in Sources */,
+				65CF7862BEE54F8FA46BA08C /* LoginView.swift in Sources */,
+				0517DB531CAD49D5B1D89070 /* ProfileView.swift in Sources */,
+				A0D74299411A4DEB9A99F806 /* ProfileViewModel.swift in Sources */,
+				3858C6C9DE894031AF501A1E /* RootView.swift in Sources */,
+				93EFBACCCE5D438D9147ADE8 /* SearchBar.swift in Sources */,
+				210FF39367164734884D9DBD /* SettingsView.swift in Sources */,
+				FB51E22D2B6C45EDBA912856 /* Theme.swift in Sources */,
+				E6E33D1DA235491FB46E35F2 /* UserProfile.swift in Sources */,
+				4350684170DE45668D2D147E /* UserSessionManager.swift in Sources */,
+				C8267777BB5D406BBE67A6D8 /* WantToReadView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
 /* Begin XCBuildConfiguration section */
 		0000000000000007000000000000000E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = F416BDC0F73C74F64E6CE73B /* Pods-BookTracker-iOS.debug.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.example.BookTracker-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -178,10 +314,11 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7C0BE84497AE84F1106D70A3 /* Pods-BookTracker-iOS.release.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.example.BookTracker-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -200,7 +337,6 @@
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
-				CLANG_WARN_ASSIGN_DEFAULT_VALUES = YES;
 				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
 				CLANG_WARN_COMMA = YES;
@@ -218,53 +354,37 @@
 				CLANG_WARN_IMPLICIT_SIGN_CONVERSION = YES;
 				CLANG_WARN_INFINITE_RECURSION = YES;
 				CLANG_WARN_INT_CONVERSION = YES;
-				CLANG_WARN_OBJC_EXPLICIT_ATOMIC_BUILTINS = YES;
 				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
-				CLANG_WARN_OBJC_INTERFACE_IVARS = YES;
 				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
-				CLANG_WARN_OBJC_METHOD_USAGE = YES;
 				CLANG_WARN_OBJC_REPEATED_USE_OF_WEAK = YES;
 				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
 				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
 				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
 				CLANG_WARN_SEMICOLON_BEFORE_METHOD_BODY = YES;
 				CLANG_WARN_STRICT_PROTOTYPES = YES;
-				CLANG_WARN_SUSPICIOUS_IMPLICIT_CONVERSION = YES;
 				CLANG_WARN_SUSPICIOUS_MOVE = YES;
 				CLANG_WARN_SUSPICIOUS_MOVES = YES;
 				CLANG_WARN_UNDECLARED_SELECTOR = YES;
 				CLANG_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				CLANG_WARN_UNKNOWN_PRAGMAS = YES;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
-				CLANG_WARN_UNSAFE_BUFFER_USAGE = YES;
 				CLANG_WARN_UNUSED_FUNCTION = YES;
 				CLANG_WARN_UNUSED_LABEL = YES;
 				CLANG_WARN_UNUSED_PARAMETER = YES;
 				CLANG_WARN_UNUSED_VARIABLE = YES;
-				CLANG_WARN_USER_GENERATED_WARNINGS = YES;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
-				GCC_WARN_ABOUT_MISSING_NEWLINE = YES;
 				GCC_WARN_ABOUT_MISSING_PROTOTYPES = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
-				GCC_WARN_HIDDEN_VIRTUAL_FUNCTIONS = YES;
-				GCC_WARN_INITIALIZER_NOT_FULLY_BRACKETED = YES;
-				GCC_WARN_MISSING_PARENTHESES = YES;
-				GCC_WARN_MULTIPLE_DEFINITION_TYPES_FOR_SELECTOR = YES;
-				GCC_WARN_NON_VIRTUAL_DESTRUCTOR = YES;
-				GCC_WARN_SHADOW = YES;
-				GCC_WARN_SIGN_COMPARE = YES;
-				GCC_WARN_STRICT_SELECTOR_MATCH = YES;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
-				GCC_WARN_UNKNOWN_PRAGMAS = YES;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_LABEL = YES;
 				GCC_WARN_UNUSED_PARAMETER = YES;
-				GCC_WARN_UNUSED_VALUE = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MACOSX_DEPLOYMENT_TARGET = 12.6;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -283,7 +403,6 @@
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
-				CLANG_WARN_ASSIGN_DEFAULT_VALUES = YES;
 				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
 				CLANG_WARN_COMMA = YES;
@@ -301,52 +420,26 @@
 				CLANG_WARN_IMPLICIT_SIGN_CONVERSION = YES;
 				CLANG_WARN_INFINITE_RECURSION = YES;
 				CLANG_WARN_INT_CONVERSION = YES;
-				CLANG_WARN_OBJC_EXPLICIT_ATOMIC_BUILTINS = YES;
 				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
-				CLANG_WARN_OBJC_INTERFACE_IVARS = YES;
 				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
-				CLANG_WARN_OBJC_METHOD_USAGE = YES;
 				CLANG_WARN_OBJC_REPEATED_USE_OF_WEAK = YES;
 				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
 				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
 				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
 				CLANG_WARN_SEMICOLON_BEFORE_METHOD_BODY = YES;
 				CLANG_WARN_STRICT_PROTOTYPES = YES;
-				CLANG_WARN_SUSPICIOUS_IMPLICIT_CONVERSION = YES;
 				CLANG_WARN_SUSPICIOUS_MOVE = YES;
 				CLANG_WARN_SUSPICIOUS_MOVES = YES;
 				CLANG_WARN_UNDECLARED_SELECTOR = YES;
 				CLANG_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				CLANG_WARN_UNKNOWN_PRAGMAS = YES;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
-				CLANG_WARN_UNSAFE_BUFFER_USAGE = YES;
 				CLANG_WARN_UNUSED_FUNCTION = YES;
 				CLANG_WARN_UNUSED_LABEL = YES;
 				CLANG_WARN_UNUSED_PARAMETER = YES;
 				CLANG_WARN_UNUSED_VARIABLE = YES;
-				CLANG_WARN_USER_GENERATED_WARNINGS = YES;
-				GCC_NO_COMMON_BLOCKS = YES;
-				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
-				GCC_WARN_ABOUT_MISSING_NEWLINE = YES;
-				GCC_WARN_ABOUT_MISSING_PROTOTYPES = YES;
-				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
-				GCC_WARN_HIDDEN_VIRTUAL_FUNCTIONS = YES;
-				GCC_WARN_INITIALIZER_NOT_FULLY_BRACKETED = YES;
-				GCC_WARN_MISSING_PARENTHESES = YES;
-				GCC_WARN_MULTIPLE_DEFINITION_TYPES_FOR_SELECTOR = YES;
-				GCC_WARN_NON_VIRTUAL_DESTRUCTOR = YES;
-				GCC_WARN_SHADOW = YES;
-				GCC_WARN_SIGN_COMPARE = YES;
-				GCC_WARN_STRICT_SELECTOR_MATCH = YES;
-				GCC_WARN_UNDECLARED_SELECTOR = YES;
-				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
-				GCC_WARN_UNKNOWN_PRAGMAS = YES;
-				GCC_WARN_UNUSED_FUNCTION = YES;
-				GCC_WARN_UNUSED_LABEL = YES;
-				GCC_WARN_UNUSED_PARAMETER = YES;
-				GCC_WARN_UNUSED_VALUE = YES;
-				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				VALIDATE_PRODUCT = YES;

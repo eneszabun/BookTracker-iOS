@@ -1,5 +1,4 @@
 import SwiftUI
-import Firebase
 
 @main
 struct BookTrackerApp: App {

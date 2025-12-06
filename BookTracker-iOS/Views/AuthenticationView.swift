@@ -4,7 +4,7 @@ struct AuthenticationView: View {
     @State private var showLoginView = false
     
     var body: some View {
-        NavigationStack {
+        NavigationView {
             VStack(spacing: 20) {
                 Image(systemName: "books.vertical.fill")
                     .font(.system(size: 60))

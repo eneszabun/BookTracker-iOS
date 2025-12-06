@@ -59,8 +59,8 @@ struct BookCardView: View {
             }
             
             // Açıklama
-            if let description = book.description, !description.isEmpty {
-                Text(description)
+            if !book.description.isEmpty {
+                Text(book.description)
                     .font(.caption)
                     .foregroundColor(.gray)
                     .lineLimit(2)

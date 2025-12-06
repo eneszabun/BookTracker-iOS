@@ -1,5 +1,4 @@
 import SwiftUI
-import Firebase
 import GoogleSignIn
 
 struct LoginView: View {

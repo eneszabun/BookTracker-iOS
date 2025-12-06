@@ -1,6 +1,6 @@
 import UIKit
-import Firebase
 import GoogleSignIn
+import FirebaseCore
 
 class AppDelegate: UIResponder, UIApplicationDelegate {
     
@@ -8,10 +8,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        
-        // Firebase Yapılandırması
         FirebaseApp.configure()
-        
         return true
     }
     

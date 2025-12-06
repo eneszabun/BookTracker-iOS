@@ -5,7 +5,7 @@ struct WantToReadView: View {
     @State private var searchText = ""
     
     var body: some View {
-        NavigationStack {
+        NavigationView {
             VStack {
                 SearchBar(text: $searchText)
                     .padding()
