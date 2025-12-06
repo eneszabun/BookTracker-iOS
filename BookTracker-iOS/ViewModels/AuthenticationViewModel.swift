@@ -10,9 +10,15 @@ class AuthenticationViewModel: ObservableObject {
     func signInWithGoogle(completion: @escaping (Result<Void, Error>) -> Void) {
         isLoading = true
         
-        // Google Sign-In configuration
-        // For now, using a placeholder - replace with your actual clientID from GoogleService-Info.plist
-        let clientID = "YOUR_GOOGLE_CLIENT_ID"
+        // Google Sign-In configuration - read from GoogleService-Info.plist
+        guard let googleServicePlist = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
+              let googleServiceDict = NSDictionary(contentsOfFile: googleServicePlist) as? [String: Any],
+              let clientID = googleServiceDict["CLIENT_ID"] as? String else {
+            isLoading = false
+            errorMessage = "GoogleService-Info.plist dosyası bulunamadı veya CLIENT_ID eksik"
+            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: errorMessage ?? ""])))
+            return
+        }
         
         let config = GIDConfiguration(clientID: clientID)
         GIDSignIn.sharedInstance.configuration = config
