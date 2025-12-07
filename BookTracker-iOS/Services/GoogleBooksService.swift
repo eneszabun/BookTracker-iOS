@@ -1,12 +1,27 @@
 import Foundation
 
 class GoogleBooksService {
-    private let baseURL = "https://www.googleapis.com/books/v1/volumes"
-    private let apiKey = "YOUR_GOOGLE_BOOKS_API_KEY" // Config'den al
+    private let baseURL = "\(Constants.API.googleBooksBaseURL)/volumes"
+    private let apiKey = Constants.API.googleBooksAPIKey
     
     func searchBooks(query: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {
-        let encodedQuery = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        let urlString = "\(baseURL)?q=\(encodedQuery)&key=\(apiKey)&maxResults=40"
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let encodedQuery = trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        guard !encodedQuery.isEmpty else {
+            completion(.success([]))
+            return
+        }
+        
+        let apiKeyQuery: String = {
+            let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Google Books çalışsın diye placeholder/boş anahtarla gönderme
+            if key.isEmpty || key.contains("YOUR") {
+                return ""
+            }
+            return "&key=\(key)"
+        }()
+        
+        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=40"
         
         guard let url = URL(string: urlString) else {
             completion(.failure(NSError(domain: "URLError", code: -1, userInfo: nil)))
@@ -16,6 +31,12 @@ class GoogleBooksService {
         URLSession.shared.dataTask(with: url) { data, response, error in
             if let error = error {
                 completion(.failure(error))
+                return
+            }
+            
+            if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
+                let message = HTTPURLResponse.localizedString(forStatusCode: httpResponse.statusCode)
+                completion(.failure(NSError(domain: "HTTPError", code: httpResponse.statusCode, userInfo: [NSLocalizedDescriptionKey: message])))
                 return
             }
             

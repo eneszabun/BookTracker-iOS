@@ -45,11 +45,12 @@ struct IndustryIdentifier: Codable {
 
 extension BookClass {
     var displayImageURL: URL? {
+        // Google Books bazen http döner, ATS için https'e yükselt
         if let thumbnail = imageLinks?.thumbnail {
-            return URL(string: thumbnail)
+            return URL(string: thumbnail.replacingOccurrences(of: "http://", with: "https://"))
         }
         if let smallThumbnail = imageLinks?.smallThumbnail {
-            return URL(string: smallThumbnail)
+            return URL(string: smallThumbnail.replacingOccurrences(of: "http://", with: "https://"))
         }
         return nil
     }

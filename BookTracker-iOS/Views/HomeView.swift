@@ -30,6 +30,8 @@ struct HomeView: View {
                 }
                 .tag(3)
         }
+        .background(Theme.backgroundColor.ignoresSafeArea())
+        .tint(Theme.accentColor)
     }
 }
 

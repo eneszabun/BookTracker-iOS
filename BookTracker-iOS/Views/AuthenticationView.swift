@@ -6,12 +6,25 @@ struct AuthenticationView: View {
     var body: some View {
         NavigationView {
             VStack(spacing: 20) {
-                Image(systemName: "books.vertical.fill")
-                    .font(.system(size: 60))
-                    .foregroundColor(Theme.accentColor)
+                ZStack {
+                    Circle()
+                        .fill(Theme.accentColor.opacity(0.12))
+                        .frame(width: 150, height: 150)
+                        .shadow(color: Theme.accentColor.opacity(0.15), radius: 10, x: 0, y: 8)
+                    
+                    Image("AppLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 120, height: 120)
+                        .clipShape(Circle())
+                        .overlay(
+                            Circle()
+                                .stroke(Theme.accentColor.opacity(0.35), lineWidth: 4)
+                        )
+                }
                 
                 Text("BookTracker")
-                    .font(Theme.largeTitle())
+                    .font(.system(size: 36, weight: .bold))
                     .foregroundColor(Theme.textPrimary)
                 
                 Text("Kitap kütüphanenizi yönetin")
@@ -24,9 +37,13 @@ struct AuthenticationView: View {
                     Text("Giriş Yap")
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(Theme.accentColor)
-                        .foregroundColor(.white)
+                        .background(Theme.buttonBackground)
+                        .foregroundColor(Theme.buttonText)
                         .cornerRadius(8)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(Theme.buttonBorder, lineWidth: 1)
+                        )
                         .font(Theme.headline())
                 }
             }

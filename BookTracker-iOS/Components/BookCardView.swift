@@ -30,19 +30,21 @@ struct BookCardView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(book.title)
                         .font(.headline)
+                        .foregroundColor(Theme.buttonText)
                         .lineLimit(2)
                     
                     Text(book.authors.joined(separator: ", "))
                         .font(.caption)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Theme.buttonText.opacity(0.7))
                         .lineLimit(1)
                     
                     if let rating = book.averageRating {
                         HStack(spacing: 4) {
                             Image(systemName: "star.fill")
-                                .foregroundColor(.yellow)
+                                .foregroundColor(Theme.accentColor)
                             Text(String(format: "%.1f", rating))
                                 .font(.caption)
+                                .foregroundColor(Theme.buttonText)
                         }
                     }
                     
@@ -54,7 +56,7 @@ struct BookCardView: View {
                 // Bookmark Butonu
                 Button(action: { isBookmarked.toggle() }) {
                     Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
-                        .foregroundColor(.accentColor)
+                        .foregroundColor(Theme.accentColor)
                 }
             }
             
@@ -62,14 +64,18 @@ struct BookCardView: View {
             if !book.description.isEmpty {
                 Text(book.description)
                     .font(.caption)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Theme.buttonText.opacity(0.7))
                     .lineLimit(2)
             }
         }
         .padding()
-        .background(Color(.systemBackground))
+        .background(Theme.cardBackground)
         .cornerRadius(8)
-        .shadow(radius: 2)
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Theme.buttonBorder, lineWidth: 1)
+        )
+        .shadow(color: Theme.buttonBorder.opacity(0.4), radius: 3, x: 0, y: 2)
     }
 }
 

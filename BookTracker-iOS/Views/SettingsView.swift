@@ -8,22 +8,13 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             VStack {
-                List {
-                    Section("Uygulama Ayarları") {
-                        HStack {
-                            Text("Versiyon")
-                            Spacer()
-                            Text("1.0.0")
-                                .foregroundColor(.gray)
-                        }
-                    }
-                    
-                    Section("Hesap") {
-                        Button(role: .destructive) {
-                            showLogoutAlert = true
-                        } label: {
-                            Text("Çıkış Yap")
-                        }
+                Group {
+                    if #available(iOS 16.0, *) {
+                        listContent
+                            .scrollContentBackground(.hidden)
+                    } else {
+                        listContent
+                            .background(Theme.backgroundColor)
                     }
                 }
             }
@@ -36,7 +27,34 @@ struct SettingsView: View {
             } message: {
                 Text("Emin misiniz?")
             }
+            .background(Theme.backgroundColor.ignoresSafeArea())
         }
+        .tint(Theme.accentColor)
+    }
+    
+    @ViewBuilder
+    private var listContent: some View {
+        List {
+            Section("Uygulama Ayarları") {
+                HStack {
+                    Text("Versiyon")
+                        .foregroundColor(Theme.textPrimary)
+                    Spacer()
+                    Text("1.0.0")
+                        .foregroundColor(Theme.textSecondary)
+                }
+            }
+            
+            Section("Hesap") {
+                Button(role: .destructive, action: {
+                    showLogoutAlert = true
+                }) {
+                    Text("Çıkış Yap")
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .listRowBackground(Theme.buttonBackground)
     }
 }
 

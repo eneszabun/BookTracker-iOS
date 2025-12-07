@@ -12,10 +12,12 @@ class BookViewModel: ObservableObject {
     func searchBooks(query: String) {
         guard !query.isEmpty else {
             books = []
+            errorMessage = nil
             return
         }
         
         isLoading = true
+        errorMessage = nil
         googleBooksService.searchBooks(query: query) { [weak self] result in
             DispatchQueue.main.async {
                 self?.isLoading = false
@@ -23,6 +25,7 @@ class BookViewModel: ObservableObject {
                 case .success(let books):
                     self?.books = books
                 case .failure(let error):
+                    self?.books = []
                     self?.errorMessage = error.localizedDescription
                 }
             }
@@ -31,11 +34,13 @@ class BookViewModel: ObservableObject {
     
     func addBook(_ book: BookClass) {
         firestoreService.addBook(book) { [weak self] result in
-            switch result {
-            case .success:
-                self?.books.append(book)
-            case .failure(let error):
-                self?.errorMessage = error.localizedDescription
+            DispatchQueue.main.async {
+                switch result {
+                case .success:
+                    self?.books.append(book)
+                case .failure(let error):
+                    self?.errorMessage = error.localizedDescription
+                }
             }
         }
     }

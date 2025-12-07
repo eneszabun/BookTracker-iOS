@@ -41,10 +41,11 @@ struct ProfileView: View {
                     Text(viewModel.userName)
                         .font(.title2)
                         .fontWeight(.bold)
+                        .foregroundColor(Theme.textPrimary)
                     
                     Text(viewModel.email)
                         .font(.body)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Theme.textSecondary)
                 }
                 
                 // İstatistikler
@@ -53,25 +54,32 @@ struct ProfileView: View {
                         Text("\(viewModel.booksCount)")
                             .font(.title2)
                             .fontWeight(.bold)
+                            .foregroundColor(Theme.buttonText)
                         Text("Kitap")
                             .font(.caption)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Theme.buttonText.opacity(0.7))
                     }
                     
                     Divider()
+                        .background(Theme.buttonBorder)
                     
                     VStack(spacing: 4) {
                         Text("\(viewModel.wantToReadCount)")
                             .font(.title2)
                             .fontWeight(.bold)
+                            .foregroundColor(Theme.buttonText)
                         Text("Okunacak")
                             .font(.caption)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Theme.buttonText.opacity(0.7))
                     }
                 }
                 .padding()
-                .background(Color.gray.opacity(0.1))
+                .background(Theme.buttonBackground)
                 .cornerRadius(8)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Theme.buttonBorder, lineWidth: 1)
+                )
                 
                 Spacer()
             }
@@ -80,7 +88,10 @@ struct ProfileView: View {
             .onAppear {
                 viewModel.loadProfile()
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.backgroundColor.ignoresSafeArea())
         }
+        .tint(Theme.accentColor)
     }
 }
 

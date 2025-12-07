@@ -14,9 +14,9 @@ struct WantToReadView: View {
                     VStack {
                         Image(systemName: "bookmark")
                             .font(.system(size: 40))
-                            .foregroundColor(.gray)
+                            .foregroundColor(Theme.accentColor)
                         Text("Okunmak istenen kitap yok")
-                            .foregroundColor(.gray)
+                            .foregroundColor(Theme.textSecondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 } else {
@@ -28,13 +28,17 @@ struct WantToReadView: View {
                         }
                         .padding()
                     }
+                    .background(Theme.backgroundColor)
                 }
             }
             .navigationTitle("Okunacaklar")
             .onAppear {
                 viewModel.loadWantToReadBooks()
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.backgroundColor.ignoresSafeArea())
         }
+        .tint(Theme.accentColor)
     }
 }
 

@@ -3,7 +3,7 @@ import Foundation
 struct Constants {
     struct API {
         static let googleBooksBaseURL = "https://www.googleapis.com/books/v1"
-        static let googleBooksAPIKey = "YOUR_API_KEY_HERE"
+        static let googleBooksAPIKey = "AIzaSyCimrjgWsbKwlTsfaoQR3xOGEv9meiyPx0"
     }
     
     struct Firestore {

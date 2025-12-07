@@ -18,14 +18,20 @@ struct LoginView: View {
             VStack(spacing: 12) {
                 Button(action: signInWithGoogle) {
                     HStack {
-                        Image(systemName: "globe")
+                        Image("GoogleLogo")
+                            .resizable()
+                            .frame(width: 22, height: 22)
                         Text("Google ile Giriş Yap")
+                            .foregroundColor(Theme.buttonText)
                     }
                     .frame(maxWidth: .infinity)
                     .padding()
-                    .background(Theme.accentColor)
-                    .foregroundColor(Theme.textPrimary)
+                    .background(Theme.buttonBackground)
                     .cornerRadius(8)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(Theme.buttonBorder, lineWidth: 1)
+                    )
                     .font(Theme.headline())
                 }
                 .disabled(isLoading)

@@ -4,20 +4,28 @@ struct SearchBar: View {
     @Binding var text: String
     
     var body: some View {
-        HStack {
+        HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .foregroundColor(.gray)
+                .foregroundColor(Theme.buttonText.opacity(0.7))
             
             TextField("Kitap ara...", text: $text)
-                .textFieldStyle(.roundedBorder)
+                .foregroundColor(Theme.buttonText)
             
             if !text.isEmpty {
                 Button(action: { text = "" }) {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(.gray)
+                        .foregroundColor(Theme.buttonText.opacity(0.6))
                 }
             }
         }
+        .padding(12)
+        .background(Theme.buttonBackground)
+        .cornerRadius(12)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Theme.buttonBorder, lineWidth: 1)
+        )
+        .tint(Theme.accentColor)
     }
 }
 
