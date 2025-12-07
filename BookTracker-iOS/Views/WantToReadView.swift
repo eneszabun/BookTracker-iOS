@@ -3,6 +3,7 @@ import SwiftUI
 struct WantToReadView: View {
     @StateObject private var viewModel = BookViewModel()
     @State private var searchText = ""
+    @State private var selectedBook: BookClass?
     
     var body: some View {
         NavigationView {
@@ -24,6 +25,7 @@ struct WantToReadView: View {
                         LazyVStack(spacing: 12) {
                             ForEach(viewModel.wantToReadBooks) { book in
                                 BookCardView(book: book)
+                                    .onTapGesture { selectedBook = book }
                             }
                         }
                         .padding()
@@ -34,11 +36,21 @@ struct WantToReadView: View {
             .navigationTitle("Okunacaklar")
             .onAppear {
                 viewModel.loadWantToReadBooks()
+                viewModel.loadBooks()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.backgroundColor.ignoresSafeArea())
         }
         .tint(Theme.accentColor)
+        .sheet(item: $selectedBook) { book in
+            BookDetailView(
+                book: book,
+                onAddRead: { viewModel.toggleRead(book) },
+                onAddWantToRead: { viewModel.toggleWantToRead(book) },
+                isRead: viewModel.books.contains(where: { $0.id == book.id }),
+                isWantToRead: true
+            )
+        }
     }
 }
 

@@ -1,30 +1,238 @@
 import Foundation
+import FirebaseAuth
+import FirebaseFirestore
 
 class FirestoreService {
     static let shared = FirestoreService()
     
+    private let db = Firestore.firestore()
+    private let auth = Auth.auth()
+    
+    private enum CollectionType {
+        case read
+        case wantToRead
+        
+        var name: String {
+            switch self {
+            case .read:
+                return Constants.Firestore.booksCollection
+            case .wantToRead:
+                return Constants.Firestore.wantToReadCollection
+            }
+        }
+    }
+    
+    // MARK: - Public API
     func addBook(_ book: BookClass, completion: @escaping (Result<Void, Error>) -> Void) {
-        completion(.success(()))
+        add(book, to: .read, completion: completion)
+    }
+    
+    func addBookToWantToRead(_ book: BookClass, completion: @escaping (Result<Void, Error>) -> Void) {
+        add(book, to: .wantToRead, completion: completion)
+    }
+    
+    func removeBook(_ bookId: String, completion: @escaping (Result<Void, Error>) -> Void) {
+        remove(bookId, from: .read, completion: completion)
+    }
+    
+    func removeBookFromWantToRead(_ bookId: String, completion: @escaping (Result<Void, Error>) -> Void) {
+        remove(bookId, from: .wantToRead, completion: completion)
     }
     
     func loadBooks(completion: @escaping (Result<[BookClass], Error>) -> Void) {
-        completion(.success([]))
+        load(from: .read, completion: completion)
     }
     
     func loadWantToReadBooks(completion: @escaping (Result<[BookClass], Error>) -> Void) {
-        completion(.success([]))
+        load(from: .wantToRead, completion: completion)
     }
     
     func loadUserProfile(completion: @escaping (Result<UserProfile, Error>) -> Void) {
-        let emptyProfile = UserProfile(id: "", userName: "", email: "", bio: nil, profileImageURL: nil, createdAt: Date(), updatedAt: Date())
+        guard let uid = auth.currentUser?.uid else {
+            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
+            return
+        }
+        
+        let emptyProfile = UserProfile(id: uid, userName: "", email: "", bio: nil, profileImageURL: nil, createdAt: Date(), updatedAt: Date())
         completion(.success(emptyProfile))
     }
     
     func getBooksCount(completion: @escaping (Int) -> Void) {
-        completion(0)
+        countDocuments(in: .read, completion: completion)
     }
     
     func getWantToReadCount(completion: @escaping (Int) -> Void) {
-        completion(0)
+        countDocuments(in: .wantToRead, completion: completion)
+    }
+    
+    // MARK: - Private helpers
+    private func add(_ book: BookClass, to collection: CollectionType, completion: @escaping (Result<Void, Error>) -> Void) {
+        guard let userDoc = userDocument() else {
+            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
+            return
+        }
+        
+        let data = bookData(from: book)
+        userDoc.collection(collection.name).document(book.id).setData(data) { error in
+            if let error = error {
+                completion(.failure(error))
+            } else {
+                completion(.success(()))
+            }
+        }
+    }
+    
+    private func remove(_ bookId: String, from collection: CollectionType, completion: @escaping (Result<Void, Error>) -> Void) {
+        guard let userDoc = userDocument() else {
+            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
+            return
+        }
+        
+        userDoc.collection(collection.name).document(bookId).delete { error in
+            if let error = error {
+                completion(.failure(error))
+            } else {
+                completion(.success(()))
+            }
+        }
+    }
+    
+    private func load(from collection: CollectionType, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        guard let userDoc = userDocument() else {
+            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
+            return
+        }
+        
+        userDoc.collection(collection.name).getDocuments { snapshot, error in
+            if let error = error {
+                completion(.failure(error))
+                return
+            }
+            
+            guard let documents = snapshot?.documents else {
+                completion(.success([]))
+                return
+            }
+            
+            let books = documents.compactMap { doc -> BookClass? in
+                return self.book(from: doc)
+            }
+            completion(.success(books))
+        }
+    }
+    
+    private func countDocuments(in collection: CollectionType, completion: @escaping (Int) -> Void) {
+        guard let userDoc = userDocument() else {
+            completion(0)
+            return
+        }
+        
+        userDoc.collection(collection.name).getDocuments { snapshot, _ in
+            completion(snapshot?.documents.count ?? 0)
+        }
+    }
+    
+    private func userDocument() -> DocumentReference? {
+        guard let uid = auth.currentUser?.uid else { return nil }
+        return db.collection(Constants.Firestore.usersCollection).document(uid)
+    }
+    
+    private func bookData(from book: BookClass) -> [String: Any] {
+        var data: [String: Any] = [
+            "id": book.id,
+            "title": book.title,
+            "authors": book.authors,
+            "description": book.description,
+            "language": book.language,
+            "publishedDate": book.publishedDate
+        ]
+        
+        if let avg = book.averageRating {
+            data["averageRating"] = avg
+        }
+        
+        if let page = book.pageCount {
+            data["pageCount"] = page
+        }
+        
+        if let publisher = book.publisher {
+            data["publisher"] = publisher
+        }
+        
+        if let categories = book.categories {
+            data["categories"] = categories
+        }
+        
+        if let isbn = book.isbn {
+            data["isbn"] = isbn
+        }
+        
+        if let links = book.imageLinks {
+            var linksDict: [String: Any] = [:]
+            if let small = links.smallThumbnail { linksDict["smallThumbnail"] = small }
+            if let thumb = links.thumbnail { linksDict["thumbnail"] = thumb }
+            data["imageLinks"] = linksDict
+        }
+        
+        if let identifiers = book.industryIdentifiers {
+            let mapped = identifiers.map { ["type": $0.type, "identifier": $0.identifier] }
+            data["industryIdentifiers"] = mapped
+        }
+        
+        return data
+    }
+    
+    private func book(from document: DocumentSnapshot) -> BookClass? {
+        let data = document.data() ?? [:]
+        
+        let id = data["id"] as? String ?? document.documentID
+        let title = data["title"] as? String ?? "Bilinmiyor"
+        let authors = data["authors"] as? [String] ?? []
+        let description = data["description"] as? String ?? ""
+        let language = data["language"] as? String ?? "tr"
+        let publishedDate = data["publishedDate"] as? String ?? ""
+        let pageCount = data["pageCount"] as? Int
+        let isbn = data["isbn"] as? String
+        let publisher = data["publisher"] as? String
+        let categories = data["categories"] as? [String]
+        
+        var averageRating: Double?
+        if let rating = data["averageRating"] as? Double {
+            averageRating = rating
+        } else if let ratingNum = data["averageRating"] as? NSNumber {
+            averageRating = ratingNum.doubleValue
+        }
+        
+        var imageLinks: ImageLinks?
+        if let linksDict = data["imageLinks"] as? [String: Any] {
+            let small = linksDict["smallThumbnail"] as? String
+            let thumb = linksDict["thumbnail"] as? String
+            imageLinks = ImageLinks(smallThumbnail: small, thumbnail: thumb)
+        }
+        
+        var identifiers: [IndustryIdentifier]?
+        if let ids = data["industryIdentifiers"] as? [[String: Any]] {
+            identifiers = ids.compactMap { dict in
+                guard let type = dict["type"] as? String,
+                      let identifier = dict["identifier"] as? String else { return nil }
+                return IndustryIdentifier(type: type, identifier: identifier)
+            }
+        }
+        
+        return BookClass(
+            id: id,
+            title: title,
+            authors: authors,
+            description: description,
+            imageLinks: imageLinks,
+            averageRating: averageRating,
+            language: language,
+            publishedDate: publishedDate,
+            publisher: publisher,
+            categories: categories,
+            pageCount: pageCount,
+            isbn: isbn,
+            industryIdentifiers: identifiers
+        )
     }
 }

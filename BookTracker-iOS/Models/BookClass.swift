@@ -9,6 +9,8 @@ struct BookClass: Identifiable, Codable {
     let averageRating: Double?
     let language: String
     let publishedDate: String
+    let publisher: String?
+    let categories: [String]?
     let pageCount: Int?
     let isbn: String?
     let industryIdentifiers: [IndustryIdentifier]?
@@ -22,6 +24,8 @@ struct BookClass: Identifiable, Codable {
         case averageRating
         case language
         case publishedDate
+        case publisher
+        case categories
         case pageCount
         case isbn
         case industryIdentifiers

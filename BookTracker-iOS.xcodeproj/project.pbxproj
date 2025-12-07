@@ -15,6 +15,7 @@
 		3858C6C9DE894031AF501A1E /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFA5E56672DB49FDA7D39285 /* RootView.swift */; };
 		4350684170DE45668D2D147E /* UserSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB41CC4EC58B4CFF899E851C /* UserSessionManager.swift */; };
 		4460AA6AC17CA5C8D815B2BC /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 8873E1BAFB4D39D747577E1A /* GoogleService-Info.plist */; };
+		4793C3C31D4B4A03A1F8F7B5 /* BookDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7C43E433D449EA9402AD2F /* BookDetailView.swift */; };
 		4FF48C55DB094B52A7D89DE7 /* BookViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7A1B0436884FCEB90E4BD3 /* BookViewModel.swift */; };
 		55212362772162C0C0BF0173 /* Pods_BookTracker_iOS.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AE892F4497CDD5C5CB15B094 /* Pods_BookTracker_iOS.framework */; };
 		5E69CE82BFCB4A789B556811 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2FACD6CF5A404384D20A56 /* AppDelegate.swift */; };
@@ -39,6 +40,7 @@
 
 /* Begin PBXFileReference section */
 		0000000000000006000000000000000E /* BookTracker-iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "BookTracker-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A7C43E433D449EA9402AD2F /* BookDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/BookDetailView.swift; sourceTree = "<group>"; };
 		06CA497B456140859985BBCE /* AuthenticationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/AuthenticationViewModel.swift; sourceTree = "<group>"; };
 		20472F16FC8942869A6DB340 /* WantToReadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/WantToReadView.swift; sourceTree = "<group>"; };
 		2F7A1B0436884FCEB90E4BD3 /* BookViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/BookViewModel.swift; sourceTree = "<group>"; };
@@ -101,6 +103,7 @@
 				65555A94422D4504A733DF03 /* AuthenticationView.swift */,
 				06CA497B456140859985BBCE /* AuthenticationViewModel.swift */,
 				ED32118F44BA4353BA956C79 /* BookCardView.swift */,
+				0A7C43E433D449EA9402AD2F /* BookDetailView.swift */,
 				4E9F53A0C7F6441F9F2DD17E /* Assets.xcassets */,
 				93418C2CDB714B8D88FEE9F5 /* BookClass.swift */,
 				750BE7D9D5E74C65AEE98366 /* BookTrackerApp.swift */,
@@ -281,6 +284,7 @@
 				A9E942D452034D3EA4503E0C /* FirestoreService.swift in Sources */,
 				CA4BEA156D5E431E942056B2 /* GoogleBooksService.swift in Sources */,
 				F9C0675C2D5F4597AB512E6C /* HomeView.swift in Sources */,
+				4793C3C31D4B4A03A1F8F7B5 /* BookDetailView.swift in Sources */,
 				65CF7862BEE54F8FA46BA08C /* LoginView.swift in Sources */,
 				0517DB531CAD49D5B1D89070 /* ProfileView.swift in Sources */,
 				A0D74299411A4DEB9A99F806 /* ProfileViewModel.swift in Sources */,

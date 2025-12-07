@@ -12,6 +12,13 @@ class GoogleBooksService {
             return
         }
         
+        let langRestrict: String = {
+            if #available(iOS 16.0, *) {
+                return Locale.current.language.languageCode?.identifier ?? Locale.current.languageCode ?? "en"
+            } else {
+                return Locale.current.languageCode ?? "en"
+            }
+        }()
         let apiKeyQuery: String = {
             let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
             // Google Books çalışsın diye placeholder/boş anahtarla gönderme
@@ -21,7 +28,7 @@ class GoogleBooksService {
             return "&key=\(key)"
         }()
         
-        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=40"
+        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=40&langRestrict=\(langRestrict)"
         
         guard let url = URL(string: urlString) else {
             completion(.failure(NSError(domain: "URLError", code: -1, userInfo: nil)))
@@ -58,6 +65,8 @@ class GoogleBooksService {
                         averageRating: item.volumeInfo.averageRating,
                         language: item.volumeInfo.language ?? "tr",
                         publishedDate: item.volumeInfo.publishedDate ?? "",
+                        publisher: item.volumeInfo.publisher,
+                        categories: item.volumeInfo.categories,
                         pageCount: item.volumeInfo.pageCount,
                         isbn: item.volumeInfo.isbn,
                         industryIdentifiers: item.volumeInfo.industryIdentifiers
@@ -89,6 +98,8 @@ struct VolumeInfo: Decodable {
     let averageRating: Double?
     let language: String?
     let publishedDate: String?
+    let publisher: String?
+    let categories: [String]?
     let pageCount: Int?
     let isbn: String?
     let industryIdentifiers: [IndustryIdentifier]?

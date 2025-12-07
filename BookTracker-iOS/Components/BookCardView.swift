@@ -51,13 +51,6 @@ struct BookCardView: View {
                     Spacer()
                 }
                 
-                Spacer()
-                
-                // Bookmark Butonu
-                Button(action: { isBookmarked.toggle() }) {
-                    Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
-                        .foregroundColor(Theme.accentColor)
-                }
             }
             
             // Açıklama
@@ -89,6 +82,8 @@ struct BookCardView: View {
         averageRating: 4.5,
         language: "tr",
         publishedDate: "2020",
+        publisher: "Yayınevi",
+        categories: ["Kurgu"],
         pageCount: 320,
         isbn: "1234567890",
         industryIdentifiers: nil

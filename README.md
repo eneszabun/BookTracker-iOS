@@ -1,147 +1,33 @@
-# BookTracker - Swift/iOS Versiyonu
+# BookTracker iOS (SwiftUI)
 
-Flutter versiyonundan Swift/SwiftUI'ya dönüştürülmüş BookTracker uygulamasının iOS nativu versiyonu.
+Kitap koleksiyonunu kişiye özel yönetmek için SwiftUI ile geliştirilen iOS uygulaması. Google girişini, Google Books aramasını ve Firebase Firestore üzerinde “okundu” / “okunacak” listelerini kullanır.
 
-## Sistem Gereksinimleri
+## Genel Bakış
+- **Kimlik:** Google Sign-In ile oturum açan kullanıcıya bağlı veriler.
+- **Arama:** Google Books API üzerinden kitap arama; kapak, yazar, özet gösterimi.
+- **Koleksiyonlar:** Firestore’da `users/{uid}/books` (okundu) ve `users/{uid}/wantToRead` (okunacak) koleksiyonları.
+- **Detay:** Kitap kapakları ve özet, “daha fazla/az göster” ile kısaltılmış açıklama, durum ikonları (okundu / okunacak).
+- **Tema:** Uygulama genelinde ortak tema renkleri ve kart/arama bileşenleri.
 
-- macOS 12+
-- Xcode 14+
-- iOS 14.0+
-- CocoaPods
-- Swift 5.7+
+## Mimari
+- **App / Managers:** Oturum ve uygulama başlangıç kurgusu (`BookTrackerApp`, `AppDelegate`, `UserSessionManager`).
+- **Services:** GoogleBooksService (arama), FirebaseAuthService (kimlik), FirestoreService (okundu/okunacak CRUD).
+- **ViewModels:** `BookViewModel` arama + Firestore senkronizasyonu; `AuthenticationViewModel`, `ProfileViewModel`.
+- **Views / Components:** Ana tab yapısı (HomeView), kimlik akışı (Authentication/Login), liste ekranları (BooksView, WantToReadView), detay sayfası (BookDetailView), temel bileşenler (BookCardView, SearchBar).
+- **Utilities:** Tema, sabitler, uzantılar.
 
-## Kurulum
+## Veri Modeli
+`BookClass` Google Books alanlarını içerir (başlık, yazarlar, açıklama, kapak URL’leri, rating, ISBN, sayfa vb.). Firestore’da doküman id’si olarak kitap id’si kullanılır; okundu ve okunacak listeleri kullanıcıya göre ayrı koleksiyonlarda tutulur.
 
-### 1. Bağımlılıkları Yükle
+## Özellik Notları
+- Arama sheet’i ve liste ekranları kitap kartlarına dokunarak BookDetailView’i açar; ikonlar üzerinden okundu/okunacak durumları toggle edilir.
+- Kapak URL’leri http → https’e yükseltilir, kapak yoksa placeholder gösterilir.
+- Açıklama metni varsayılan 3 satır; “Daha fazla/az göster” ile genişletilip daraltılabilir.
 
-```bash
-cd BookTracker-iOS
-pod install
-```
-
-### 2. Firebase Yapılandırması
-
-1. [Firebase Console](https://console.firebase.google.com) açın
-2. Proje oluşturun veya var olan projeyi seçin
-3. iOS uygulaması ekleyin
-4. `GoogleService-Info.plist` dosyasını indirin
-5. Xcode'da projeye sürükleyin
-
-### 3. Google Books API
-
-1. [Google Cloud Console](https://console.cloud.google.com) açın
-2. Books API'yı etkinleştirin
-3. API Key oluşturun
-4. `Constants.swift` dosyasında API key'i güncelleyin
-
-### 4. Google Sign-In Yapılandırması
-
-Info.plist'e aşağıdakileri ekleyin:
-
-```xml
-<key>GIDClientID</key>
-<string>YOUR_CLIENT_ID.apps.googleusercontent.com</string>
-```
-
-## Proje Yapısı
-
-```
-BookTracker-iOS/
-├── App/
-│   ├── BookTrackerApp.swift
-│   └── AppDelegate.swift
-├── Models/
-│   ├── BookClass.swift
-│   ├── CurrentUser.swift
-│   └── UserProfile.swift
-├── Views/
-│   ├── RootView.swift
-│   ├── LoginView.swift
-│   ├── HomeView.swift
-│   ├── BooksView.swift
-│   ├── ProfileView.swift
-│   ├── WantToReadView.swift
-│   └── SettingsView.swift
-├── Components/
-│   ├── BookCardView.swift
-│   └── SearchBar.swift
-├── ViewModels/
-│   ├── AuthenticationViewModel.swift
-│   ├── BookViewModel.swift
-│   └── ProfileViewModel.swift
-├── Services/
-│   ├── GoogleBooksService.swift
-│   ├── FirebaseAuthService.swift
-│   └── FirestoreService.swift
-├── Utilities/
-│   ├── Theme.swift
-│   ├── Constants.swift
-│   └── Extensions.swift
-└── Managers/
-    └── UserSessionManager.swift
-```
-
-## Ana Özellikler
-
-✅ Google Sign-In ile kimlik doğrulama
-✅ Firebase Firestore ile kitap depolama
-✅ Google Books API'dan kitap arama
-✅ Okunmak istenen listesi yönetimi
-✅ Kullanıcı profili sayfası
-✅ Kitap koleksiyonu yönetimi
-✅ Şık Dark Mode desteği
-
-## Geliştirilmesi Gereken Alanlar
-
-- [ ] Unit testler yazılacak
-- [ ] UI testler eklenecek
-- [ ] Offline modu uygulanacak
-- [ ] Kitap derecelendirme özelliği
-- [ ] Sosyal paylaşım özellikleri
-- [ ] Bildirim sistemi
-- [ ] Arama filtresi iyileştirmesi
-
-## Build & Run
-
-```bash
-# Xcode'da açın
-open BookTracker-iOS.xcworkspace
-
-# veya command line'dan
-xcodebuild -workspace BookTracker-iOS.xcworkspace -scheme BookTracker-iOS -configuration Release -destination 'platform=iOS Simulator,name=iPhone 14'
-```
-
-## Firebase Veritabanı Yapısı
-
-```
-users/
-├── {uid}/
-│   ├── userName: string
-│   ├── email: string
-│   ├── profileImageURL: string
-│   ├── createdAt: timestamp
-│   ├── books/
-│   │   └── {bookId}: BookClass
-│   └── wantToRead/
-│       └── {bookId}: BookClass
-```
-
-## Katkı Sağlama
-
-1. Fork yapın
-2. Feature branch oluşturun (`git checkout -b feature/AmazingFeature`)
-3. Commit yapın (`git commit -m 'Add some AmazingFeature'`)
-4. Push yapın (`git push origin feature/AmazingFeature`)
-5. Pull Request açın
-
-## Lisans
-
-MIT License
-
-## İletişim
-
-Sorularınız için issue açın veya pull request gönderin.
-
----
-
-**Not:** Orijinal Flutter versiyonundan aktarılan bu proje, tam işlevsellik için test edilmesi gerekir.
+## Yol Haritası / TODO
+- Offline mod: bağlantı kopukluğu/bellekten okuma için kullanıcıya uyarı ve kısıtlı görünüm (listede kalacak).
+- Arama sonuçları: filtreleme/sıralama butonları (yıl, yazar, dil) ile zenginleştirme.
+- Kitap detay: yayıncı/tür alanları, sayfa sayısı doğruluğu; yayın tarihi “Mart 2024” formatı; açıklamada daha fazla/az göster.
+- Google Books sonuç dili: cihaz diline göre Türkçe/İngilizce vb. otomatik dil tercih.
+- Testler (unit + UI) ve hata raporlama eklemek.
+- Profil ekranında istatistikler ve basit analytics.
