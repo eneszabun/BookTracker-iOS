@@ -1,6 +1,6 @@
 import Foundation
 
-struct BookClass: Identifiable, Codable {
+struct BookClass: Identifiable, Codable, Equatable {
     let id: String
     let title: String
     let authors: [String]
@@ -29,6 +29,12 @@ struct BookClass: Identifiable, Codable {
         case pageCount
         case isbn
         case industryIdentifiers
+    }
+}
+
+extension BookClass {
+    static func == (lhs: BookClass, rhs: BookClass) -> Bool {
+        lhs.id == rhs.id
     }
 }
 
@@ -68,5 +74,18 @@ extension BookClass {
     var publishedYearText: String? {
         guard let year = publishedYear else { return nil }
         return String(year)
+    }
+    
+    /// Firestore doküman id'si olarak kullanılacak güvenli sürüm ("/" gibi ayrıştırıcı karakterler temizlenir)
+    var firestoreId: String {
+        id.replacingOccurrences(of: "/", with: "_")
+    }
+    
+    var workKey: String? {
+        guard id.contains("OL") else { return nil }
+        if id.hasPrefix("/works/") || id.hasPrefix("works/") {
+            return id
+        }
+        return "/works/\(id)"
     }
 }

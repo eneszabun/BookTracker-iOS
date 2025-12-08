@@ -5,16 +5,26 @@ struct BookDetailView: View {
     let book: BookClass
     var onAddRead: (() -> Bool)?
     var onAddWantToRead: (() -> Bool)?
+    var openLibraryDetail: OpenLibraryWorkDetail?
     @State private var isRead: Bool
     @State private var isWantToRead: Bool
     @State private var isDescriptionExpanded: Bool = false
+    @State private var detailDescription: String?
+    @State private var detailSubjects: [String]?
+    @State private var openLibraryCoverURL: URL?
+    @State private var resolvedDetail: OpenLibraryWorkDetail?
+    @State private var isLoadingDetail: Bool = false
     
-    init(book: BookClass, onAddRead: (() -> Bool)? = nil, onAddWantToRead: (() -> Bool)? = nil, isRead: Bool = false, isWantToRead: Bool = false) {
+    private let openLibraryService = OpenLibraryService()
+    
+    init(book: BookClass, onAddRead: (() -> Bool)? = nil, onAddWantToRead: (() -> Bool)? = nil, isRead: Bool = false, isWantToRead: Bool = false, openLibraryDetail: OpenLibraryWorkDetail? = nil) {
         self.book = book
         self.onAddRead = onAddRead
         self.onAddWantToRead = onAddWantToRead
+        self.openLibraryDetail = openLibraryDetail
         _isRead = State(initialValue: isRead)
         _isWantToRead = State(initialValue: isWantToRead)
+        _resolvedDetail = State(initialValue: openLibraryDetail)
     }
     
     var body: some View {
@@ -63,7 +73,11 @@ struct BookDetailView: View {
                                     .font(Theme.caption())
                             }
                             
-                            if let categories = book.categories, let first = categories.first, !first.isEmpty {
+                            if let subject = detailSubjects?.first, !subject.isEmpty {
+                                Text("Tür: \(subject)")
+                                    .foregroundColor(Theme.textSecondary)
+                                    .font(Theme.caption())
+                            } else if let categories = book.categories, let first = categories.first, !first.isEmpty {
                                 Text("Tür: \(first)")
                                     .foregroundColor(Theme.textSecondary)
                                     .font(Theme.caption())
@@ -72,18 +86,24 @@ struct BookDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     
-                    if !book.description.isEmpty {
+                    let descriptionValue = detailDescription?.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let fallbackDescription = book.description.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let resolvedDescription = (descriptionValue?.isEmpty == false ? descriptionValue : nil) ?? (fallbackDescription.isEmpty ? nil : fallbackDescription) ?? (isLoadingDetail ? "Yükleniyor..." : nil)
+                    
+                    if let descriptionText = resolvedDescription {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(book.description)
+                            Text(descriptionText)
                                 .font(Theme.body())
                                 .foregroundColor(Theme.textPrimary)
                                 .lineLimit(isDescriptionExpanded ? nil : 3)
                             
-                            Button(isDescriptionExpanded ? "Daha az göster" : "Daha fazla göster...") {
-                                withAnimation { isDescriptionExpanded.toggle() }
+                            if !(detailDescription ?? book.description).isEmpty {
+                                Button(isDescriptionExpanded ? "Daha az göster" : "Daha fazla göster...") {
+                                    withAnimation { isDescriptionExpanded.toggle() }
+                                }
+                                .font(.caption)
+                                .foregroundColor(Theme.accentColor)
                             }
-                            .font(.caption)
-                            .foregroundColor(Theme.accentColor)
                         }
                     }
                     
@@ -153,6 +173,10 @@ struct BookDetailView: View {
                 }
             }
         }
+        .onAppear {
+            applyOpenLibraryDetail(resolvedDetail)
+            fetchOpenLibraryDetailIfNeeded()
+        }
     }
     
     private var placeholder: some View {
@@ -188,7 +212,7 @@ struct BookDetailView: View {
     
     @ViewBuilder
     private var coverView: some View {
-        if let url = book.displayImageURL {
+        if let url = openLibraryCoverURL ?? book.displayImageURL {
             AsyncImage(url: url) { phase in
                 switch phase {
                 case .success(let image):
@@ -208,6 +232,54 @@ struct BookDetailView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
         } else {
             placeholder
+        }
+    }
+    
+    private func applyOpenLibraryDetail() {
+        guard let detail = openLibraryDetail else { return }
+        
+        if let desc = detail.description?.text, !desc.isEmpty {
+            detailDescription = desc
+        }
+        
+        if let subjects = detail.subjects, !subjects.isEmpty {
+            detailSubjects = subjects
+        }
+        
+        if let coverId = detail.covers?.first {
+            let urlString = "https://covers.openlibrary.org/b/id/\(coverId)-L.jpg"
+            openLibraryCoverURL = URL(string: urlString)
+        }
+    }
+    
+    private func applyOpenLibraryDetail(_ detail: OpenLibraryWorkDetail?) {
+        guard let detail else { return }
+        resolvedDetail = detail
+        if let desc = detail.description?.text, !desc.isEmpty {
+            detailDescription = desc
+        }
+        if let subjects = detail.subjects, !subjects.isEmpty {
+            detailSubjects = subjects
+        }
+        if let coverId = detail.covers?.first {
+            let urlString = "https://covers.openlibrary.org/b/id/\(coverId)-L.jpg"
+            openLibraryCoverURL = URL(string: urlString)
+        }
+    }
+    
+    private func fetchOpenLibraryDetailIfNeeded() {
+        guard resolvedDetail == nil, book.id.contains("OL") else { return }
+        isLoadingDetail = true
+        openLibraryService.fetchWorkDetails(workKey: book.id) { result in
+            DispatchQueue.main.async {
+                self.isLoadingDetail = false
+                switch result {
+                case .success(let detail):
+                    applyOpenLibraryDetail(detail)
+                case .failure:
+                    break
+                }
+            }
         }
     }
 }

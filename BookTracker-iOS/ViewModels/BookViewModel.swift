@@ -10,6 +10,9 @@ class BookViewModel: ObservableObject {
     private let openLibraryService = OpenLibraryService()
     private let firestoreService = FirestoreService()
     
+    // Detaylar için geçici cache
+    var detailCache: [String: OpenLibraryWorkDetail] = [:]
+    
     // MARK: - Helpers
     private func isRead(_ book: BookClass) -> Bool {
         books.contains(where: { $0.id == book.id })
@@ -27,24 +30,8 @@ class BookViewModel: ObservableObject {
             return
         }
         
-        isLoading = true
         errorMessage = nil
-        googleBooksService.searchBooks(query: trimmed) { [weak self] result in
-            DispatchQueue.main.async {
-                switch result {
-                case .success(let books):
-                    let filtered = self?.filteredByQuery(books, query: trimmed) ?? books
-                    if filtered.isEmpty {
-                        self?.fetchFromOpenLibrary(query: trimmed)
-                    } else {
-                        self?.isLoading = false
-                        self?.books = filtered
-                    }
-                case .failure:
-                    self?.fetchFromOpenLibrary(query: trimmed)
-                }
-            }
-        }
+        fetchFromOpenLibrary(query: trimmed)
     }
     
     private func filteredByQuery(_ books: [BookClass], query: String) -> [BookClass] {
@@ -178,13 +165,62 @@ class BookViewModel: ObservableObject {
         isLoading = true
         openLibraryService.searchBooks(query: query) { [weak self] result in
             DispatchQueue.main.async {
+                switch result {
+                case .success(let books):
+                    let filtered = self?.filteredByQuery(books, query: query) ?? books
+                    self?.isLoading = false
+                    // OpenLibrary sonuçları varsa onları göster; tamamen boşsa Google'a düş
+                    if filtered.isEmpty && books.isEmpty {
+                        self?.fetchFromGoogleBooks(query: query)
+                    } else if filtered.isEmpty {
+                        self?.books = books
+                    } else {
+                        self?.books = filtered
+                    }
+                case .failure:
+                    self?.fetchFromGoogleBooks(query: query)
+                }
+            }
+        }
+    }
+    
+    private func fetchFromGoogleBooks(query: String) {
+        isLoading = true
+        googleBooksService.searchBooks(query: query) { [weak self] result in
+            DispatchQueue.main.async {
                 self?.isLoading = false
                 switch result {
                 case .success(let books):
-                    self?.books = books
+                    self?.books = self?.filteredByQuery(books, query: query) ?? books
                 case .failure(let error):
                     self?.books = []
                     self?.errorMessage = error.localizedDescription
+                }
+            }
+        }
+    }
+    
+    // MARK: - Detail fetch for OpenLibrary works
+    func fetchOpenLibraryDetail(for book: BookClass, completion: @escaping (OpenLibraryWorkDetail?) -> Void) {
+        // Sadece Open Library id'leri için çalıştır
+        guard book.id.contains("OL") else {
+            completion(nil)
+            return
+        }
+        
+        if let cached = detailCache[book.id] {
+            completion(cached)
+            return
+        }
+        
+        openLibraryService.fetchWorkDetails(workKey: book.id) { [weak self] result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let detail):
+                    self?.detailCache[book.id] = detail
+                    completion(detail)
+                case .failure:
+                    completion(nil)
                 }
             }
         }

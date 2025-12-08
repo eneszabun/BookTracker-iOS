@@ -106,6 +106,7 @@ private struct BookSearchSheet: View {
     @StateObject private var viewModel = BookViewModel()
     @State private var query: String = ""
     @State private var selectedBook: BookClass?
+    @State private var selectedBookDetail: OpenLibraryWorkDetail?
     @State private var readIds: Set<String>
     @State private var wantToReadIds: Set<String>
     @State private var sortOption: SortOption = .relevance
@@ -166,29 +167,37 @@ private struct BookSearchSheet: View {
             }
             .background(Theme.backgroundColor.ignoresSafeArea())
             .sheet(item: $selectedBook) { book in
-            BookDetailView(
-                book: book,
-                onAddRead: {
-                    let isNowRead = onAddRead(book)
-                    if isNowRead {
-                        readIds.insert(book.id)
-                    } else {
-                        readIds.remove(book.id)
-                    }
-                    return isNowRead
-                },
-                onAddWantToRead: {
-                    let isNowWant = onAddWantToRead(book)
-                    if isNowWant {
-                        wantToReadIds.insert(book.id)
-                    } else {
-                        wantToReadIds.remove(book.id)
-                    }
-                    return isNowWant
-                },
-                isRead: readIds.contains(book.id),
-                isWantToRead: wantToReadIds.contains(book.id)
-            )
+                BookDetailView(
+                    book: book,
+                    onAddRead: {
+                        let isNowRead = onAddRead(book)
+                        if isNowRead {
+                            readIds.insert(book.id)
+                        } else {
+                            readIds.remove(book.id)
+                        }
+                        return isNowRead
+                    },
+                    onAddWantToRead: {
+                        let isNowWant = onAddWantToRead(book)
+                        if isNowWant {
+                            wantToReadIds.insert(book.id)
+                        } else {
+                            wantToReadIds.remove(book.id)
+                        }
+                        return isNowWant
+                    },
+                    isRead: readIds.contains(book.id),
+                    isWantToRead: wantToReadIds.contains(book.id),
+                    openLibraryDetail: selectedBookDetail
+                )
+            }
+            .onChange(of: selectedBook) { newValue in
+                selectedBookDetail = nil
+                guard let book = newValue else { return }
+                viewModel.fetchOpenLibraryDetail(for: book) { detail in
+                    selectedBookDetail = detail
+                }
             }
         }
     }

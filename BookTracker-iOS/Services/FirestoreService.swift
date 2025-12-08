@@ -73,7 +73,7 @@ class FirestoreService {
         }
         
         let data = bookData(from: book)
-        userDoc.collection(collection.name).document(book.id).setData(data) { error in
+        userDoc.collection(collection.name).document(book.firestoreId).setData(data) { error in
             if let error = error {
                 completion(.failure(error))
             } else {
@@ -88,7 +88,8 @@ class FirestoreService {
             return
         }
         
-        userDoc.collection(collection.name).document(bookId).delete { error in
+        let safeId = bookId.replacingOccurrences(of: "/", with: "_")
+        userDoc.collection(collection.name).document(safeId).delete { error in
             if let error = error {
                 completion(.failure(error))
             } else {
@@ -140,6 +141,7 @@ class FirestoreService {
     private func bookData(from book: BookClass) -> [String: Any] {
         var data: [String: Any] = [
             "id": book.id,
+            "firestoreId": book.firestoreId,
             "title": book.title,
             "authors": book.authors,
             "description": book.description,
@@ -185,7 +187,7 @@ class FirestoreService {
     private func book(from document: DocumentSnapshot) -> BookClass? {
         let data = document.data() ?? [:]
         
-        let id = data["id"] as? String ?? document.documentID
+        let id = data["id"] as? String ?? data["firestoreId"] as? String ?? document.documentID
         let title = data["title"] as? String ?? "Bilinmiyor"
         let authors = data["authors"] as? [String] ?? []
         let description = data["description"] as? String ?? ""

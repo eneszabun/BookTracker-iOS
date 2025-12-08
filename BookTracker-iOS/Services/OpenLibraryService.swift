@@ -2,6 +2,7 @@ import Foundation
 
 class OpenLibraryService {
     private let baseURL = "https://openlibrary.org/search.json"
+    private let worksBaseURL = "https://openlibrary.org"
     
     func searchBooks(query: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -11,7 +12,15 @@ class OpenLibraryService {
             return
         }
         
-        let urlString = "\(baseURL)?q=\(encodedQuery)&limit=40"
+        let preferredLang: String = {
+            if #available(iOS 16.0, *) {
+                return Locale.current.language.languageCode?.identifier ?? Locale.current.languageCode ?? "en"
+            } else {
+                return Locale.current.languageCode ?? "en"
+            }
+        }()
+        
+        let urlString = "\(baseURL)?q=\(encodedQuery)&limit=40&language=\(preferredLang)"
         guard let url = URL(string: urlString) else {
             completion(.failure(NSError(domain: "URLError", code: -1)))
             return
@@ -62,7 +71,64 @@ class OpenLibraryService {
                         industryIdentifiers: nil
                     )
                 }
-                completion(.success(books))
+                let prioritized = self.prioritizeByLanguage(books, preferred: preferredLang)
+                completion(.success(prioritized))
+            } catch {
+                completion(.failure(error))
+            }
+        }.resume()
+    }
+    
+    private func prioritizeByLanguage(_ books: [BookClass], preferred: String) -> [BookClass] {
+        let lowerPref = preferred.lowercased()
+        return books.sorted { lhs, rhs in
+            let lhsScore = lhs.language.lowercased() == lowerPref ? 0 : 1
+            let rhsScore = rhs.language.lowercased() == lowerPref ? 0 : 1
+            if lhsScore == rhsScore {
+                return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+            }
+            return lhsScore < rhsScore
+        }
+    }
+    
+    func fetchWorkDetails(workKey: String, completion: @escaping (Result<OpenLibraryWorkDetail, Error>) -> Void) {
+        let trimmed = workKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Geçersiz work id"])))
+            return
+        }
+        
+        let normalizedKey: String = {
+            if trimmed.hasPrefix("/works/") {
+                return trimmed
+            } else if trimmed.hasPrefix("works/") {
+                return "/\(trimmed)"
+            } else {
+                return "/works/\(trimmed)"
+            }
+        }()
+        
+        let urlString = "\(worksBaseURL)\(normalizedKey).json"
+        guard let url = URL(string: urlString) else {
+            completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Geçersiz URL"])))
+            return
+        }
+        
+        URLSession.shared.dataTask(with: url) { data, response, error in
+            if let error = error {
+                completion(.failure(error))
+                return
+            }
+            
+            guard let data = data else {
+                completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Veri yok"])))
+                return
+            }
+            
+            do {
+                let decoder = JSONDecoder()
+                let detail = try decoder.decode(OpenLibraryWorkDetail.self, from: data)
+                completion(.success(detail))
             } catch {
                 completion(.failure(error))
             }
@@ -87,4 +153,40 @@ private struct OpenLibraryDoc: Decodable {
     let subject: [String]?
     let number_of_pages_median: Int?
     let isbn: [String]?
+}
+
+struct OpenLibraryWorkDetail: Decodable {
+    let key: String
+    let description: DescriptionValue?
+    let subjects: [String]?
+    let covers: [Int]?
+    
+    enum DescriptionValue: Decodable {
+        case string(String)
+        case object(ObjectDescription)
+        
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let str = try? container.decode(String.self) {
+                self = .string(str)
+            } else if let obj = try? container.decode(ObjectDescription.self) {
+                self = .object(obj)
+            } else {
+                self = .string("")
+            }
+        }
+        
+        struct ObjectDescription: Decodable {
+            let value: String?
+        }
+        
+        var text: String? {
+            switch self {
+            case .string(let str):
+                return str
+            case .object(let obj):
+                return obj.value
+            }
+        }
+    }
 }
