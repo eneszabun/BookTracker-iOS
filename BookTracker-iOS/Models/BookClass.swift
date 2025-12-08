@@ -58,4 +58,15 @@ extension BookClass {
         }
         return nil
     }
+    
+    var publishedYear: Int? {
+        let trimmed = publishedDate.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return Int(trimmed.prefix(4))
+    }
+    
+    var publishedYearText: String? {
+        guard let year = publishedYear else { return nil }
+        return String(year)
+    }
 }

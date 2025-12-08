@@ -28,7 +28,7 @@ class GoogleBooksService {
             return "&key=\(key)"
         }()
         
-        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=40&langRestrict=\(langRestrict)"
+        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=40&langRestrict=\(langRestrict)&orderBy=relevance&printType=books"
         
         guard let url = URL(string: urlString) else {
             completion(.failure(NSError(domain: "URLError", code: -1, userInfo: nil)))

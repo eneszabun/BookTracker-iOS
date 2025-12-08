@@ -78,14 +78,10 @@ struct BooksView: View {
                 readIds: Set(viewModel.books.map { $0.id }),
                 wantToReadIds: Set(viewModel.wantToReadBooks.map { $0.id }),
                 onAddRead: { book in
-                    let newState = viewModel.toggleRead(book)
-                    showingAddBook = false
-                    return newState
+                    return viewModel.toggleRead(book)
                 },
                 onAddWantToRead: { book in
-                    let newState = viewModel.toggleWantToRead(book)
-                    showingAddBook = false
-                    return newState
+                    return viewModel.toggleWantToRead(book)
                 }
             )
         }
@@ -112,6 +108,10 @@ private struct BookSearchSheet: View {
     @State private var selectedBook: BookClass?
     @State private var readIds: Set<String>
     @State private var wantToReadIds: Set<String>
+    @State private var sortOption: SortOption = .relevance
+    @State private var selectedLanguage: String?
+    @State private var selectedYear: String?
+    @State private var selectedAuthor: String?
     
     var onAddRead: (BookClass) -> Bool
     var onAddWantToRead: (BookClass) -> Bool
@@ -132,6 +132,11 @@ private struct BookSearchSheet: View {
                         viewModel.searchBooks(query: newValue)
                     }
                 
+                if !viewModel.books.isEmpty {
+                    filterControls
+                        .padding(.horizontal)
+                }
+                
                 if viewModel.isLoading {
                     ProgressView()
                         .tint(Theme.accentColor)
@@ -144,36 +149,12 @@ private struct BookSearchSheet: View {
                     Text("Sonuç bulunamadı")
                         .foregroundColor(Theme.textSecondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                } else if !viewModel.books.isEmpty && filteredBooks.isEmpty {
+                    Text("Filtrelere uyan sonuç bulunamadı")
+                        .foregroundColor(Theme.textSecondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 } else {
-                    ScrollView {
-                        LazyVStack(spacing: 12) {
-                            ForEach(viewModel.books) { book in
-                                BookCardView(book: book)
-                                    .onTapGesture { selectedBook = book }
-                                    .contextMenu {
-                                        Button("Okundu olarak ekle") {
-                                            let isNowRead = onAddRead(book)
-                                            if isNowRead {
-                                                readIds.insert(book.id)
-                                            } else {
-                                                readIds.remove(book.id)
-                                            }
-                                            dismiss()
-                                        }
-                                        Button("Okunacaklara ekle") {
-                                            let isNowWant = onAddWantToRead(book)
-                                            if isNowWant {
-                                                wantToReadIds.insert(book.id)
-                                            } else {
-                                                wantToReadIds.remove(book.id)
-                                            }
-                                            dismiss()
-                                        }
-                                    }
-                            }
-                        }
-                        .padding()
-                    }
+                    resultsList
                 }
             }
             .navigationTitle("Kitap Ara")
@@ -185,30 +166,276 @@ private struct BookSearchSheet: View {
             }
             .background(Theme.backgroundColor.ignoresSafeArea())
             .sheet(item: $selectedBook) { book in
-                BookDetailView(
-                    book: book,
-                    onAddRead: {
-                        let isNowRead = onAddRead(book)
-                        if isNowRead {
-                            readIds.insert(book.id)
-                        } else {
-                            readIds.remove(book.id)
+            BookDetailView(
+                book: book,
+                onAddRead: {
+                    let isNowRead = onAddRead(book)
+                    if isNowRead {
+                        readIds.insert(book.id)
+                    } else {
+                        readIds.remove(book.id)
+                    }
+                    return isNowRead
+                },
+                onAddWantToRead: {
+                    let isNowWant = onAddWantToRead(book)
+                    if isNowWant {
+                        wantToReadIds.insert(book.id)
+                    } else {
+                        wantToReadIds.remove(book.id)
+                    }
+                    return isNowWant
+                },
+                isRead: readIds.contains(book.id),
+                isWantToRead: wantToReadIds.contains(book.id)
+            )
+            }
+        }
+    }
+    
+    private var filteredBooks: [BookClass] {
+        var results = viewModel.books
+        
+        if let language = selectedLanguage {
+            results = results.filter { $0.language.lowercased() == language.lowercased() }
+        }
+        
+        if let year = selectedYear {
+            results = results.filter { $0.publishedYearText == year }
+        }
+        
+        if let author = selectedAuthor {
+            results = results.filter { book in
+                book.authors.contains { $0.caseInsensitiveCompare(author) == .orderedSame }
+            }
+        }
+        
+        switch sortOption {
+        case .relevance:
+            break
+        case .newest:
+            results.sort {
+                ($0.publishedYear ?? 0, $0.title) > ($1.publishedYear ?? 0, $1.title)
+            }
+        case .oldest:
+            results.sort {
+                ($0.publishedYear ?? Int.max, $0.title) < ($1.publishedYear ?? Int.max, $1.title)
+            }
+        case .authorAZ:
+            results.sort {
+                let lhs = $0.authors.first ?? $0.title
+                let rhs = $1.authors.first ?? $1.title
+                return lhs.localizedCaseInsensitiveCompare(rhs) == .orderedAscending
+            }
+        }
+        
+        return results
+    }
+    
+    @ViewBuilder
+    private var resultsList: some View {
+        if #available(iOS 16.0, *) {
+            baseResultsList
+                .scrollContentBackground(.hidden)
+        } else {
+            baseResultsList
+        }
+    }
+    
+    private var baseResultsList: some View {
+        List {
+            ForEach(filteredBooks) { book in
+                BookCardView(book: book)
+                    .contentShape(Rectangle())
+                    .onTapGesture { selectedBook = book }
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        let isInWant = wantToReadIds.contains(book.id)
+                        Button {
+                            let isNowWant = onAddWantToRead(book)
+                            if isNowWant {
+                                wantToReadIds.insert(book.id)
+                            } else {
+                                wantToReadIds.remove(book.id)
+                            }
+                        } label: {
+                            Label(isInWant ? "Listeden çıkar" : "Okunacak", systemImage: isInWant ? "bookmark.slash" : "bookmark.fill")
                         }
-                        dismiss()
-                        return isNowRead
-                    },
-                    onAddWantToRead: {
-                        let isNowWant = onAddWantToRead(book)
-                        if isNowWant {
-                            wantToReadIds.insert(book.id)
-                        } else {
-                            wantToReadIds.remove(book.id)
+                        .tint(Theme.accentColor)
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        let isInRead = readIds.contains(book.id)
+                        Button {
+                            let isNowRead = onAddRead(book)
+                            if isNowRead {
+                                readIds.insert(book.id)
+                            } else {
+                                readIds.remove(book.id)
+                            }
+                        } label: {
+                            Label(isInRead ? "Okundu kaldır" : "Okundu", systemImage: isInRead ? "xmark.circle.fill" : "checkmark.circle.fill")
                         }
-                        dismiss()
-                        return isNowWant
-                    },
-                    isRead: readIds.contains(book.id),
-                    isWantToRead: wantToReadIds.contains(book.id)
+                        .tint(isInRead ? .red : .green)
+                    }
+                    .contextMenu {
+                        Button("Okundu olarak ekle") {
+                            let isNowRead = onAddRead(book)
+                            if isNowRead {
+                                readIds.insert(book.id)
+                            } else {
+                                readIds.remove(book.id)
+                            }
+                            dismiss()
+                        }
+                        Button("Okunacaklara ekle") {
+                            let isNowWant = onAddWantToRead(book)
+                            if isNowWant {
+                                wantToReadIds.insert(book.id)
+                            } else {
+                                wantToReadIds.remove(book.id)
+                            }
+                            dismiss()
+                        }
+                    }
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+        }
+        .listStyle(.plain)
+    }
+    
+    private var availableLanguages: [String] {
+        Array(
+            Set(
+                viewModel.books
+                    .map { $0.language.lowercased() }
+            )
+        )
+        .filter { !$0.isEmpty }
+        .sorted()
+    }
+    
+    private var availableYears: [String] {
+        Array(Set(viewModel.books.compactMap { $0.publishedYearText })).sorted(by: >)
+    }
+    
+    private var availableAuthors: [String] {
+        Array(
+            Set(
+                viewModel.books.flatMap { book in
+                    book.authors.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                }
+            )
+        )
+        .filter { !$0.isEmpty }
+        .sorted()
+    }
+    
+    private var filterControls: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                FilterMenuButton(
+                    title: sortOption.title,
+                    systemImage: "arrow.up.arrow.down",
+                    isActive: sortOption != .relevance
+                ) {
+                    Button("Varsayılan") { sortOption = .relevance }
+                    Button("Yeniden Eskiye") { sortOption = .newest }
+                    Button("Eskiden Yeniye") { sortOption = .oldest }
+                    Button("Yazar A-Z") { sortOption = .authorAZ }
+                }
+                
+                if !availableLanguages.isEmpty {
+                    FilterMenuButton(
+                        title: selectedLanguage.map { "Dil: \(languageLabel(for: $0))" } ?? "Dil",
+                        systemImage: "globe",
+                        isActive: selectedLanguage != nil
+                    ) {
+                        Button("Tümü") { selectedLanguage = nil }
+                        ForEach(availableLanguages, id: \.self) { lang in
+                            Button(languageLabel(for: lang)) { selectedLanguage = lang }
+                        }
+                    }
+                }
+                
+                if !availableYears.isEmpty {
+                    FilterMenuButton(
+                        title: selectedYear.map { "Yıl: \($0)" } ?? "Yıl",
+                        systemImage: "calendar",
+                        isActive: selectedYear != nil
+                    ) {
+                        Button("Tümü") { selectedYear = nil }
+                        ForEach(availableYears, id: \.self) { year in
+                            Button(year) { selectedYear = year }
+                        }
+                    }
+                }
+                
+                if !availableAuthors.isEmpty {
+                    FilterMenuButton(
+                        title: selectedAuthor.map { "Yazar: \($0)" } ?? "Yazar",
+                        systemImage: "person.text.rectangle",
+                        isActive: selectedAuthor != nil
+                    ) {
+                        Button("Tümü") { selectedAuthor = nil }
+                        ForEach(availableAuthors, id: \.self) { author in
+                            Button(author) { selectedAuthor = author }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    private func languageLabel(for code: String) -> String {
+        let normalized = code.lowercased()
+        let locale = Locale.current
+        let displayName = locale.localizedString(forLanguageCode: normalized) ?? normalized
+        let formatted = displayName.capitalized(with: locale)
+        return "\(formatted) (\(normalized))"
+    }
+    
+    private enum SortOption: String {
+        case relevance
+        case newest
+        case oldest
+        case authorAZ
+        
+        var title: String {
+            switch self {
+            case .relevance:
+                return "Sırala"
+            case .newest:
+                return "Yeni > Eski"
+            case .oldest:
+                return "Eski > Yeni"
+            case .authorAZ:
+                return "Yazar A-Z"
+            }
+        }
+    }
+    
+    private struct FilterMenuButton<Content: View>: View {
+        let title: String
+        let systemImage: String
+        var isActive: Bool = false
+        @ViewBuilder var content: () -> Content
+        
+        var body: some View {
+            Menu {
+                content()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: systemImage)
+                    Text(title)
+                }
+                .padding(.vertical, 8)
+                .padding(.horizontal, 12)
+                .background(isActive ? Theme.cardBackground : Theme.buttonBackground)
+                .foregroundColor(isActive ? Theme.accentColor : Theme.buttonText)
+                .cornerRadius(10)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                    .stroke(isActive ? Theme.accentColor : Theme.buttonBorder, lineWidth: 1)
                 )
             }
         }

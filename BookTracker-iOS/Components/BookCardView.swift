@@ -5,38 +5,23 @@ struct BookCardView: View {
     @State private var isBookmarked = false
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                // Kitap Resmi
-                if let imageURL = book.displayImageURL {
-                    AsyncImage(url: imageURL) { image in
-                        image
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 60, height: 90)
-                            .cornerRadius(4)
-                    } placeholder: {
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(Color.gray.opacity(0.3))
-                            .frame(width: 60, height: 90)
-                    }
-                } else {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.gray.opacity(0.3))
-                        .frame(width: 60, height: 90)
-                }
+                cover
                 
-                // Kitap Bilgileri
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(book.title)
                         .font(.headline)
                         .foregroundColor(Theme.buttonText)
                         .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     
-                    Text(book.authors.joined(separator: ", "))
+                    Text(authorText)
                         .font(.caption)
-                        .foregroundColor(Theme.buttonText.opacity(0.7))
+                        .foregroundColor(Theme.buttonText.opacity(0.75))
                         .lineLimit(1)
+                        .truncationMode(.tail)
                     
                     if let rating = book.averageRating {
                         HStack(spacing: 4) {
@@ -47,13 +32,10 @@ struct BookCardView: View {
                                 .foregroundColor(Theme.buttonText)
                         }
                     }
-                    
-                    Spacer()
                 }
-                
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             
-            // Açıklama
             if !book.description.isEmpty {
                 Text(book.description)
                     .font(.caption)
@@ -69,6 +51,42 @@ struct BookCardView: View {
                 .stroke(Theme.buttonBorder, lineWidth: 1)
         )
         .shadow(color: Theme.buttonBorder.opacity(0.4), radius: 3, x: 0, y: 2)
+    }
+    
+    private var cover: some View {
+        Group {
+            if let imageURL = book.displayImageURL {
+                AsyncImage(url: imageURL) { image in
+                    image
+                        .resizable()
+                        .scaledToFill()
+                } placeholder: {
+                    placeholder
+                }
+            } else {
+                placeholder
+            }
+        }
+        .frame(width: 60, height: 90)
+        .clipped()
+        .cornerRadius(4)
+    }
+    
+    private var placeholder: some View {
+        RoundedRectangle(cornerRadius: 4)
+            .fill(Color.gray.opacity(0.2))
+            .overlay(
+                Image(systemName: "book.closed.fill")
+                    .foregroundColor(Theme.buttonText.opacity(0.3))
+            )
+    }
+    
+    private var authorText: String {
+        let authors = book.authors.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        if let first = authors.first {
+            return authors.count > 1 ? "\(first) +\(authors.count - 1)" : first
+        }
+        return "Bilinmeyen Yazar"
     }
 }
 

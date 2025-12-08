@@ -7,6 +7,7 @@ class BookViewModel: ObservableObject {
     @Published var errorMessage: String?
     
     private let googleBooksService = GoogleBooksService()
+    private let openLibraryService = OpenLibraryService()
     private let firestoreService = FirestoreService()
     
     // MARK: - Helpers
@@ -30,14 +31,39 @@ class BookViewModel: ObservableObject {
         errorMessage = nil
         googleBooksService.searchBooks(query: trimmed) { [weak self] result in
             DispatchQueue.main.async {
-                self?.isLoading = false
                 switch result {
                 case .success(let books):
-                    self?.books = books
-                case .failure(let error):
-                    self?.books = []
-                    self?.errorMessage = error.localizedDescription
+                    let filtered = self?.filteredByQuery(books, query: trimmed) ?? books
+                    if filtered.isEmpty {
+                        self?.fetchFromOpenLibrary(query: trimmed)
+                    } else {
+                        self?.isLoading = false
+                        self?.books = filtered
+                    }
+                case .failure:
+                    self?.fetchFromOpenLibrary(query: trimmed)
                 }
+            }
+        }
+    }
+    
+    private func filteredByQuery(_ books: [BookClass], query: String) -> [BookClass] {
+        let tokens = query
+            .lowercased()
+            .split(whereSeparator: { $0.isWhitespace })
+            .map(String.init)
+        
+        guard !tokens.isEmpty else { return books }
+        
+        return books.filter { book in
+            let title = book.title.lowercased()
+            let authors = book.authors.map { $0.lowercased() }
+            let description = book.description.lowercased()
+            
+            return tokens.allSatisfy { token in
+                title.contains(token)
+                || authors.contains(where: { $0.contains(token) })
+                || description.contains(token)
             }
         }
     }
@@ -142,6 +168,22 @@ class BookViewModel: ObservableObject {
                 case .success(let books):
                     self?.wantToReadBooks = books
                 case .failure(let error):
+                    self?.errorMessage = error.localizedDescription
+                }
+            }
+        }
+    }
+    
+    private func fetchFromOpenLibrary(query: String) {
+        isLoading = true
+        openLibraryService.searchBooks(query: query) { [weak self] result in
+            DispatchQueue.main.async {
+                self?.isLoading = false
+                switch result {
+                case .success(let books):
+                    self?.books = books
+                case .failure(let error):
+                    self?.books = []
                     self?.errorMessage = error.localizedDescription
                 }
             }

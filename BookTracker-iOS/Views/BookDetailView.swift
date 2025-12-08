@@ -56,11 +56,6 @@ struct BookDetailView: View {
                                     .foregroundColor(Theme.textSecondary)
                                     .font(Theme.caption())
                             }
-                            if let pages = book.pageCount {
-                                Text("Sayfa: \(pages)")
-                                    .foregroundColor(Theme.textSecondary)
-                                    .font(Theme.caption())
-                            }
                             
                             if let publisher = book.publisher, !publisher.isEmpty {
                                 Text("Yayıncı: \(publisher)")

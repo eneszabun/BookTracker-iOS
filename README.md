@@ -21,12 +21,12 @@ Kitap koleksiyonunu kişiye özel yönetmek için SwiftUI ile geliştirilen iOS 
 
 ## Özellik Notları
 - Arama sheet’i ve liste ekranları kitap kartlarına dokunarak BookDetailView’i açar; ikonlar üzerinden okundu/okunacak durumları toggle edilir.
+- Arama sonuçlarında dil/yıl/yazar filtreleri ve sıralama menüsü ile liste daraltılabilir.
 - Kapak URL’leri http → https’e yükseltilir, kapak yoksa placeholder gösterilir.
 - Açıklama metni varsayılan 3 satır; “Daha fazla/az göster” ile genişletilip daraltılabilir.
 
 ## Yol Haritası / TODO
 - Offline mod: bağlantı kopukluğu/bellekten okuma için kullanıcıya uyarı ve kısıtlı görünüm (listede kalacak).
-- Arama sonuçları: filtreleme/sıralama butonları (yıl, yazar, dil) ile zenginleştirme.
 - Kitap detay: yayıncı/tür alanları, sayfa sayısı doğruluğu; yayın tarihi “Mart 2024” formatı; açıklamada daha fazla/az göster.
 - Google Books sonuç dili: cihaz diline göre Türkçe/İngilizce vb. otomatik dil tercih.
 - Testler (unit + UI) ve hata raporlama eklemek.
