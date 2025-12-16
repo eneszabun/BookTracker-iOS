@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SearchBar: View {
     @Binding var text: String
+    var onSubmit: (() -> Void)? = nil
     
     var body: some View {
         HStack(spacing: 10) {
@@ -10,6 +11,8 @@ struct SearchBar: View {
             
             TextField("Kitap ara...", text: $text)
                 .foregroundColor(Theme.buttonText)
+                .onChange(of: text) { _ in onSubmit?() }
+                .onSubmit { onSubmit?() }
             
             if !text.isEmpty {
                 Button(action: { text = "" }) {

@@ -6,7 +6,6 @@ class BookViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var errorMessage: String?
     
-    private let googleBooksService = GoogleBooksService()
     private let openLibraryService = OpenLibraryService()
     private let firestoreService = FirestoreService()
     
@@ -169,30 +168,13 @@ class BookViewModel: ObservableObject {
                 case .success(let books):
                     let filtered = self?.filteredByQuery(books, query: query) ?? books
                     self?.isLoading = false
-                    // OpenLibrary sonuçları varsa onları göster; tamamen boşsa Google'a düş
-                    if filtered.isEmpty && books.isEmpty {
-                        self?.fetchFromGoogleBooks(query: query)
-                    } else if filtered.isEmpty {
+                    if filtered.isEmpty {
                         self?.books = books
                     } else {
                         self?.books = filtered
                     }
-                case .failure:
-                    self?.fetchFromGoogleBooks(query: query)
-                }
-            }
-        }
-    }
-    
-    private func fetchFromGoogleBooks(query: String) {
-        isLoading = true
-        googleBooksService.searchBooks(query: query) { [weak self] result in
-            DispatchQueue.main.async {
-                self?.isLoading = false
-                switch result {
-                case .success(let books):
-                    self?.books = self?.filteredByQuery(books, query: query) ?? books
                 case .failure(let error):
+                    self?.isLoading = false
                     self?.books = []
                     self?.errorMessage = error.localizedDescription
                 }

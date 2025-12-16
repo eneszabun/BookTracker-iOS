@@ -9,7 +9,9 @@ struct BooksView: View {
     var body: some View {
         NavigationView {
             VStack {
-                SearchBar(text: $searchText)
+                SearchBar(text: $searchText) {
+                    viewModel.searchBooks(query: searchText)
+                }
                     .padding()
                 
                 if viewModel.isLoading {
@@ -69,9 +71,6 @@ struct BooksView: View {
             viewModel.loadBooks()
             viewModel.loadWantToReadBooks()
         }
-        .onChange(of: searchText, perform: { newValue in
-            viewModel.searchBooks(query: newValue)
-        })
         .tint(Theme.accentColor)
         .sheet(isPresented: $showingAddBook) {
             BookSearchSheet(
@@ -127,13 +126,12 @@ private struct BookSearchSheet: View {
     var body: some View {
         NavigationView {
             VStack(spacing: 12) {
-                SearchBar(text: $query)
-                    .padding(.horizontal)
-                    .onChange(of: query) { newValue in
-                        viewModel.searchBooks(query: newValue)
-                    }
+                SearchBar(text: $query) {
+                    viewModel.searchBooks(query: query)
+                }
+                .padding(.horizontal)
                 
-                if !viewModel.books.isEmpty {
+                if !query.isEmpty {
                     filterControls
                         .padding(.horizontal)
                 }

@@ -6,29 +6,65 @@ class OpenLibraryService {
     
     func searchBooks(query: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let encodedQuery = trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        guard !encodedQuery.isEmpty else {
+        guard !trimmed.isEmpty else {
             completion(.success([]))
             return
         }
         
-        let preferredLang: String = {
-            if #available(iOS 16.0, *) {
-                return Locale.current.language.languageCode?.identifier ?? Locale.current.languageCode ?? "en"
-            } else {
-                return Locale.current.languageCode ?? "en"
+        // 1) Minimal parametreler, 2) geniş parametreler, 3) başlık parametresi
+        performSearch(rawQuery: trimmed, useTitleParam: false, compactParams: true) { [weak self] result in
+            switch result {
+            case .success(let books) where !books.isEmpty:
+                completion(.success(books))
+            default:
+                self?.performSearch(rawQuery: trimmed, useTitleParam: false, compactParams: false) { [weak self] result in
+                    switch result {
+                    case .success(let books) where !books.isEmpty:
+                        completion(.success(books))
+                    default:
+                        self?.performSearch(rawQuery: trimmed, useTitleParam: true, compactParams: false, completion: completion)
+                    }
+                }
             }
-        }()
+        }
+    }
+    
+    private func performSearch(rawQuery: String, useTitleParam: Bool, compactParams: Bool, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        var components = URLComponents(string: baseURL)
+        let lang3 = Self.language2To3(Self.preferredLanguageCode()).lowercased()
+        // Open Library q param supports inline filters, so we append language constraint to the user query
+        let queryWithLanguage = "\(rawQuery) language:\(lang3)"
+        var items: [URLQueryItem] = [
+            URLQueryItem(name: "q", value: queryWithLanguage),
+            URLQueryItem(name: "limit", value: "40"),
+            URLQueryItem(name: "fields", value: "key,title,author_name,editions,publish_date,publisher,description,cover_i")
+        ]
+        if !compactParams {
+            items.append(contentsOf: [
+                URLQueryItem(name: "mode", value: "everything")
+            ])
+        }
+        if useTitleParam {
+            items.append(URLQueryItem(name: "title", value: rawQuery))
+        }
+        components?.queryItems = items
         
-        let urlString = "\(baseURL)?q=\(encodedQuery)&limit=40&language=\(preferredLang)"
-        guard let url = URL(string: urlString) else {
+        guard let url = components?.url else {
             completion(.failure(NSError(domain: "URLError", code: -1)))
             return
         }
         
+        print("[OpenLibrary] GET \(url.absoluteString)")
+        
         URLSession.shared.dataTask(with: url) { data, response, error in
             if let error = error {
                 completion(.failure(error))
+                return
+            }
+            
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                let message = HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
+                completion(.failure(NSError(domain: "HTTPError", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: message])))
                 return
             }
             
@@ -40,9 +76,13 @@ class OpenLibraryService {
             do {
                 let decoder = JSONDecoder()
                 let response = try decoder.decode(OpenLibraryResponse.self, from: data)
+                let (userLang2, userLang3) = Self.preferredLanguageCodes()
+                
                 let books = response.docs.map { doc -> BookClass in
+                    let edition = doc.editions?.docs.first
                     let coverURL: String? = {
-                        guard let coverId = doc.cover_i else { return nil }
+                        let coverId = edition?.cover_i ?? doc.cover_i
+                        guard let coverId else { return nil }
                         return "https://covers.openlibrary.org/b/id/\(coverId)-M.jpg"
                     }()
                     
@@ -52,14 +92,16 @@ class OpenLibraryService {
                     
                     let authors = doc.author_name ?? []
                     let language = doc.language?.first ?? "en"
-                    let publisher = doc.publisher?.first
-                    let publishedDate = doc.first_publish_year.map { String($0) } ?? ""
+                    let publisher = edition?.publisher?.first ?? doc.publisher?.first
+                    let publishedDate = edition?.publish_date?.first ?? doc.publish_date?.first ?? ""
+                    let descriptionRaw = edition?.description?.text ?? doc.description?.text ?? ""
+                    let description = Self.sanitizeDescription(descriptionRaw)
                     
                     return BookClass(
-                        id: doc.key,
-                        title: doc.title,
+                        id: edition?.key ?? doc.key,
+                        title: edition?.title ?? doc.title,
                         authors: authors,
-                        description: doc.subtitle ?? "",
+                        description: description,
                         imageLinks: imageLinks,
                         averageRating: nil,
                         language: language,
@@ -71,7 +113,18 @@ class OpenLibraryService {
                         industryIdentifiers: nil
                     )
                 }
-                let prioritized = self.prioritizeByLanguage(books, preferred: preferredLang)
+                
+                let prioritized = books.sorted { lhs, rhs in
+                    let lhsNorm = Self.normalizeLanguage(lhs.language)
+                    let rhsNorm = Self.normalizeLanguage(rhs.language)
+                    let lhsScore = (lhsNorm.lang3 == userLang3 || lhsNorm.lang2 == userLang2) ? 0 : 1
+                    let rhsScore = (rhsNorm.lang3 == userLang3 || rhsNorm.lang2 == userLang2) ? 0 : 1
+                    if lhsScore == rhsScore {
+                        return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+                    }
+                    return lhsScore < rhsScore
+                }
+                
                 completion(.success(prioritized))
             } catch {
                 completion(.failure(error))
@@ -79,16 +132,63 @@ class OpenLibraryService {
         }.resume()
     }
     
-    private func prioritizeByLanguage(_ books: [BookClass], preferred: String) -> [BookClass] {
-        let lowerPref = preferred.lowercased()
-        return books.sorted { lhs, rhs in
-            let lhsScore = lhs.language.lowercased() == lowerPref ? 0 : 1
-            let rhsScore = rhs.language.lowercased() == lowerPref ? 0 : 1
-            if lhsScore == rhsScore {
-                return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
-            }
-            return lhsScore < rhsScore
+    // Detay ihtiyaçları için gerektiğinde Works endpoint kullanılabilir.
+    
+    private static func preferredLanguageCode() -> String {
+        if #available(iOS 16.0, *) {
+            return Locale.current.language.languageCode?.identifier ?? Locale.current.languageCode ?? "en"
+        } else {
+            return Locale.current.languageCode ?? "en"
         }
+    }
+    
+    private static func preferredLanguageCodes() -> (lang2: String, lang3: String) {
+        let lang2 = preferredLanguageCode().lowercased()
+        let lang3 = language2To3(lang2).lowercased()
+        return (lang2, lang3)
+    }
+    
+    private static func normalizeLanguage(_ code: String) -> (lang2: String, lang3: String) {
+        let lower = code.lowercased()
+        if lower.count == 2 {
+            return (lower, language2To3(lower).lowercased())
+        }
+        let prefix2 = String(lower.prefix(2))
+        return (prefix2, lower)
+    }
+    
+    private static func sanitizeDescription(_ text: String) -> String {
+        let separator = "-----"
+        if let range = text.range(of: separator) {
+            let trimmed = text[..<range.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return trimmed }
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    
+    private static func language2To3(_ code: String) -> String {
+        let lower = code.lowercased()
+        let map: [String: String] = [
+            "en": "eng",
+            "tr": "tur",
+            "es": "spa",
+            "fr": "fre",
+            "de": "ger",
+            "it": "ita",
+            "pt": "por",
+            "ru": "rus",
+            "ar": "ara",
+            "zh": "chi",
+            "ja": "jpn",
+            "ko": "kor",
+            "nl": "dut",
+            "sv": "swe",
+            "no": "nor",
+            "da": "dan",
+            "fi": "fin",
+            "pl": "pol"
+        ]
+        return map[lower] ?? lower
     }
     
     func fetchWorkDetails(workKey: String, completion: @escaping (Result<OpenLibraryWorkDetail, Error>) -> Void) {
@@ -144,15 +244,44 @@ private struct OpenLibraryResponse: Decodable {
 private struct OpenLibraryDoc: Decodable {
     let key: String
     let title: String
-    let subtitle: String?
     let author_name: [String]?
     let cover_i: Int?
     let language: [String]?
     let publisher: [String]?
-    let first_publish_year: Int?
+    let publish_date: [String]?
+    let description: OpenLibraryDescription?
     let subject: [String]?
     let number_of_pages_median: Int?
     let isbn: [String]?
+    let editions: OpenLibraryEditionContainer?
+}
+
+private struct OpenLibraryDescription: Decodable {
+    let text: String?
+    
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let str = try? container.decode(String.self) {
+            text = str
+        } else if let obj = try? container.decode([String: String].self) {
+            text = obj["value"]
+        } else {
+            text = nil
+        }
+    }
+}
+
+private struct OpenLibraryEditionContainer: Decodable {
+    let docs: [OpenLibraryEditionDoc]
+}
+
+private struct OpenLibraryEditionDoc: Decodable {
+    let key: String
+    let title: String?
+    let cover_i: Int?
+    let publisher: [String]?
+    let publish_date: [String]?
+    let description: OpenLibraryDescription?
 }
 
 struct OpenLibraryWorkDetail: Decodable {

@@ -14,6 +14,7 @@ struct BookDetailView: View {
     @State private var openLibraryCoverURL: URL?
     @State private var resolvedDetail: OpenLibraryWorkDetail?
     @State private var isLoadingDetail: Bool = false
+    @State private var isShowingFullImage: Bool = false
     
     private let openLibraryService = OpenLibraryService()
     
@@ -87,7 +88,7 @@ struct BookDetailView: View {
                     }
                     
                     let descriptionValue = detailDescription?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let fallbackDescription = book.description.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let fallbackDescription = sanitizedDescription(book.description)
                     let resolvedDescription = (descriptionValue?.isEmpty == false ? descriptionValue : nil) ?? (fallbackDescription.isEmpty ? nil : fallbackDescription) ?? (isLoadingDetail ? "Yükleniyor..." : nil)
                     
                     if let descriptionText = resolvedDescription {
@@ -177,6 +178,42 @@ struct BookDetailView: View {
             applyOpenLibraryDetail(resolvedDetail)
             fetchOpenLibraryDetailIfNeeded()
         }
+        .fullScreenCover(isPresented: $isShowingFullImage) {
+            NavigationView {
+                ZStack {
+                    fullImageBackdrop
+                    if let url = fullImageURL {
+                        AsyncImage(url: url) { phase in
+                            switch phase {
+                            case .success(let image):
+                                image
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .padding()
+                                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .shadow(radius: 12)
+                            case .failure:
+                                placeholder
+                            case .empty:
+                                ProgressView()
+                                    .tint(Theme.accentColor)
+                            @unknown default:
+                                placeholder
+                            }
+                        }
+                    } else {
+                        placeholder
+                    }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Kapat") { isShowingFullImage = false }
+                            .foregroundColor(Theme.accentColor)
+                    }
+                }
+            }
+        }
     }
     
     private var placeholder: some View {
@@ -230,6 +267,11 @@ struct BookDetailView: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 12))
+            .onTapGesture {
+                if fullImageURL != nil {
+                    isShowingFullImage = true
+                }
+            }
         } else {
             placeholder
         }
@@ -239,7 +281,7 @@ struct BookDetailView: View {
         guard let detail = openLibraryDetail else { return }
         
         if let desc = detail.description?.text, !desc.isEmpty {
-            detailDescription = desc
+            detailDescription = sanitizedDescription(desc)
         }
         
         if let subjects = detail.subjects, !subjects.isEmpty {
@@ -256,7 +298,7 @@ struct BookDetailView: View {
         guard let detail else { return }
         resolvedDetail = detail
         if let desc = detail.description?.text, !desc.isEmpty {
-            detailDescription = desc
+            detailDescription = sanitizedDescription(desc)
         }
         if let subjects = detail.subjects, !subjects.isEmpty {
             detailSubjects = subjects
@@ -265,6 +307,47 @@ struct BookDetailView: View {
             let urlString = "https://covers.openlibrary.org/b/id/\(coverId)-L.jpg"
             openLibraryCoverURL = URL(string: urlString)
         }
+    }
+    
+    private var fullImageURL: URL? {
+        if let openURL = openLibraryCoverURL {
+            return openURL
+        }
+        if let thumb = book.displayImageURL {
+            let str = thumb.absoluteString.replacingOccurrences(of: "-M.jpg", with: "-L.jpg")
+            return URL(string: str) ?? thumb
+        }
+        return nil
+    }
+    
+    @ViewBuilder
+    private var fullImageBackdrop: some View {
+        if let url = fullImageURL {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image
+                        .resizable()
+                        .scaledToFill()
+                        .blur(radius: 30)
+                        .opacity(0.35)
+                        .ignoresSafeArea()
+                default:
+                    Theme.backgroundColor.ignoresSafeArea()
+                }
+            }
+        } else {
+            Theme.backgroundColor.ignoresSafeArea()
+        }
+    }
+    
+    private func sanitizedDescription(_ text: String) -> String {
+        let separator = "-----"
+        if let range = text.range(of: separator) {
+            let trimmed = text[..<range.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return trimmed }
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
     
     private func fetchOpenLibraryDetailIfNeeded() {
