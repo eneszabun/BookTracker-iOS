@@ -4,7 +4,6 @@ struct BooksView: View {
     @StateObject private var viewModel = BookViewModel()
     @State private var searchText = ""
     @State private var showingAddBook = false
-    @State private var selectedBookForDetail: BookClass?
     
     var body: some View {
         NavigationView {
@@ -35,20 +34,21 @@ struct BooksView: View {
                     ScrollView {
                         LazyVStack(spacing: 12) {
                             ForEach(viewModel.books) { book in
-                                BookCardView(book: book)
-                                    .onTapGesture { selectedBookForDetail = book }
-                                    .contextMenu {
-                                        Button {
-                                            viewModel.addBook(book)
-                                        } label: {
-                                            Label("Okundu", systemImage: viewModel.books.contains(where: { $0.id == book.id }) ? "checkmark.circle.fill" : "checkmark.circle")
-                                        }
-                                        Button {
-                                            viewModel.addWantToRead(book)
-                                        } label: {
-                                            Label("Okunacak", systemImage: viewModel.wantToReadBooks.contains(where: { $0.id == book.id }) ? "bookmark.fill" : "bookmark")
-                                        }
+                                NavigationLink(destination: detailView(for: book)) {
+                                    BookCardView(book: book)
+                                }
+                                .contextMenu {
+                                    Button {
+                                        viewModel.addBook(book)
+                                    } label: {
+                                        Label("Okundu", systemImage: viewModel.books.contains(where: { $0.id == book.id }) ? "checkmark.circle.fill" : "checkmark.circle")
                                     }
+                                    Button {
+                                        viewModel.addWantToRead(book)
+                                    } label: {
+                                        Label("Okunacak", systemImage: viewModel.wantToReadBooks.contains(where: { $0.id == book.id }) ? "bookmark.fill" : "bookmark")
+                                    }
+                                }
                             }
                         }
                         .padding()
@@ -84,15 +84,16 @@ struct BooksView: View {
                 }
             )
         }
-        .sheet(item: $selectedBookForDetail) { book in
-            BookDetailView(
-                book: book,
-                onAddRead: { return viewModel.toggleRead(book) },
-                onAddWantToRead: { return viewModel.toggleWantToRead(book) },
-                isRead: viewModel.books.contains(where: { $0.id == book.id }),
-                isWantToRead: viewModel.wantToReadBooks.contains(where: { $0.id == book.id })
-            )
-        }
+    }
+    
+    private func detailView(for book: BookClass) -> some View {
+        BookDetailView(
+            book: book,
+            onAddRead: { return viewModel.toggleRead(book) },
+            onAddWantToRead: { return viewModel.toggleWantToRead(book) },
+            isRead: viewModel.books.contains(where: { $0.id == book.id }),
+            isWantToRead: viewModel.wantToReadBooks.contains(where: { $0.id == book.id })
+        )
     }
 }
 
@@ -104,8 +105,6 @@ private struct BookSearchSheet: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel = BookViewModel()
     @State private var query: String = ""
-    @State private var selectedBook: BookClass?
-    @State private var selectedBookDetail: OpenLibraryWorkDetail?
     @State private var readIds: Set<String>
     @State private var wantToReadIds: Set<String>
     @State private var sortOption: SortOption = .relevance
@@ -127,7 +126,7 @@ private struct BookSearchSheet: View {
         NavigationView {
             VStack(spacing: 12) {
                 SearchBar(text: $query) {
-                    viewModel.searchBooks(query: query)
+                    viewModel.searchBooks(query: query, allowLocalFallbackOnEmpty: false)
                 }
                 .padding(.horizontal)
                 
@@ -164,39 +163,6 @@ private struct BookSearchSheet: View {
                 }
             }
             .background(Theme.backgroundColor.ignoresSafeArea())
-            .sheet(item: $selectedBook) { book in
-                BookDetailView(
-                    book: book,
-                    onAddRead: {
-                        let isNowRead = onAddRead(book)
-                        if isNowRead {
-                            readIds.insert(book.id)
-                        } else {
-                            readIds.remove(book.id)
-                        }
-                        return isNowRead
-                    },
-                    onAddWantToRead: {
-                        let isNowWant = onAddWantToRead(book)
-                        if isNowWant {
-                            wantToReadIds.insert(book.id)
-                        } else {
-                            wantToReadIds.remove(book.id)
-                        }
-                        return isNowWant
-                    },
-                    isRead: readIds.contains(book.id),
-                    isWantToRead: wantToReadIds.contains(book.id),
-                    openLibraryDetail: selectedBookDetail
-                )
-            }
-            .onChange(of: selectedBook) { newValue in
-                selectedBookDetail = nil
-                guard let book = newValue else { return }
-                viewModel.fetchOpenLibraryDetail(for: book) { detail in
-                    selectedBookDetail = detail
-                }
-            }
         }
     }
     
@@ -252,10 +218,11 @@ private struct BookSearchSheet: View {
     private var baseResultsList: some View {
         List {
             ForEach(filteredBooks) { book in
-                BookCardView(book: book)
-                    .contentShape(Rectangle())
-                    .onTapGesture { selectedBook = book }
-                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                NavigationLink(destination: detailView(for: book)) {
+                    BookCardView(book: book)
+                }
+                .contentShape(Rectangle())
+                .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         let isInWant = wantToReadIds.contains(book.id)
                         Button {
                             let isNowWant = onAddWantToRead(book)
@@ -304,10 +271,36 @@ private struct BookSearchSheet: View {
                         }
                     }
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
+                .listRowBackground(Color.clear)
             }
         }
         .listStyle(.plain)
+    }
+    
+    private func detailView(for book: BookClass) -> some View {
+        BookDetailView(
+            book: book,
+            onAddRead: {
+                let isNowRead = onAddRead(book)
+                if isNowRead {
+                    readIds.insert(book.id)
+                } else {
+                    readIds.remove(book.id)
+                }
+                return isNowRead
+            },
+            onAddWantToRead: {
+                let isNowWant = onAddWantToRead(book)
+                if isNowWant {
+                    wantToReadIds.insert(book.id)
+                } else {
+                    wantToReadIds.remove(book.id)
+                }
+                return isNowWant
+            },
+            isRead: readIds.contains(book.id),
+            isWantToRead: wantToReadIds.contains(book.id)
+        )
     }
     
     private var availableLanguages: [String] {

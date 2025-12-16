@@ -11,7 +11,10 @@ struct SearchBar: View {
             
             TextField("Kitap ara...", text: $text)
                 .foregroundColor(Theme.buttonText)
-                .onChange(of: text) { _ in onSubmit?() }
+                .onChange(of: text) { newValue in
+                    // Daha az istek için yalnızca boşluk tuşu basıldığında tetikle
+                    if newValue.last == " " { onSubmit?() }
+                }
                 .onSubmit { onSubmit?() }
             
             if !text.isEmpty {

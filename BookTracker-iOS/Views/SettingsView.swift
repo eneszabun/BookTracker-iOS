@@ -4,6 +4,9 @@ struct SettingsView: View {
     @EnvironmentObject var sessionManager: UserSessionManager
     @Environment(\.dismiss) var dismiss
     @State private var showLogoutAlert = false
+    @State private var selectedLanguage = LanguagePreferenceManager.shared.preferredLanguage2
+    
+    private let languageManager = LanguagePreferenceManager.shared
     
     var body: some View {
         NavigationView {
@@ -36,6 +39,17 @@ struct SettingsView: View {
     private var listContent: some View {
         List {
             Section("Uygulama Ayarları") {
+                Picker("Tercih edilen dil", selection: $selectedLanguage) {
+                    ForEach(languageManager.availableLanguageOptions) { option in
+                        Text(option.label).tag(option.code2)
+                    }
+                }
+                .pickerStyle(.navigationLink)
+                
+                Text("Aramalar seçilen dilin 3 harfli kodu ile yapılır; sonuç bulunamazsa otomatik İngilizce denenir.")
+                    .foregroundColor(Theme.textSecondary)
+                    .font(.caption)
+                
                 HStack {
                     Text("Versiyon")
                         .foregroundColor(Theme.textPrimary)
@@ -55,6 +69,9 @@ struct SettingsView: View {
         }
         .listStyle(.insetGrouped)
         .listRowBackground(Theme.buttonBackground)
+        .onChange(of: selectedLanguage) { newValue in
+            languageManager.preferredLanguage2 = newValue
+        }
     }
 }
 

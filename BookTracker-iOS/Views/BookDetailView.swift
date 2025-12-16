@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct BookDetailView: View {
-    @Environment(\.dismiss) private var dismiss
     let book: BookClass
     var onAddRead: (() -> Bool)?
     var onAddWantToRead: (() -> Bool)?
@@ -29,151 +28,143 @@ struct BookDetailView: View {
     }
     
     var body: some View {
-        NavigationView {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .top, spacing: 14) {
-                        coverView
-                            .frame(width: 120, height: 180)
-                            .background(Theme.buttonBackground.opacity(0.5))
-                            .cornerRadius(12)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top, spacing: 14) {
+                    coverView
+                        .frame(width: 120, height: 180)
+                        .background(Theme.buttonBackground.opacity(0.5))
+                        .cornerRadius(12)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(Theme.buttonBorder, lineWidth: 1)
+                        )
+                    
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(book.title)
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundColor(Theme.textPrimary)
+                        
+                        if !book.authors.isEmpty {
+                            Text(book.authors.joined(separator: ", "))
+                                .font(Theme.body())
+                                .foregroundColor(Theme.textSecondary)
+                        }
+                        
+                        if let rating = book.averageRating {
+                            HStack(spacing: 6) {
+                                Image(systemName: "star.fill")
+                                    .foregroundColor(Theme.accentColor)
+                                Text(String(format: "%.1f", rating))
+                                    .foregroundColor(Theme.textPrimary)
+                            }
+                        }
+                        
+                        if let formattedDate = formattedPublishedDate() {
+                            Text("Yayın tarihi: \(formattedDate)")
+                                .foregroundColor(Theme.textSecondary)
+                                .font(Theme.caption())
+                        }
+                        
+                        if let publisher = book.publisher, !publisher.isEmpty {
+                            Text("Yayıncı: \(publisher)")
+                                .foregroundColor(Theme.textSecondary)
+                                .font(Theme.caption())
+                        }
+                        
+                        if let subject = detailSubjects?.first, !subject.isEmpty {
+                            Text("Tür: \(subject)")
+                                .foregroundColor(Theme.textSecondary)
+                                .font(Theme.caption())
+                        } else if let categories = book.categories, let first = categories.first, !first.isEmpty {
+                            Text("Tür: \(first)")
+                                .foregroundColor(Theme.textSecondary)
+                                .font(Theme.caption())
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                
+                let descriptionValue = detailDescription?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let fallbackDescription = sanitizedDescription(book.description)
+                let resolvedDescription = (descriptionValue?.isEmpty == false ? descriptionValue : nil) ?? (fallbackDescription.isEmpty ? nil : fallbackDescription) ?? (isLoadingDetail ? "Yükleniyor..." : nil)
+                
+                if let descriptionText = resolvedDescription {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(descriptionText)
+                            .font(Theme.body())
+                            .foregroundColor(Theme.textPrimary)
+                            .lineLimit(isDescriptionExpanded ? nil : 3)
+                        
+                        if !(detailDescription ?? book.description).isEmpty {
+                            Button(isDescriptionExpanded ? "Daha az göster" : "Daha fazla göster...") {
+                                withAnimation { isDescriptionExpanded.toggle() }
+                            }
+                            .font(.caption)
+                            .foregroundColor(Theme.accentColor)
+                        }
+                    }
+                }
+                
+                HStack(spacing: 12) {
+                    if let onAddRead {
+                        Button(action: {
+                            let newState = onAddRead()
+                            isRead = newState
+                        }) {
+                            VStack(spacing: 6) {
+                                Image(systemName: isRead ? "checkmark.circle.fill" : "checkmark.circle")
+                                    .font(.system(size: 22, weight: .semibold))
+                                Text("Okundu")
+                                    .font(.caption2)
+                            }
+                            .foregroundColor(isRead ? Theme.accentColor : Theme.buttonText)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(Theme.buttonBackground.opacity(0.5))
+                            )
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12)
-                                    .stroke(Theme.buttonBorder, lineWidth: 1)
+                                    .stroke(isRead ? Theme.accentColor.opacity(0.5) : Theme.buttonBorder, lineWidth: 1.2)
                             )
-                        
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(book.title)
-                                .font(.system(size: 22, weight: .bold))
-                                .foregroundColor(Theme.textPrimary)
-                            
-                            if !book.authors.isEmpty {
-                                Text(book.authors.joined(separator: ", "))
-                                    .font(Theme.body())
-                                    .foregroundColor(Theme.textSecondary)
-                            }
-                            
-                            if let rating = book.averageRating {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "star.fill")
-                                        .foregroundColor(Theme.accentColor)
-                                    Text(String(format: "%.1f", rating))
-                                        .foregroundColor(Theme.textPrimary)
-                                }
-                            }
-                            
-                            if let formattedDate = formattedPublishedDate() {
-                                Text("Yayın tarihi: \(formattedDate)")
-                                    .foregroundColor(Theme.textSecondary)
-                                    .font(Theme.caption())
-                            }
-                            
-                            if let publisher = book.publisher, !publisher.isEmpty {
-                                Text("Yayıncı: \(publisher)")
-                                    .foregroundColor(Theme.textSecondary)
-                                    .font(Theme.caption())
-                            }
-                            
-                            if let subject = detailSubjects?.first, !subject.isEmpty {
-                                Text("Tür: \(subject)")
-                                    .foregroundColor(Theme.textSecondary)
-                                    .font(Theme.caption())
-                            } else if let categories = book.categories, let first = categories.first, !first.isEmpty {
-                                Text("Tür: \(first)")
-                                    .foregroundColor(Theme.textSecondary)
-                                    .font(Theme.caption())
-                            }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityLabel("Okundu")
                     }
                     
-                    let descriptionValue = detailDescription?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let fallbackDescription = sanitizedDescription(book.description)
-                    let resolvedDescription = (descriptionValue?.isEmpty == false ? descriptionValue : nil) ?? (fallbackDescription.isEmpty ? nil : fallbackDescription) ?? (isLoadingDetail ? "Yükleniyor..." : nil)
-                    
-                    if let descriptionText = resolvedDescription {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(descriptionText)
-                                .font(Theme.body())
-                                .foregroundColor(Theme.textPrimary)
-                                .lineLimit(isDescriptionExpanded ? nil : 3)
-                            
-                            if !(detailDescription ?? book.description).isEmpty {
-                                Button(isDescriptionExpanded ? "Daha az göster" : "Daha fazla göster...") {
-                                    withAnimation { isDescriptionExpanded.toggle() }
-                                }
-                                .font(.caption)
-                                .foregroundColor(Theme.accentColor)
+                    if let onAddWantToRead {
+                        Button(action: {
+                            let newState = onAddWantToRead()
+                            isWantToRead = newState
+                        }) {
+                            VStack(spacing: 6) {
+                                Image(systemName: isWantToRead ? "bookmark.fill" : "bookmark")
+                                    .font(.system(size: 22, weight: .semibold))
+                                Text("Okunacak")
+                                    .font(.caption2)
                             }
+                            .foregroundColor(isWantToRead ? Theme.accentColor : Theme.buttonText)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(Theme.buttonBackground.opacity(0.5))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(isWantToRead ? Theme.accentColor.opacity(0.5) : Theme.buttonBorder, lineWidth: 1.2)
+                            )
                         }
-                    }
-                    
-                    HStack(spacing: 12) {
-                        if let onAddRead {
-                            Button(action: {
-                                let newState = onAddRead()
-                                isRead = newState
-                            }) {
-                                VStack(spacing: 6) {
-                                    Image(systemName: isRead ? "checkmark.circle.fill" : "checkmark.circle")
-                                        .font(.system(size: 22, weight: .semibold))
-                                    Text("Okundu")
-                                        .font(.caption2)
-                                }
-                                .foregroundColor(isRead ? Theme.accentColor : Theme.buttonText)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .fill(Theme.buttonBackground.opacity(0.5))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .stroke(isRead ? Theme.accentColor.opacity(0.5) : Theme.buttonBorder, lineWidth: 1.2)
-                                )
-                            }
-                            .accessibilityLabel("Okundu")
-                        }
-                        
-                        if let onAddWantToRead {
-                            Button(action: {
-                                let newState = onAddWantToRead()
-                                isWantToRead = newState
-                            }) {
-                                VStack(spacing: 6) {
-                                    Image(systemName: isWantToRead ? "bookmark.fill" : "bookmark")
-                                        .font(.system(size: 22, weight: .semibold))
-                                    Text("Okunacak")
-                                        .font(.caption2)
-                                }
-                                .foregroundColor(isWantToRead ? Theme.accentColor : Theme.buttonText)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .fill(Theme.buttonBackground.opacity(0.5))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .stroke(isWantToRead ? Theme.accentColor.opacity(0.5) : Theme.buttonBorder, lineWidth: 1.2)
-                                )
-                            }
-                            .accessibilityLabel("Okumak istiyorum")
-                        }
-                    }
-                }
-                .padding()
-            }
-            .background(Theme.backgroundColor.ignoresSafeArea())
-            .navigationTitle("Kitap Detayı")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Kapat") {
-                        dismiss()
+                        .accessibilityLabel("Okumak istiyorum")
                     }
                 }
             }
+            .padding()
         }
+        .background(Theme.backgroundColor.ignoresSafeArea())
+        .navigationTitle("Kitap Detayı")
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             applyOpenLibraryDetail(resolvedDetail)
             fetchOpenLibraryDetailIfNeeded()

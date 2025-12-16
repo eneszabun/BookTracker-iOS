@@ -21,11 +21,17 @@ class BookViewModel: ObservableObject {
         wantToReadBooks.contains(where: { $0.id == book.id })
     }
     
-    func searchBooks(query: String) {
+    func searchBooks(query: String, allowLocalFallbackOnEmpty: Bool = true) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            // Arama temizlenince kullanıcının kayıtlı kitaplarını getir
-            loadBooks()
+            if allowLocalFallbackOnEmpty {
+                // Arama temizlenince kullanıcının kayıtlı kitaplarını getir
+                loadBooks()
+            } else {
+                // Boş aramada sonuç göstermeyelim
+                books = []
+                errorMessage = nil
+            }
             return
         }
         

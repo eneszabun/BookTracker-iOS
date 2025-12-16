@@ -3,7 +3,6 @@ import SwiftUI
 struct WantToReadView: View {
     @StateObject private var viewModel = BookViewModel()
     @State private var searchText = ""
-    @State private var selectedBook: BookClass?
     
     var body: some View {
         NavigationView {
@@ -24,8 +23,9 @@ struct WantToReadView: View {
                     ScrollView {
                         LazyVStack(spacing: 12) {
                             ForEach(viewModel.wantToReadBooks) { book in
-                                BookCardView(book: book)
-                                    .onTapGesture { selectedBook = book }
+                                NavigationLink(destination: detailView(for: book)) {
+                                    BookCardView(book: book)
+                                }
                             }
                         }
                         .padding()
@@ -42,15 +42,16 @@ struct WantToReadView: View {
             .background(Theme.backgroundColor.ignoresSafeArea())
         }
         .tint(Theme.accentColor)
-        .sheet(item: $selectedBook) { book in
-            BookDetailView(
-                book: book,
-                onAddRead: { viewModel.toggleRead(book) },
-                onAddWantToRead: { viewModel.toggleWantToRead(book) },
-                isRead: viewModel.books.contains(where: { $0.id == book.id }),
-                isWantToRead: true
-            )
-        }
+    }
+    
+    private func detailView(for book: BookClass) -> some View {
+        BookDetailView(
+            book: book,
+            onAddRead: { viewModel.toggleRead(book) },
+            onAddWantToRead: { viewModel.toggleWantToRead(book) },
+            isRead: viewModel.books.contains(where: { $0.id == book.id }),
+            isWantToRead: true
+        )
     }
 }
 
