@@ -6,29 +6,39 @@ struct HomeView: View {
     
     var body: some View {
         TabView(selection: $selectedTab) {
-            BooksView()
+            DashboardView(
+                onOpenLibrary: { selectedTab = 1 },
+                onOpenWantToRead: { selectedTab = 3 },
+                onOpenProfile: { selectedTab = 4 }
+            )
                 .tabItem {
-                    Label("Kitaplar", systemImage: "books.vertical.fill")
+                    Label("Ana Sayfa", systemImage: "house.fill")
                 }
                 .tag(0)
+            
+            LibraryView()
+                .tabItem {
+                    Label("Kütüphanem", systemImage: "books.vertical.fill")
+                }
+                .tag(1)
+            
+            BooksView()
+                .tabItem {
+                    Label("Keşfet", systemImage: "safari.fill")
+                }
+                .tag(2)
             
             WantToReadView()
                 .tabItem {
                     Label("Okunacak", systemImage: "bookmark.fill")
                 }
-                .tag(1)
+                .tag(3)
             
             ProfileView()
                 .tabItem {
                     Label("Profil", systemImage: "person.fill")
                 }
-                .tag(2)
-            
-            SettingsView()
-                .tabItem {
-                    Label("Ayarlar", systemImage: "gear")
-                }
-                .tag(3)
+                .tag(4)
         }
         .background(Theme.backgroundColor.ignoresSafeArea())
         .tint(Theme.accentColor)

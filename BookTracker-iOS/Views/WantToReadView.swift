@@ -49,7 +49,7 @@ struct WantToReadView: View {
             book: book,
             onAddRead: { viewModel.toggleRead(book) },
             onAddWantToRead: { viewModel.toggleWantToRead(book) },
-            isRead: viewModel.books.contains(where: { $0.id == book.id }),
+            isRead: viewModel.libraryBooks.contains(where: { $0.id == book.id }),
             isWantToRead: true
         )
     }

@@ -2,19 +2,21 @@ import Foundation
 
 class BookViewModel: ObservableObject {
     @Published var books: [BookClass] = []
+    @Published var libraryBooks: [BookClass] = []
     @Published var wantToReadBooks: [BookClass] = []
     @Published var isLoading = false
     @Published var errorMessage: String?
     
     private let openLibraryService = OpenLibraryService()
     private let firestoreService = FirestoreService()
+    private var readIds: Set<String> = []
     
     // Detaylar için geçici cache
     var detailCache: [String: OpenLibraryWorkDetail] = [:]
     
     // MARK: - Helpers
     private func isRead(_ book: BookClass) -> Bool {
-        books.contains(where: { $0.id == book.id })
+        readIds.contains(book.id)
     }
     
     private func isWantToRead(_ book: BookClass) -> Bool {
@@ -26,7 +28,7 @@ class BookViewModel: ObservableObject {
         guard !trimmed.isEmpty else {
             if allowLocalFallbackOnEmpty {
                 // Arama temizlenince kullanıcının kayıtlı kitaplarını getir
-                loadBooks()
+                books = libraryBooks
             } else {
                 // Boş aramada sonuç göstermeyelim
                 books = []
@@ -65,8 +67,12 @@ class BookViewModel: ObservableObject {
             DispatchQueue.main.async {
                 switch result {
                 case .success:
-                    if self?.isRead(book) == false {
-                        self?.books.append(book)
+                    guard let self else { return }
+                    if !self.isRead(book) {
+                        self.readIds.insert(book.id)
+                        if self.libraryBooks.contains(where: { $0.id == book.id }) == false {
+                            self.libraryBooks.append(book)
+                        }
                     }
                 case .failure(let error):
                     self?.errorMessage = error.localizedDescription
@@ -80,7 +86,8 @@ class BookViewModel: ObservableObject {
             DispatchQueue.main.async {
                 switch result {
                 case .success:
-                    self?.books.removeAll { $0.id == bookId }
+                    self?.libraryBooks.removeAll { $0.id == bookId }
+                    self?.readIds.remove(bookId)
                 case .failure(let error):
                     self?.errorMessage = error.localizedDescription
                 }
@@ -143,7 +150,8 @@ class BookViewModel: ObservableObject {
                 self?.isLoading = false
                 switch result {
                 case .success(let books):
-                    self?.books = books
+                    self?.libraryBooks = books
+                    self?.readIds = Set(books.map { $0.id })
                 case .failure(let error):
                     self?.errorMessage = error.localizedDescription
                 }

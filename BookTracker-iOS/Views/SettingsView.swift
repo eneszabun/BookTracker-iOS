@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) var dismiss
     @State private var showLogoutAlert = false
     @State private var selectedLanguage = LanguagePreferenceManager.shared.preferredLanguage2
+    @AppStorage("appColorScheme") private var appColorScheme: String = "system"
     
     private let languageManager = LanguagePreferenceManager.shared
     
@@ -39,6 +40,13 @@ struct SettingsView: View {
     private var listContent: some View {
         List {
             Section("Uygulama Ayarları") {
+                Picker("Tema", selection: $appColorScheme) {
+                    Text("Sistem").tag("system")
+                    Text("Açık").tag("light")
+                    Text("Koyu").tag("dark")
+                }
+                .pickerStyle(.segmented)
+                
                 Picker("Tercih edilen dil", selection: $selectedLanguage) {
                     ForEach(languageManager.availableLanguageOptions) { option in
                         Text(option.label).tag(option.code2)
@@ -71,6 +79,9 @@ struct SettingsView: View {
         .listRowBackground(Theme.buttonBackground)
         .onChange(of: selectedLanguage) { newValue in
             languageManager.preferredLanguage2 = newValue
+        }
+        .onChange(of: appColorScheme) { _ in
+            // stored via @AppStorage; RootView reacts
         }
     }
 }

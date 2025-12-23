@@ -33,6 +33,8 @@
 		CA4BEA156D5E431E942056B2 /* Services/GoogleBooksService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E324340C0F7142FC9DDB54AD /* Services/GoogleBooksService.swift */; };
 		CFE61C73A0E64ADF845A24E8 /* Views/BooksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 458C28DA0FCB4A5898088677 /* Views/BooksView.swift */; };
 		D0DDE7E4C1A8440F9B7C5A1D /* Services/OpenLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D329CBB9F14A0A9E00E6B4 /* Services/OpenLibraryService.swift */; };
+		D9B0E6C21F5A4E68A8B1C0AB /* Views/DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6C9E1F4D8D24C4DA3E2FBBB /* Views/DashboardView.swift */; };
+		E055D2F2D5F141CDA63A91CC /* Views/LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ED61EB78C8D408889234051 /* Views/LibraryView.swift */; };
 		E3776B3D82A94C4D8E1A2E3A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4E9F53A0C7F6441F9F2DD17E /* Assets.xcassets */; };
 		E6E33D1DA235491FB46E35F2 /* Models/UserProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBCE1AF9B93F42ABB6C06812 /* Models/UserProfile.swift */; };
 		F9C0675C2D5F4597AB512E6C /* Views/HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 310E52E5446D487FBD5FFD20 /* Views/HomeView.swift */; };
@@ -61,7 +63,9 @@
 		7E7515D09B604F2F8C75CB45 /* Models/CurrentUser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/CurrentUser.swift; sourceTree = "<group>"; };
 		8873E1BAFB4D39D747577E1A /* GoogleService-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "BookTracker-iOS/GoogleService-Info.plist"; sourceTree = "<group>"; };
 		8FF764489F164ACF85602614 /* Utilities/Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Extensions.swift; sourceTree = "<group>"; };
+		8ED61EB78C8D408889234051 /* Views/LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/LibraryView.swift; sourceTree = "<group>"; };
 		93418C2CDB714B8D88FEE9F5 /* Models/BookClass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/BookClass.swift; sourceTree = "<group>"; };
+		B6C9E1F4D8D24C4DA3E2FBBB /* Views/DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/DashboardView.swift; sourceTree = "<group>"; };
 		A84D16A2F66A42C3B12DECFE /* Utilities/Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Theme.swift; sourceTree = "<group>"; };
 		AB41CC4EC58B4CFF899E851C /* Managers/UserSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Managers/UserSessionManager.swift; sourceTree = "<group>"; };
 		AE892F4497CDD5C5CB15B094 /* Pods_BookTracker_iOS.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_BookTracker_iOS.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -121,10 +125,12 @@
 				E324340C0F7142FC9DDB54AD /* Services/GoogleBooksService.swift */,
 				D5D329CBB9F14A0A9E00E6B4 /* Services/OpenLibraryService.swift */,
 				310E52E5446D487FBD5FFD20 /* Views/HomeView.swift */,
+				B6C9E1F4D8D24C4DA3E2FBBB /* Views/DashboardView.swift */,
 				758161F2CA4B48B39E4EABE7 /* Views/LoginView.swift */,
 				E40730DFFCB2498899FDCF29 /* Views/ProfileView.swift */,
 				E5C3A8BBF59F41AEB0379F2A /* ViewModels/ProfileViewModel.swift */,
 				BFA5E56672DB49FDA7D39285 /* Views/RootView.swift */,
+				8ED61EB78C8D408889234051 /* Views/LibraryView.swift */,
 				F7ABF92BD02F4D7789E54123 /* Components/SearchBar.swift */,
 				7264033CB3EC443F8B4F9DA5 /* Views/SettingsView.swift */,
 				A84D16A2F66A42C3B12DECFE /* Utilities/Theme.swift */,
@@ -290,7 +296,9 @@
 				0FC2B4EA7A3541B28CB80B81 /* Utilities/Constants.swift in Sources */,
 				14FAA268BDBB4C4C936B750C /* Models/CurrentUser.swift in Sources */,
 				8D9D26D89D734710AD9BFB45 /* Utilities/Extensions.swift in Sources */,
+				D9B0E6C21F5A4E68A8B1C0AB /* Views/DashboardView.swift in Sources */,
 				67F1C13292E444748D2E3553 /* Services/FirebaseAuthService.swift in Sources */,
+				E055D2F2D5F141CDA63A91CC /* Views/LibraryView.swift in Sources */,
 				A9E942D452034D3EA4503E0C /* Services/FirestoreService.swift in Sources */,
 				CA4BEA156D5E431E942056B2 /* Services/GoogleBooksService.swift in Sources */,
 				F9C0675C2D5F4597AB512E6C /* Views/HomeView.swift in Sources */,

@@ -1,20 +1,67 @@
 import SwiftUI
 
 struct Theme {
-    // Renkler
-    static let primaryColor = Color(red: 0.1, green: 0.3, blue: 0.2) // Koyu Yeşil (Ana renk)
-    static let secondaryColor = Color(red: 0.2, green: 0.5, blue: 0.3) // Açık Yeşil
-    static let backgroundColor = Color(red: 0.1, green: 0.3, blue: 0.2) // Koyu Yeşil arka plan
-    static let accentColor = Color(red: 0.1176, green: 0.5333, blue: 0.8980) // Mavi (Accent/Buton)
-    static let cardBackground = Color.white
-    static let buttonBackground = Color(red: 0.94, green: 0.97, blue: 1.0) // Açık tonlu buton zemini
-    static let buttonText = Color(red: 0.1, green: 0.3, blue: 0.2) // Ana renkle uyumlu metin
-    static let buttonBorder = Color(red: 0.1176, green: 0.5333, blue: 0.8980).opacity(0.35)
+    // Renkler (light/dark uyumlu)
+    static let primaryColor = Color(red: 0.48, green: 0.56, blue: 0.42) // #7A8F6B
+    static let secondaryColor = Color(red: 0.64, green: 0.69, blue: 0.55) // #A3B18A
+    static let accentColor = Color(red: 0.64, green: 0.69, blue: 0.55)
+    
+    static var backgroundColor: Color {
+        .dynamic(
+            light: Color(red: 0.953, green: 0.937, blue: 0.909), // #F3EFE8
+            dark: Color(red: 0.11, green: 0.11, blue: 0.118) // #1C1C1E
+        )
+    }
+    
+    static var cardBackground: Color {
+        .dynamic(
+            light: .white,
+            dark: Color(red: 0.173, green: 0.173, blue: 0.18) // #2C2C2E
+        )
+    }
+    
+    static var buttonBackground: Color {
+        .dynamic(
+            light: .white,
+            dark: Color(red: 0.173, green: 0.173, blue: 0.18)
+        )
+    }
+    
+    static var buttonText: Color {
+        .dynamic(
+            light: Color(red: 0.18, green: 0.18, blue: 0.17), // #2E2E2C
+            dark: Color(red: 0.902, green: 0.902, blue: 0.902) // #E6E6E6
+        )
+    }
+    
+    static var buttonBorder: Color {
+        .dynamic(
+            light: Color(red: 0.48, green: 0.56, blue: 0.42).opacity(0.22),
+            dark: Color.white.opacity(0.08)
+        )
+    }
     
     // Metin Renkleri
-    static let textPrimary = Color(red: 1.0, green: 1.0, blue: 1.0) // Beyaz metin
-    static let textSecondary = Color(red: 0.85, green: 0.85, blue: 0.85) // Açık Gri metin
-    static let textTertiary = Color(red: 0.7, green: 0.7, blue: 0.7) // Orta Gri
+    static var textPrimary: Color {
+        .dynamic(
+            light: Color(red: 0.18, green: 0.18, blue: 0.17),
+            dark: Color(red: 0.902, green: 0.902, blue: 0.902)
+        )
+    }
+    
+    static var textSecondary: Color {
+        .dynamic(
+            light: Color(red: 0.45, green: 0.45, blue: 0.39),
+            dark: Color(red: 0.557, green: 0.557, blue: 0.576) // #8E8E93
+        )
+    }
+    
+    static var textTertiary: Color {
+        .dynamic(
+            light: Color(red: 0.60, green: 0.60, blue: 0.55),
+            dark: Color(red: 0.42, green: 0.42, blue: 0.44)
+        )
+    }
     
     // Typography
     static func largeTitle() -> Font {
@@ -35,5 +82,13 @@ struct Theme {
     
     static func caption() -> Font {
         return .system(size: 12, weight: .regular)
+    }
+}
+
+private extension Color {
+    static func dynamic(light: Color, dark: Color) -> Color {
+        Color(UIColor { traitCollection in
+            traitCollection.userInterfaceStyle == .dark ? UIColor(dark) : UIColor(light)
+        })
     }
 }
