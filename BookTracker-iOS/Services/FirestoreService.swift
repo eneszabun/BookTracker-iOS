@@ -65,6 +65,52 @@ class FirestoreService {
         countDocuments(in: .wantToRead, completion: completion)
     }
     
+    func updateReadMeta(
+        for book: BookClass,
+        rating: Int?,
+        updateRating: Bool,
+        review: String?,
+        updateReview: Bool,
+        completion: @escaping (Result<Void, Error>) -> Void
+    ) {
+        guard let userDoc = userDocument() else {
+            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
+            return
+        }
+        
+        var data = bookData(from: book)
+        
+        if updateRating {
+            if let rating {
+                data["userRating"] = rating
+            } else {
+                data["userRating"] = FieldValue.delete()
+            }
+        } else {
+            data.removeValue(forKey: "userRating")
+        }
+        
+        if updateReview {
+            let trimmed = review?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if trimmed.isEmpty {
+                data["userReview"] = FieldValue.delete()
+            } else {
+                data["userReview"] = trimmed
+            }
+        } else {
+            data.removeValue(forKey: "userReview")
+        }
+        
+        let docRef = userDoc.collection(CollectionType.read.name).document(book.firestoreId)
+        docRef.setData(data, merge: true) { error in
+            if let error {
+                completion(.failure(error))
+            } else {
+                completion(.success(()))
+            }
+        }
+    }
+    
     // MARK: - Private helpers
     private func add(_ book: BookClass, to collection: CollectionType, completion: @escaping (Result<Void, Error>) -> Void) {
         guard let userDoc = userDocument() else {
@@ -181,6 +227,14 @@ class FirestoreService {
             data["industryIdentifiers"] = mapped
         }
         
+        if let userRating = book.userRating {
+            data["userRating"] = userRating
+        }
+        
+        if let userReview = book.userReview, !userReview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            data["userReview"] = userReview
+        }
+        
         return data
     }
     
@@ -221,6 +275,15 @@ class FirestoreService {
             }
         }
         
+        var userRating: Int?
+        if let rating = data["userRating"] as? Int {
+            userRating = rating
+        } else if let ratingNum = data["userRating"] as? NSNumber {
+            userRating = ratingNum.intValue
+        }
+        
+        let userReview = data["userReview"] as? String
+        
         return BookClass(
             id: id,
             title: title,
@@ -234,7 +297,9 @@ class FirestoreService {
             categories: categories,
             pageCount: pageCount,
             isbn: isbn,
-            industryIdentifiers: identifiers
+            industryIdentifiers: identifiers,
+            userRating: userRating,
+            userReview: userReview
         )
     }
 }

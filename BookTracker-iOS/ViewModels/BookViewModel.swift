@@ -6,6 +6,7 @@ class BookViewModel: ObservableObject {
     @Published var wantToReadBooks: [BookClass] = []
     @Published var isLoading = false
     @Published var errorMessage: String?
+    @Published var actionErrorMessage: String?
     
     private let openLibraryService = OpenLibraryService()
     private let firestoreService = FirestoreService()
@@ -23,8 +24,10 @@ class BookViewModel: ObservableObject {
         wantToReadBooks.contains(where: { $0.id == book.id })
     }
     
+    
     func searchBooks(query: String, allowLocalFallbackOnEmpty: Bool = true) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        errorMessage = nil
         guard !trimmed.isEmpty else {
             if allowLocalFallbackOnEmpty {
                 // Arama temizlenince kullanıcının kayıtlı kitaplarını getir
@@ -32,12 +35,10 @@ class BookViewModel: ObservableObject {
             } else {
                 // Boş aramada sonuç göstermeyelim
                 books = []
-                errorMessage = nil
             }
             return
         }
         
-        errorMessage = nil
         fetchFromOpenLibrary(query: trimmed)
     }
     
@@ -63,6 +64,7 @@ class BookViewModel: ObservableObject {
     }
     
     func addBook(_ book: BookClass) {
+        actionErrorMessage = nil
         firestoreService.addBook(book) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
@@ -75,13 +77,14 @@ class BookViewModel: ObservableObject {
                         }
                     }
                 case .failure(let error):
-                    self?.errorMessage = error.localizedDescription
+                    self?.actionErrorMessage = error.userFacingMessage
                 }
             }
         }
     }
     
     func removeBook(_ bookId: String) {
+        actionErrorMessage = nil
         firestoreService.removeBook(bookId) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
@@ -89,7 +92,7 @@ class BookViewModel: ObservableObject {
                     self?.libraryBooks.removeAll { $0.id == bookId }
                     self?.readIds.remove(bookId)
                 case .failure(let error):
-                    self?.errorMessage = error.localizedDescription
+                    self?.actionErrorMessage = error.userFacingMessage
                 }
             }
         }
@@ -105,7 +108,16 @@ class BookViewModel: ObservableObject {
         }
     }
     
+    func updateReadRating(for book: BookClass, rating: Int?) {
+        updateReadMeta(for: book, rating: rating, updateRating: true, review: nil, updateReview: false)
+    }
+    
+    func updateReadReview(for book: BookClass, review: String) {
+        updateReadMeta(for: book, rating: nil, updateRating: false, review: review, updateReview: true)
+    }
+    
     func addWantToRead(_ book: BookClass) {
+        actionErrorMessage = nil
         firestoreService.addBookToWantToRead(book) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
@@ -114,20 +126,21 @@ class BookViewModel: ObservableObject {
                         self?.wantToReadBooks.append(book)
                     }
                 case .failure(let error):
-                    self?.errorMessage = error.localizedDescription
+                    self?.actionErrorMessage = error.userFacingMessage
                 }
             }
         }
     }
     
     func removeWantToRead(_ bookId: String) {
+        actionErrorMessage = nil
         firestoreService.removeBookFromWantToRead(bookId) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
                 case .success:
                     self?.wantToReadBooks.removeAll { $0.id == bookId }
                 case .failure(let error):
-                    self?.errorMessage = error.localizedDescription
+                    self?.actionErrorMessage = error.userFacingMessage
                 }
             }
         }
@@ -145,6 +158,7 @@ class BookViewModel: ObservableObject {
     
     func loadBooks() {
         isLoading = true
+        errorMessage = nil
         firestoreService.loadBooks { [weak self] result in
             DispatchQueue.main.async {
                 self?.isLoading = false
@@ -153,7 +167,7 @@ class BookViewModel: ObservableObject {
                     self?.libraryBooks = books
                     self?.readIds = Set(books.map { $0.id })
                 case .failure(let error):
-                    self?.errorMessage = error.localizedDescription
+                    self?.errorMessage = error.userFacingMessage
                 }
             }
         }
@@ -161,6 +175,7 @@ class BookViewModel: ObservableObject {
     
     func loadWantToReadBooks() {
         isLoading = true
+        errorMessage = nil
         firestoreService.loadWantToReadBooks { [weak self] result in
             DispatchQueue.main.async {
                 self?.isLoading = false
@@ -168,7 +183,7 @@ class BookViewModel: ObservableObject {
                 case .success(let books):
                     self?.wantToReadBooks = books
                 case .failure(let error):
-                    self?.errorMessage = error.localizedDescription
+                    self?.errorMessage = error.userFacingMessage
                 }
             }
         }
@@ -176,6 +191,7 @@ class BookViewModel: ObservableObject {
     
     private func fetchFromOpenLibrary(query: String) {
         isLoading = true
+        errorMessage = nil
         openLibraryService.searchBooks(query: query) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
@@ -190,7 +206,7 @@ class BookViewModel: ObservableObject {
                 case .failure(let error):
                     self?.isLoading = false
                     self?.books = []
-                    self?.errorMessage = error.localizedDescription
+                    self?.errorMessage = error.userFacingMessage
                 }
             }
         }
@@ -220,5 +236,60 @@ class BookViewModel: ObservableObject {
                 }
             }
         }
+    }
+    
+    private func updateReadMeta(
+        for book: BookClass,
+        rating: Int?,
+        updateRating: Bool,
+        review: String?,
+        updateReview: Bool
+    ) {
+        actionErrorMessage = nil
+        
+        firestoreService.updateReadMeta(
+            for: book,
+            rating: rating,
+            updateRating: updateRating,
+            review: review,
+            updateReview: updateReview
+        ) { [weak self] result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success:
+                    self?.applyReadMetaLocally(
+                        for: book,
+                        rating: rating,
+                        updateRating: updateRating,
+                        review: review,
+                        updateReview: updateReview
+                    )
+                case .failure(let error):
+                    self?.actionErrorMessage = error.userFacingMessage
+                }
+            }
+        }
+    }
+    
+    private func applyReadMetaLocally(
+        for book: BookClass,
+        rating: Int?,
+        updateRating: Bool,
+        review: String?,
+        updateReview: Bool
+    ) {
+        let trimmedReview = review?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedReview = (updateReview && (trimmedReview ?? "").isEmpty) ? nil : trimmedReview
+        let baseBook = libraryBooks.first(where: { $0.id == book.id }) ?? book
+        let nextRating = updateRating ? rating : baseBook.userRating
+        let nextReview = updateReview ? normalizedReview : baseBook.userReview
+        let updatedBook = baseBook.updatingUserMeta(userRating: nextRating, userReview: nextReview)
+        
+        if let index = libraryBooks.firstIndex(where: { $0.id == book.id }) {
+            libraryBooks[index] = updatedBook
+        } else {
+            libraryBooks.append(updatedBook)
+        }
+        readIds.insert(book.id)
     }
 }

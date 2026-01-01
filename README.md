@@ -26,8 +26,11 @@ Kitap koleksiyonunu kişiye özel yönetmek için SwiftUI ile geliştirilen iOS 
 - Açıklama metni varsayılan 3 satır; “Daha fazla/az göster” ile genişletilip daraltılabilir.
 
 ## Yol Haritası / TODO
-- Offline mod: bağlantı kopukluğu/bellekten okuma için kullanıcıya uyarı ve kısıtlı görünüm (listede kalacak).
-- Kitap detay: yayıncı/tür alanları, sayfa sayısı doğruluğu; yayın tarihi “Mart 2024” formatı; açıklamada daha fazla/az göster.
-- Google Books sonuç dili: cihaz diline göre Türkçe/İngilizce vb. otomatik dil tercih.
-- Testler (unit + UI) ve hata raporlama eklemek.
-- Profil ekranında istatistikler ve basit analytics.
+### Sıralı hedefler
+- [X] 1) Sağlam hata akışları: Auth / Firestore / Google Books çağrılarında kullanıcıya net uyarı, tekrar deneme ve boş durum görünümleri.
+- [ ] 2) Offline destek: Firestore offline persistence + basit yerel önbellek (son aramalar / listeler) ve bağlantı durumu göstergesi.
+- [ ] 3) Arama kalitesi: cihaz diline göre sonuç dili, sayfalama ve arama filtrelerinin kalıcı hale getirilmesi.
+- [ ] 4) Kitap detay zenginleştirme: yayıncı/tür/sayfa sayısı doğruluğu, tarih formatı (“Mart 2024”), açıklamada daha fazla/az göster.
+- [ ] 5) Koleksiyon yönetimi: listelerde gelişmiş filtreleme/sıralama ve toplu düzenleme akışları.
+- [ ] 6) Profil ve istatistikler: okunan/okunacak sayıları, okuma hedefi, basit analytics.
+- [ ] 7) Test ve raporlama: unit + UI testleri, crash/error raporlama.

@@ -10,7 +10,18 @@ struct WantToReadView: View {
                 SearchBar(text: $searchText)
                     .padding()
                 
-                if viewModel.wantToReadBooks.isEmpty {
+                if viewModel.isLoading {
+                    ProgressView()
+                        .tint(Theme.accentColor)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                } else if let error = viewModel.errorMessage, !error.isEmpty {
+                    ErrorStateView(
+                        title: "Okunacaklar yüklenemedi",
+                        message: error,
+                        action: retryLoad
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                } else if viewModel.wantToReadBooks.isEmpty {
                     VStack {
                         Image(systemName: "bookmark")
                             .font(.system(size: 40))
@@ -30,6 +41,7 @@ struct WantToReadView: View {
                         }
                         .padding()
                     }
+                    .scrollDismissesKeyboard(.interactively)
                     .background(Theme.backgroundColor)
                 }
             }
@@ -42,6 +54,17 @@ struct WantToReadView: View {
             .background(Theme.backgroundColor.ignoresSafeArea())
         }
         .tint(Theme.accentColor)
+        .alert("İşlem başarısız", isPresented: Binding(get: {
+            viewModel.actionErrorMessage != nil
+        }, set: { newValue in
+            if !newValue {
+                viewModel.actionErrorMessage = nil
+            }
+        })) {
+            Button("Tamam", role: .cancel) { }
+        } message: {
+            Text(viewModel.actionErrorMessage ?? "")
+        }
     }
     
     private func detailView(for book: BookClass) -> some View {
@@ -49,9 +72,20 @@ struct WantToReadView: View {
             book: book,
             onAddRead: { viewModel.toggleRead(book) },
             onAddWantToRead: { viewModel.toggleWantToRead(book) },
+            onUpdateRating: { rating in
+                viewModel.updateReadRating(for: book, rating: rating)
+            },
+            onUpdateReview: { review in
+                viewModel.updateReadReview(for: book, review: review)
+            },
             isRead: viewModel.libraryBooks.contains(where: { $0.id == book.id }),
             isWantToRead: true
         )
+    }
+    
+    private func retryLoad() {
+        viewModel.loadWantToReadBooks()
+        viewModel.loadBooks()
     }
 }
 

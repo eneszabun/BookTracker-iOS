@@ -32,6 +32,18 @@ struct SearchBar: View {
                 .stroke(Theme.buttonBorder, lineWidth: 1)
         )
         .tint(Theme.accentColor)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button {
+                    UIApplication.shared.endEditing()
+                } label: {
+                    Image(systemName: "keyboard.chevron.compact.down")
+                        .font(.system(size: 16, weight: .semibold))
+                }
+                .accessibilityLabel("Klavye Kapat")
+            }
+        }
     }
 }
 

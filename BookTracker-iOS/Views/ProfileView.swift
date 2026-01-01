@@ -15,6 +15,18 @@ struct ProfileView: View {
         NavigationView {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
+                    if viewModel.isLoading {
+                        ProgressView()
+                            .tint(Theme.accentColor)
+                    }
+                    
+                    if let error = viewModel.errorMessage, !error.isEmpty {
+                        ErrorStateView(
+                            title: "Profil yüklenemedi",
+                            message: error,
+                            action: retryLoad
+                        )
+                    }
                     profileHeader
                     statsGrid
                     
@@ -218,6 +230,10 @@ struct ProfileView: View {
             }
         }
         .padding(.horizontal, 12)
+    }
+
+    private func retryLoad() {
+        viewModel.loadProfile()
     }
     
     private var profileImage: some View {

@@ -23,6 +23,8 @@
 		67F1C13292E444748D2E3553 /* Services/FirebaseAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3FE53D4E80A4166954270BD /* Services/FirebaseAuthService.swift */; };
 		6C0DB6077F0242009D563610 /* Views/AuthenticationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65555A94422D4504A733DF03 /* Views/AuthenticationView.swift */; };
 		73A911C243B14F5991477855 /* Components/BookCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED32118F44BA4353BA956C79 /* Components/BookCardView.swift */; };
+		7A0F3B2D9C1E4F7A8B6C5D4E /* Components/BookFilterBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1D7A2B3E4F9A0B8C7D6E5F /* Components/BookFilterBar.swift */; };
+		7F3B9E9A1C2D3E4F5A6B7C8D /* Components/ErrorStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A1C0E1234AB56789CDEF012 /* Components/ErrorStateView.swift */; };
 		85A3429A3E729217DF2498FC /* Managers/LanguagePreferenceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5748BA876802039AEC3BA2E9 /* Managers/LanguagePreferenceManager.swift */; };
 		85B6DEBB54BF454B9192C09A /* Models/BookClass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93418C2CDB714B8D88FEE9F5 /* Models/BookClass.swift */; };
 		8D9D26D89D734710AD9BFB45 /* Utilities/Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF764489F164ACF85602614 /* Utilities/Extensions.swift */; };
@@ -46,6 +48,7 @@
 		0000000000000006000000000000000E /* BookTracker-iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "BookTracker-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		06CA497B456140859985BBCE /* ViewModels/AuthenticationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/AuthenticationViewModel.swift; sourceTree = "<group>"; };
 		0A7C43E433D449EA9402AD2F /* Views/BookDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/BookDetailView.swift; sourceTree = "<group>"; };
+		130B50E92F06D97B0036211C /* BookTracker-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "BookTracker-iOS.entitlements"; sourceTree = "<group>"; };
 		20472F16FC8942869A6DB340 /* Views/WantToReadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/WantToReadView.swift; sourceTree = "<group>"; };
 		2F7A1B0436884FCEB90E4BD3 /* ViewModels/BookViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/BookViewModel.swift; sourceTree = "<group>"; };
 		310E52E5446D487FBD5FFD20 /* Views/HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/HomeView.swift; sourceTree = "<group>"; };
@@ -62,13 +65,15 @@
 		7E2FACD6CF5A404384D20A56 /* App/AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AppDelegate.swift; sourceTree = "<group>"; };
 		7E7515D09B604F2F8C75CB45 /* Models/CurrentUser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/CurrentUser.swift; sourceTree = "<group>"; };
 		8873E1BAFB4D39D747577E1A /* GoogleService-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "BookTracker-iOS/GoogleService-Info.plist"; sourceTree = "<group>"; };
-		8FF764489F164ACF85602614 /* Utilities/Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Extensions.swift; sourceTree = "<group>"; };
 		8ED61EB78C8D408889234051 /* Views/LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/LibraryView.swift; sourceTree = "<group>"; };
+		8FF764489F164ACF85602614 /* Utilities/Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Extensions.swift; sourceTree = "<group>"; };
+		5C1D7A2B3E4F9A0B8C7D6E5F /* Components/BookFilterBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/BookFilterBar.swift; sourceTree = "<group>"; };
 		93418C2CDB714B8D88FEE9F5 /* Models/BookClass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/BookClass.swift; sourceTree = "<group>"; };
-		B6C9E1F4D8D24C4DA3E2FBBB /* Views/DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/DashboardView.swift; sourceTree = "<group>"; };
+		9A1C0E1234AB56789CDEF012 /* Components/ErrorStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/ErrorStateView.swift; sourceTree = "<group>"; };
 		A84D16A2F66A42C3B12DECFE /* Utilities/Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Theme.swift; sourceTree = "<group>"; };
 		AB41CC4EC58B4CFF899E851C /* Managers/UserSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Managers/UserSessionManager.swift; sourceTree = "<group>"; };
 		AE892F4497CDD5C5CB15B094 /* Pods_BookTracker_iOS.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_BookTracker_iOS.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		B6C9E1F4D8D24C4DA3E2FBBB /* Views/DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/DashboardView.swift; sourceTree = "<group>"; };
 		BFA5E56672DB49FDA7D39285 /* Views/RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/RootView.swift; sourceTree = "<group>"; };
 		C3FE53D4E80A4166954270BD /* Services/FirebaseAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FirebaseAuthService.swift; sourceTree = "<group>"; };
 		D5D329CBB9F14A0A9E00E6B4 /* Services/OpenLibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/OpenLibraryService.swift; sourceTree = "<group>"; };
@@ -107,10 +112,13 @@
 		AA5555555555555555555555 /* BookTracker-iOS */ = {
 			isa = PBXGroup;
 			children = (
+				130B50E92F06D97B0036211C /* BookTracker-iOS.entitlements */,
 				7E2FACD6CF5A404384D20A56 /* App/AppDelegate.swift */,
 				65555A94422D4504A733DF03 /* Views/AuthenticationView.swift */,
 				06CA497B456140859985BBCE /* ViewModels/AuthenticationViewModel.swift */,
 				ED32118F44BA4353BA956C79 /* Components/BookCardView.swift */,
+				5C1D7A2B3E4F9A0B8C7D6E5F /* Components/BookFilterBar.swift */,
+				9A1C0E1234AB56789CDEF012 /* Components/ErrorStateView.swift */,
 				0A7C43E433D449EA9402AD2F /* Views/BookDetailView.swift */,
 				4E9F53A0C7F6441F9F2DD17E /* Assets.xcassets */,
 				93418C2CDB714B8D88FEE9F5 /* Models/BookClass.swift */,
@@ -288,6 +296,8 @@
 				6C0DB6077F0242009D563610 /* Views/AuthenticationView.swift in Sources */,
 				1F11868B7DAA405688EED566 /* ViewModels/AuthenticationViewModel.swift in Sources */,
 				73A911C243B14F5991477855 /* Components/BookCardView.swift in Sources */,
+				7A0F3B2D9C1E4F7A8B6C5D4E /* Components/BookFilterBar.swift in Sources */,
+				7F3B9E9A1C2D3E4F5A6B7C8D /* Components/ErrorStateView.swift in Sources */,
 				85B6DEBB54BF454B9192C09A /* Models/BookClass.swift in Sources */,
 				FE8774C7C9B54E02A43FB6B5 /* App/BookTrackerApp.swift in Sources */,
 				4FF48C55DB094B52A7D89DE7 /* ViewModels/BookViewModel.swift in Sources */,
@@ -326,12 +336,16 @@
 			buildSettings = {
 				ASETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "BookTracker-iOS/BookTracker-iOS.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = FJKCQ5MNZ8;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "BookTracker-iOS/Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.example.BookTracker-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -344,12 +358,16 @@
 			buildSettings = {
 				ASETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "BookTracker-iOS/BookTracker-iOS.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = FJKCQ5MNZ8;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "BookTracker-iOS/Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.example.BookTracker-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

@@ -139,7 +139,9 @@ class OpenLibraryService {
                         categories: doc.subject,
                         pageCount: doc.number_of_pages_median,
                         isbn: doc.isbn?.first,
-                        industryIdentifiers: nil
+                        industryIdentifiers: nil,
+                        userRating: nil,
+                        userReview: nil
                     )
                 }
                 

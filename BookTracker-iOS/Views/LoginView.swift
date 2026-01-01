@@ -38,9 +38,18 @@ struct LoginView: View {
             }
             
             if let error = errorMessage {
-                Text(error)
-                    .foregroundColor(Theme.accentColor)
-                    .font(Theme.caption())
+                VStack(spacing: 8) {
+                    Text(error)
+                        .foregroundColor(Theme.accentColor)
+                        .font(Theme.caption())
+                        .multilineTextAlignment(.center)
+                    
+                    Button("Tekrar Dene") {
+                        signInWithGoogle()
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .disabled(isLoading)
+                }
             }
             
             Spacer()
@@ -52,13 +61,14 @@ struct LoginView: View {
     
     private func signInWithGoogle() {
         isLoading = true
+        errorMessage = nil
         sessionManager.signInWithGoogle { result in
             isLoading = false
             switch result {
             case .success:
                 dismiss()
             case .failure(let error):
-                errorMessage = error.localizedDescription
+                errorMessage = error.userFacingMessage
             }
         }
     }

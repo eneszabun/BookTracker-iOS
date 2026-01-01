@@ -104,6 +104,8 @@ struct BookCardView: View {
         categories: ["Kurgu"],
         pageCount: 320,
         isbn: "1234567890",
-        industryIdentifiers: nil
+        industryIdentifiers: nil,
+        userRating: nil,
+        userReview: nil
     ))
 }

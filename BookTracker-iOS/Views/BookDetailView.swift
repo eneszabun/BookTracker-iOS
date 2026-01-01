@@ -4,10 +4,14 @@ struct BookDetailView: View {
     let book: BookClass
     var onAddRead: (() -> Bool)?
     var onAddWantToRead: (() -> Bool)?
+    var onUpdateRating: ((Int?) -> Void)?
+    var onUpdateReview: ((String) -> Void)?
     var openLibraryDetail: OpenLibraryWorkDetail?
     @State private var isRead: Bool
     @State private var isWantToRead: Bool
     @State private var isDescriptionExpanded: Bool = false
+    @State private var userRating: Int?
+    @State private var reviewText: String
     @State private var detailDescription: String?
     @State private var detailSubjects: [String]?
     @State private var openLibraryCoverURL: URL?
@@ -17,14 +21,27 @@ struct BookDetailView: View {
     
     private let openLibraryService = OpenLibraryService()
     
-    init(book: BookClass, onAddRead: (() -> Bool)? = nil, onAddWantToRead: (() -> Bool)? = nil, isRead: Bool = false, isWantToRead: Bool = false, openLibraryDetail: OpenLibraryWorkDetail? = nil) {
+    init(
+        book: BookClass,
+        onAddRead: (() -> Bool)? = nil,
+        onAddWantToRead: (() -> Bool)? = nil,
+        onUpdateRating: ((Int?) -> Void)? = nil,
+        onUpdateReview: ((String) -> Void)? = nil,
+        isRead: Bool = false,
+        isWantToRead: Bool = false,
+        openLibraryDetail: OpenLibraryWorkDetail? = nil
+    ) {
         self.book = book
         self.onAddRead = onAddRead
         self.onAddWantToRead = onAddWantToRead
+        self.onUpdateRating = onUpdateRating
+        self.onUpdateReview = onUpdateReview
         self.openLibraryDetail = openLibraryDetail
         _isRead = State(initialValue: isRead)
         _isWantToRead = State(initialValue: isWantToRead)
         _resolvedDetail = State(initialValue: openLibraryDetail)
+        _userRating = State(initialValue: book.userRating)
+        _reviewText = State(initialValue: book.userReview ?? "")
     }
     
     var body: some View {
@@ -159,6 +176,8 @@ struct BookDetailView: View {
                         .accessibilityLabel("Okumak istiyorum")
                     }
                 }
+                
+                ratingSection
             }
             .padding()
         }
@@ -205,6 +224,83 @@ struct BookDetailView: View {
                 }
             }
         }
+    }
+    
+    private var ratingSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Değerlendirme")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(Theme.textPrimary)
+            
+            HStack(spacing: 6) {
+                ForEach(1...5, id: \.self) { value in
+                    Button(action: { setRating(value) }) {
+                        Image(systemName: (userRating ?? 0) >= value ? "star.fill" : "star")
+                            .foregroundColor(Theme.accentColor)
+                            .font(.system(size: 20))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            
+            if !isRead {
+                Text("Puan veya yorum eklersen kitap okundu olarak işaretlenir.")
+                    .font(.caption)
+                    .foregroundColor(Theme.textSecondary)
+            }
+            
+            Text("Yorum")
+                .font(.caption)
+                .foregroundColor(Theme.textSecondary)
+            
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $reviewText)
+                    .frame(minHeight: 90)
+                    .padding(8)
+                    .background(Theme.buttonBackground)
+                    .cornerRadius(12)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(Theme.buttonBorder, lineWidth: 1)
+                    )
+                
+                if reviewText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("Kısa bir yorum yaz...")
+                        .foregroundColor(Theme.textTertiary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 16)
+                }
+            }
+            
+            Button("Yorumu Kaydet") {
+                saveReview()
+            }
+            .font(.system(size: 14, weight: .semibold))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(Theme.primaryColor)
+            .foregroundColor(.white)
+            .cornerRadius(10)
+        }
+    }
+    
+    private func setRating(_ value: Int) {
+        ensureReadIfNeeded()
+        let newRating = userRating == value ? nil : value
+        userRating = newRating
+        onUpdateRating?(newRating)
+    }
+    
+    private func saveReview() {
+        ensureReadIfNeeded()
+        let trimmed = reviewText.trimmingCharacters(in: .whitespacesAndNewlines)
+        reviewText = trimmed
+        onUpdateReview?(trimmed)
+    }
+    
+    private func ensureReadIfNeeded() {
+        guard !isRead else { return }
+        isRead = true
     }
     
     private var placeholder: some View {

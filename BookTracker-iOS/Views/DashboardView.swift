@@ -12,16 +12,31 @@ struct DashboardView: View {
     
     var body: some View {
         NavigationView {
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 24) {
-                    header
-                    currentlyReadingSection
-                    statsSection
-                    notesSection
+            Group {
+                if viewModel.isLoading {
+                    ProgressView()
+                        .tint(Theme.accentColor)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                } else if let error = viewModel.errorMessage, !error.isEmpty {
+                    ErrorStateView(
+                        title: "Veriler yüklenemedi",
+                        message: error,
+                        action: retryLoad
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                } else {
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 24) {
+                            header
+                            currentlyReadingSection
+                            statsSection
+                            notesSection
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 12)
+                        .padding(.bottom, 24)
+                    }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
             }
             .background(Theme.backgroundColor.ignoresSafeArea())
         }
@@ -30,6 +45,22 @@ struct DashboardView: View {
             viewModel.loadBooks()
             viewModel.loadWantToReadBooks()
         }
+        .alert("İşlem başarısız", isPresented: Binding(get: {
+            viewModel.actionErrorMessage != nil
+        }, set: { newValue in
+            if !newValue {
+                viewModel.actionErrorMessage = nil
+            }
+        })) {
+            Button("Tamam", role: .cancel) { }
+        } message: {
+            Text(viewModel.actionErrorMessage ?? "")
+        }
+    }
+
+    private func retryLoad() {
+        viewModel.loadBooks()
+        viewModel.loadWantToReadBooks()
     }
     
     private var header: some View {
@@ -111,6 +142,12 @@ struct DashboardView: View {
                             book: book,
                             onAddRead: { viewModel.toggleRead(book) },
                             onAddWantToRead: { viewModel.toggleWantToRead(book) },
+                            onUpdateRating: { rating in
+                                viewModel.updateReadRating(for: book, rating: rating)
+                            },
+                            onUpdateReview: { review in
+                                viewModel.updateReadReview(for: book, review: review)
+                            },
                             isRead: viewModel.libraryBooks.contains(where: { $0.id == book.id }),
                             isWantToRead: viewModel.wantToReadBooks.contains(where: { $0.id == book.id })
                         )

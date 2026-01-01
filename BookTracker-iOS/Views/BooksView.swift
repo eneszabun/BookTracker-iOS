@@ -4,6 +4,8 @@ struct BooksView: View {
     @StateObject private var viewModel = BookViewModel()
     @State private var searchText = ""
     @State private var showingAddBook = false
+    @State private var sortOption: BookSortOption = .newest
+    @State private var yearFilter: BookYearFilter = .all
     
     var body: some View {
         NavigationView {
@@ -13,27 +15,29 @@ struct BooksView: View {
                 }
                 .padding()
                 
+                BookFilterBar(sortOption: $sortOption, yearFilter: $yearFilter)
+                    .padding(.horizontal)
+                    .padding(.bottom, 6)
+                
                 if viewModel.isLoading {
                     ProgressView()
                         .tint(Theme.accentColor)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 } else if let error = viewModel.errorMessage, !error.isEmpty {
-                    Text(error)
-                        .foregroundColor(Theme.accentColor)
-                        .padding()
-                } else if viewModel.books.isEmpty {
-                    VStack {
-                        Image("AppLogo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 120, height: 120)
-                            .opacity(0.15)
-                    }
+                    ErrorStateView(
+                        title: errorTitle,
+                        message: error,
+                        action: retryLoad
+                    )
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                } else if viewModel.books.isEmpty {
+                    emptyState
+                } else if displayedBooks.isEmpty {
+                    filteredEmptyState
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 12) {
-                            ForEach(viewModel.books) { book in
+                            ForEach(displayedBooks) { book in
                                 NavigationLink(destination: detailView(for: book)) {
                                     BookCardView(book: book)
                                 }
@@ -53,6 +57,7 @@ struct BooksView: View {
                         }
                         .padding()
                     }
+                    .scrollDismissesKeyboard(.interactively)
                     .background(Theme.backgroundColor)
                 }
             }
@@ -84,6 +89,17 @@ struct BooksView: View {
                 }
             )
         }
+        .alert("İşlem başarısız", isPresented: Binding(get: {
+            viewModel.actionErrorMessage != nil
+        }, set: { newValue in
+            if !newValue {
+                viewModel.actionErrorMessage = nil
+            }
+        })) {
+            Button("Tamam", role: .cancel) { }
+        } message: {
+            Text(viewModel.actionErrorMessage ?? "")
+        }
     }
     
     private func detailView(for book: BookClass) -> some View {
@@ -91,9 +107,112 @@ struct BooksView: View {
             book: book,
             onAddRead: { return viewModel.toggleRead(book) },
             onAddWantToRead: { return viewModel.toggleWantToRead(book) },
+            onUpdateRating: { rating in
+                viewModel.updateReadRating(for: book, rating: rating)
+            },
+            onUpdateReview: { review in
+                viewModel.updateReadReview(for: book, review: review)
+            },
             isRead: viewModel.libraryBooks.contains(where: { $0.id == book.id }),
             isWantToRead: viewModel.wantToReadBooks.contains(where: { $0.id == book.id })
         )
+    }
+    
+    private func retryLoad() {
+        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            viewModel.loadBooks()
+            viewModel.loadWantToReadBooks()
+        } else {
+            viewModel.searchBooks(query: searchText)
+        }
+    }
+    
+    private var emptyState: some View {
+        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(spacing: 12) {
+            Image("AppLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 120, height: 120)
+                .opacity(0.15)
+            
+            Text(trimmed.isEmpty ? "Keşfetmek için kitap ara" : "Sonuç bulunamadı")
+                .foregroundColor(Theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+    
+    private var filteredEmptyState: some View {
+        VStack(spacing: 8) {
+            Text("Filtreye uygun sonuç bulunamadı")
+                .foregroundColor(Theme.textSecondary)
+            Text("Filtreleri değiştirerek tekrar deneyin.")
+                .font(.caption)
+                .foregroundColor(Theme.textTertiary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+    
+    private var errorTitle: String {
+        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Veriler yüklenemedi" : "Arama yapılamadı"
+    }
+    
+    private var displayedBooks: [BookClass] {
+        applyFilters(to: viewModel.books)
+    }
+    
+    private func applyFilters(to books: [BookClass]) -> [BookClass] {
+        let filtered = filterByYear(books)
+        return sortByYear(filtered)
+    }
+    
+    private func filterByYear(_ books: [BookClass]) -> [BookClass] {
+        let currentYear = Calendar.current.component(.year, from: Date())
+        switch yearFilter {
+        case .all:
+            return books
+        case .last5:
+            return books.filter { ($0.publishedYear ?? 0) >= currentYear - 4 }
+        case .last10:
+            return books.filter { ($0.publishedYear ?? 0) >= currentYear - 9 }
+        }
+    }
+    
+    private func sortByYear(_ books: [BookClass]) -> [BookClass] {
+        switch sortOption {
+        case .newest:
+            return books.sorted(by: compareYearDescending)
+        case .oldest:
+            return books.sorted(by: compareYearAscending)
+        }
+    }
+    
+    private func compareYearDescending(_ lhs: BookClass, _ rhs: BookClass) -> Bool {
+        switch (lhs.publishedYear, rhs.publishedYear) {
+        case let (l?, r?):
+            return l == r ? lhs.title < rhs.title : l > r
+        case (nil, nil):
+            return lhs.title < rhs.title
+        case (nil, _):
+            return false
+        case (_, nil):
+            return true
+        }
+    }
+    
+    private func compareYearAscending(_ lhs: BookClass, _ rhs: BookClass) -> Bool {
+        switch (lhs.publishedYear, rhs.publishedYear) {
+        case let (l?, r?):
+            return l == r ? lhs.title < rhs.title : l < r
+        case (nil, nil):
+            return lhs.title < rhs.title
+        case (nil, _):
+            return false
+        case (_, nil):
+            return true
+        }
     }
 }
 
@@ -131,9 +250,12 @@ private struct BookSearchSheet: View {
                         .tint(Theme.accentColor)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 } else if let error = viewModel.errorMessage, !error.isEmpty {
-                    Text(error)
-                        .foregroundColor(Theme.accentColor)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    ErrorStateView(
+                        title: "Arama yapılamadı",
+                        message: error,
+                        action: retrySearch
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 } else if viewModel.books.isEmpty && !query.isEmpty {
                     Text("Sonuç bulunamadı")
                         .foregroundColor(Theme.textSecondary)
@@ -151,6 +273,10 @@ private struct BookSearchSheet: View {
             }
             .background(Theme.backgroundColor.ignoresSafeArea())
         }
+    }
+    
+    private func retrySearch() {
+        viewModel.searchBooks(query: query, allowLocalFallbackOnEmpty: false)
     }
     
     @ViewBuilder
@@ -223,6 +349,7 @@ private struct BookSearchSheet: View {
             }
         }
         .listStyle(.plain)
+        .scrollDismissesKeyboard(.interactively)
     }
     
     private func detailView(for book: BookClass) -> some View {
@@ -245,6 +372,14 @@ private struct BookSearchSheet: View {
                     wantToReadIds.remove(book.id)
                 }
                 return isNowWant
+            },
+            onUpdateRating: { rating in
+                viewModel.updateReadRating(for: book, rating: rating)
+                readIds.insert(book.id)
+            },
+            onUpdateReview: { review in
+                viewModel.updateReadReview(for: book, review: review)
+                readIds.insert(book.id)
             },
             isRead: readIds.contains(book.id),
             isWantToRead: wantToReadIds.contains(book.id)

@@ -1,4 +1,8 @@
 import SwiftUI
+import AuthenticationServices
+import CryptoKit
+import FirebaseAuth
+import Security
 
 struct OnboardingPage: Hashable {
     let title: String
@@ -9,6 +13,9 @@ struct OnboardingPage: Hashable {
 struct AuthenticationView: View {
     @EnvironmentObject var sessionManager: UserSessionManager
     @State private var currentIndex = 0
+    @State private var isSigningIn = false
+    @State private var authErrorMessage: String?
+    @State private var currentNonce: String?
     
     private let pages: [OnboardingPage] = [
         OnboardingPage(
@@ -68,29 +75,45 @@ struct AuthenticationView: View {
                         .foregroundColor(Theme.textPrimary)
                         .padding(.bottom, 6)
                     
-                    Button(action: { /* Apple sign in placeholder */ }) {
+                    SignInWithAppleButton(.signIn, onRequest: prepareAppleRequest, onCompletion: handleAppleResult)
+                        .signInWithAppleButtonStyle(.black)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .cornerRadius(14)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14)
+                                .stroke(Color.black.opacity(0.2), lineWidth: 1)
+                        )
+                        .disabled(isSigningIn)
+                    
+                    Button(action: signInWithGoogle) {
                         HStack(spacing: 10) {
-                            Image(systemName: "applelogo")
-                            Text("Apple ile Giriş Yap")
+                            Image("GoogleLogo")
+                                .resizable()
+                                .frame(width: 22, height: 22)
+                            Text("Google ile devam et")
                         }
                         .font(.system(size: 17, weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 54)
-                        .foregroundColor(.white)
-                        .background(Theme.textPrimary)
+                        .foregroundColor(Theme.buttonText)
+                        .background(Theme.buttonBackground)
                         .cornerRadius(14)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14)
+                                .stroke(Theme.buttonBorder, lineWidth: 1)
+                        )
+                    }
+                    .disabled(isSigningIn)
+                    
+                    if isSigningIn {
+                        ProgressView()
+                            .tint(Theme.accentColor)
                     }
                     
-                    NavigationLink(destination: LoginView()) {
-                        HStack(spacing: 10) {
-                            Image(systemName: "envelope.fill")
-                            Text("E-posta ile Üye Ol")
-                        }
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                        .foregroundColor(.white)
-                        .background(Theme.primaryColor)
-                        .cornerRadius(14)
-                        .shadow(color: Theme.primaryColor.opacity(0.25), radius: 12, x: 0, y: 6)
+                    if let message = authErrorMessage, !message.isEmpty {
+                        Text(message)
+                            .foregroundColor(Theme.accentColor)
+                            .font(.caption)
+                            .multilineTextAlignment(.center)
                     }
                     
                     Button(action: { sessionManager.isUserLoggedIn = true }) {
@@ -104,19 +127,6 @@ struct AuthenticationView: View {
                                     .stroke(Theme.primaryColor.opacity(0.25), lineWidth: 1)
                             )
                     }
-                    
-                    HStack(spacing: 6) {
-                        Text("Zaten hesabın var mı?")
-                            .foregroundColor(Theme.textSecondary)
-                            .font(.system(size: 15, weight: .medium))
-                        NavigationLink(destination: LoginView()) {
-                            Text("Giriş Yap")
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundColor(Theme.textPrimary)
-                                .underline()
-                        }
-                    }
-                    .padding(.top, 2)
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 22)
@@ -131,6 +141,96 @@ struct AuthenticationView: View {
             }
             .background(Theme.backgroundColor.ignoresSafeArea())
         }
+    }
+    
+    private func signInWithGoogle() {
+        isSigningIn = true
+        authErrorMessage = nil
+        sessionManager.signInWithGoogle { result in
+            DispatchQueue.main.async {
+                isSigningIn = false
+                switch result {
+                case .success:
+                    break
+                case .failure(let error):
+                    authErrorMessage = error.userFacingMessage
+                }
+            }
+        }
+    }
+    
+    private func prepareAppleRequest(_ request: ASAuthorizationAppleIDRequest) {
+        let nonce = randomNonceString()
+        currentNonce = nonce
+        request.requestedScopes = [.fullName, .email]
+        request.nonce = sha256(nonce)
+    }
+    
+    private func handleAppleResult(_ result: Result<ASAuthorization, Error>) {
+        switch result {
+        case .success(let authorization):
+            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential else {
+                authErrorMessage = "Apple kimlik doğrulama bilgisi alınamadı."
+                return
+            }
+            guard let nonce = currentNonce else {
+                authErrorMessage = "Apple giriş bilgileri doğrulanamadı."
+                return
+            }
+            guard let identityToken = credential.identityToken,
+                  let tokenString = String(data: identityToken, encoding: .utf8) else {
+                authErrorMessage = "Apple giriş token'ı alınamadı."
+                return
+            }
+            
+            isSigningIn = true
+            authErrorMessage = nil
+            let authCredential = OAuthProvider.appleCredential(withIDToken: tokenString, rawNonce: nonce, fullName: credential.fullName)
+            Auth.auth().signIn(with: authCredential) { _, error in
+                DispatchQueue.main.async {
+                    isSigningIn = false
+                    if let error {
+                        authErrorMessage = error.userFacingMessage
+                    } else {
+                        sessionManager.checkUserStatus()
+                    }
+                }
+            }
+        case .failure(let error):
+            authErrorMessage = error.userFacingMessage
+        }
+    }
+    
+    private func randomNonceString(length: Int = 32) -> String {
+        precondition(length > 0)
+        let charset = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
+        var result = ""
+        var remainingLength = length
+        
+        while remainingLength > 0 {
+            var randoms = [UInt8](repeating: 0, count: 16)
+            let status = SecRandomCopyBytes(kSecRandomDefault, randoms.count, &randoms)
+            if status != errSecSuccess {
+                return ""
+            }
+            
+            randoms.forEach { random in
+                if remainingLength == 0 {
+                    return
+                }
+                if random < UInt8(charset.count) {
+                    result.append(charset[Int(random)])
+                    remainingLength -= 1
+                }
+            }
+        }
+        return result
+    }
+    
+    private func sha256(_ input: String) -> String {
+        let inputData = Data(input.utf8)
+        let hashed = SHA256.hash(data: inputData)
+        return hashed.map { String(format: "%02x", $0) }.joined()
     }
 }
 

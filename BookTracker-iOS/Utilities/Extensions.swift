@@ -1,4 +1,6 @@
 import SwiftUI
+import Foundation
+import UIKit
 
 extension Color {
     init(hex: String) {
@@ -23,5 +25,54 @@ extension View {
             .background(Color(.systemBackground))
             .cornerRadius(Constants.UI.cornerRadius)
             .shadow(radius: Constants.UI.shadowRadius)
+    }
+}
+
+extension UIApplication {
+    func endEditing() {
+        sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+
+extension Error {
+    var userFacingMessage: String {
+        if let urlError = self as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet, .networkConnectionLost:
+                return "İnternet bağlantısı yok. Lütfen bağlantınızı kontrol edip tekrar deneyin."
+            case .timedOut:
+                return "Bağlantı zaman aşımına uğradı. Lütfen tekrar deneyin."
+            case .cannotFindHost, .cannotConnectToHost:
+                return "Sunucuya bağlanılamadı. Daha sonra tekrar deneyin."
+            default:
+                break
+            }
+        }
+        
+        let nsError = self as NSError
+        if nsError.domain == "Auth" {
+            if let message = nsError.userInfo[NSLocalizedDescriptionKey] as? String, !message.isEmpty {
+                return message
+            }
+            return "Oturum hatası oluştu."
+        }
+        
+        if nsError.domain == "HTTPError" {
+            return "Sunucudan yanıt alınamadı. Lütfen daha sonra tekrar deneyin."
+        }
+        
+        if nsError.domain == "DataError" {
+            return "Veri işlenemedi. Lütfen tekrar deneyin."
+        }
+        
+        if nsError.domain == "OpenLibrary" {
+            if let message = nsError.userInfo[NSLocalizedDescriptionKey] as? String, !message.isEmpty {
+                return message
+            }
+            return "Kitap detayları alınamadı."
+        }
+        
+        let message = nsError.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        return message.isEmpty ? "Beklenmeyen bir hata oluştu." : message
     }
 }

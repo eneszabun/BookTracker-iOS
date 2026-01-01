@@ -7,11 +7,13 @@ class ProfileViewModel: ObservableObject {
     @Published var booksCount: Int = 0
     @Published var wantToReadCount: Int = 0
     @Published var isLoading = false
+    @Published var errorMessage: String?
     
     private let firestoreService = FirestoreService()
     
     func loadProfile() {
         isLoading = true
+        errorMessage = nil
         firestoreService.loadUserProfile { [weak self] result in
             DispatchQueue.main.async {
                 self?.isLoading = false
@@ -23,7 +25,7 @@ class ProfileViewModel: ObservableObject {
                         self?.profileImageURL = URL(string: imageURLString)
                     }
                 case .failure(let error):
-                    print("Profil yükleme hatası: \(error.localizedDescription)")
+                    self?.errorMessage = error.userFacingMessage
                 }
             }
         }

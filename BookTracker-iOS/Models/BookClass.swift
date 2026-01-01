@@ -14,6 +14,8 @@ struct BookClass: Identifiable, Codable, Equatable {
     let pageCount: Int?
     let isbn: String?
     let industryIdentifiers: [IndustryIdentifier]?
+    let userRating: Int?
+    let userReview: String?
     
     enum CodingKeys: String, CodingKey {
         case id
@@ -29,12 +31,36 @@ struct BookClass: Identifiable, Codable, Equatable {
         case pageCount
         case isbn
         case industryIdentifiers
+        case userRating
+        case userReview
     }
 }
 
 extension BookClass {
     static func == (lhs: BookClass, rhs: BookClass) -> Bool {
         lhs.id == rhs.id
+    }
+}
+
+extension BookClass {
+    func updatingUserMeta(userRating: Int?, userReview: String?) -> BookClass {
+        BookClass(
+            id: id,
+            title: title,
+            authors: authors,
+            description: description,
+            imageLinks: imageLinks,
+            averageRating: averageRating,
+            language: language,
+            publishedDate: publishedDate,
+            publisher: publisher,
+            categories: categories,
+            pageCount: pageCount,
+            isbn: isbn,
+            industryIdentifiers: industryIdentifiers,
+            userRating: userRating,
+            userReview: userReview
+        )
     }
 }
 
