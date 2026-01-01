@@ -34,3 +34,14 @@ Kitap koleksiyonunu kişiye özel yönetmek için SwiftUI ile geliştirilen iOS 
 - [ ] 5) Koleksiyon yönetimi: listelerde gelişmiş filtreleme/sıralama ve toplu düzenleme akışları.
 - [ ] 6) Profil ve istatistikler: okunan/okunacak sayıları, okuma hedefi, basit analytics.
 - [ ] 7) Test ve raporlama: unit + UI testleri, crash/error raporlama.
+
+### Open Library Arama Geliştirmeleri
+- [ ] 8) API isteklerinde User-Agent header eklenmesi (rate limit koruma).
+- [ ] 9) Sayfalama (pagination) desteği: offset/limit ile sonsuz scroll veya "Daha fazla yükle" butonu.
+- [ ] 10) Subjects API entegrasyonu: kategori bazlı kitap keşfi (örn. "fiction", "history").
+- [ ] 11) Authors API entegrasyonu: kitap detayında "Bu yazardan diğer kitaplar" önerisi.
+- [ ] 12) Partner API ile ISBN bazlı doğrudan kitap eşleştirme (mevcut listedeki kitapların doğrulanması).
+- [ ] 13) Arama sonuçlarında ek alanlar: ratings_average, first_publish_year, edition_count.
+- [ ] 14) API düzeyinde sort parametresi kullanımı (new, old, rating, random vb.).
+- [ ] 15) Detay sayfasında büyük kapak (-L.jpg) kullanımı.
+- [ ] 16) OpenLibraryService için async/await refaktörü ve önbellek (cache) mekanizması.
