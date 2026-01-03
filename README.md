@@ -11,10 +11,27 @@ Kitap koleksiyonunu kişiye özel yönetmek için SwiftUI ile geliştirilen iOS 
 
 ## Mimari
 - **App / Managers:** Oturum ve uygulama başlangıç kurgusu (`BookTrackerApp`, `AppDelegate`, `UserSessionManager`).
-- **Services:** GoogleBooksService (arama), FirebaseAuthService (kimlik), FirestoreService (okundu/okunacak CRUD).
+- **Services:** 
+  - `BookSearchService` - Hibrit arama (Google Books birincil, Open Library fallback)
+  - `GoogleBooksService` - Google Books API entegrasyonu
+  - `OpenLibraryService` - Open Library API entegrasyonu (arama, detay, yazar, kategori)
+  - `FirebaseAuthService` - Kimlik doğrulama
+  - `FirestoreService` - Okundu/okunacak CRUD
 - **ViewModels:** `BookViewModel` arama + Firestore senkronizasyonu; `AuthenticationViewModel`, `ProfileViewModel`.
 - **Views / Components:** Ana tab yapısı (HomeView), kimlik akışı (Authentication/Login), liste ekranları (BooksView, WantToReadView), detay sayfası (BookDetailView), temel bileşenler (BookCardView, SearchBar).
 - **Utilities:** Tema, sabitler, uzantılar.
+
+## Arama Stratejisi (Hibrit)
+Uygulama, en iyi sonuçlar için hibrit arama stratejisi kullanır:
+
+| Kullanım Alanı | API | Neden? |
+|----------------|-----|--------|
+| **Ana arama** | Google Books (birincil) | Türkçe içerik zengin, hızlı |
+| **Fallback** | Open Library | Google başarısız olursa |
+| **Yazarın diğer kitapları** | Open Library | Authors API |
+| **Benzer kitaplar** | Open Library | Subjects API |
+| **ISBN doğrulama** | Open Library | Partner API |
+| **Kitap detayı** | Open Library | Zengin metadata |
 
 ## Veri Modeli
 `BookClass` Google Books alanlarını içerir (başlık, yazarlar, açıklama, kapak URL’leri, rating, ISBN, sayfa vb.). Firestore’da doküman id’si olarak kitap id’si kullanılır; okundu ve okunacak listeleri kullanıcıya göre ayrı koleksiyonlarda tutulur.
@@ -45,3 +62,4 @@ Kitap koleksiyonunu kişiye özel yönetmek için SwiftUI ile geliştirilen iOS 
 - [X] 14) Yazar filtresi: arama sonuçlarında yazar bazlı filtreleme ve sıralama.
 - [ ] 15) Detay sayfasında büyük kapak (-L.jpg) kullanımı.
 - [ ] 16) OpenLibraryService için async/await refaktörü ve önbellek (cache) mekanizması.
+- [X] 17) Hibrit arama stratejisi: Google Books birincil, Open Library fallback (BookSearchService).
