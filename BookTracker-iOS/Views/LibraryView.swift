@@ -5,6 +5,38 @@ struct LibraryView: View {
     @State private var searchText: String = ""
     @State private var sortOption: BookSortOption = .newest
     @State private var yearFilter: BookYearFilter = .all
+    @State private var selectedAuthor: String?
+    @State private var selectedCategory: String?
+    
+    // Kütüphanedeki kitaplardan benzersiz yazarlar (en fazla 10 tane)
+    private var availableAuthors: [String] {
+        let allAuthors = viewModel.libraryBooks.flatMap { $0.authors }
+        var seen = Set<String>()
+        var unique: [String] = []
+        for author in allAuthors {
+            let trimmed = author.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
+            seen.insert(trimmed)
+            unique.append(trimmed)
+            if unique.count >= 10 { break }
+        }
+        return unique
+    }
+    
+    // Kütüphanedeki kitaplardan benzersiz kategoriler (en fazla 10 tane)
+    private var availableCategories: [String] {
+        let allCategories = viewModel.libraryBooks.compactMap { $0.categories }.flatMap { $0 }
+        var seen = Set<String>()
+        var unique: [String] = []
+        for category in allCategories {
+            let trimmed = category.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
+            seen.insert(trimmed)
+            unique.append(trimmed)
+            if unique.count >= 10 { break }
+        }
+        return unique
+    }
     
     private var displayedBooks: [BookClass] {
         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -12,7 +44,9 @@ struct LibraryView: View {
             book.title.localizedCaseInsensitiveContains(trimmed) ||
             book.authors.contains(where: { $0.localizedCaseInsensitiveContains(trimmed) })
         }
-        let filtered = filterByYear(base)
+        var filtered = filterByYear(base)
+        filtered = filterByAuthor(filtered)
+        filtered = filterByCategory(filtered)
         return sortByYear(filtered)
     }
     
@@ -23,9 +57,16 @@ struct LibraryView: View {
                     .padding(.horizontal)
                     .padding(.top, 8)
                 
-                BookFilterBar(sortOption: $sortOption, yearFilter: $yearFilter)
-                    .padding(.horizontal)
-                    .padding(.bottom, 6)
+                BookFilterBar(
+                    sortOption: $sortOption,
+                    yearFilter: $yearFilter,
+                    selectedAuthor: $selectedAuthor,
+                    selectedCategory: $selectedCategory,
+                    availableAuthors: availableAuthors,
+                    availableCategories: availableCategories
+                )
+                .padding(.horizontal)
+                .padding(.bottom, 6)
                 
                 if viewModel.isLoading {
                     ProgressView()
@@ -39,7 +80,7 @@ struct LibraryView: View {
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 } else if displayedBooks.isEmpty {
-                    emptyContent
+                    emptyContent 
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 12) {
@@ -142,6 +183,16 @@ struct LibraryView: View {
         case .last10:
             return books.filter { ($0.publishedYear ?? 0) >= currentYear - 9 }
         }
+    }
+    
+    private func filterByAuthor(_ books: [BookClass]) -> [BookClass] {
+        guard let author = selectedAuthor else { return books }
+        return books.filter { $0.authors.contains(where: { $0.localizedCaseInsensitiveContains(author) }) }
+    }
+    
+    private func filterByCategory(_ books: [BookClass]) -> [BookClass] {
+        guard let category = selectedCategory else { return books }
+        return books.filter { $0.categories?.contains(where: { $0.localizedCaseInsensitiveContains(category) }) ?? false }
     }
     
     private func sortByYear(_ books: [BookClass]) -> [BookClass] {

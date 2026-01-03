@@ -106,6 +106,10 @@ struct BookCardView: View {
         isbn: "1234567890",
         industryIdentifiers: nil,
         userRating: nil,
-        userReview: nil
+        userReview: nil,
+        ratingsAverage: nil,
+        firstPublishYear: nil,
+        editionCount: nil,
+        authorKey: nil
     ))
 }

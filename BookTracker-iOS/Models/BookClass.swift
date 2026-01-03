@@ -17,6 +17,14 @@ struct BookClass: Identifiable, Codable, Equatable {
     let userRating: Int?
     let userReview: String?
     
+    // Madde 13: Ek alanlar
+    let ratingsAverage: Double?
+    let firstPublishYear: Int?
+    let editionCount: Int?
+    
+    // Madde 11: Yazar key (Authors API için)
+    let authorKey: String?
+    
     enum CodingKeys: String, CodingKey {
         case id
         case title
@@ -33,6 +41,10 @@ struct BookClass: Identifiable, Codable, Equatable {
         case industryIdentifiers
         case userRating
         case userReview
+        case ratingsAverage
+        case firstPublishYear
+        case editionCount
+        case authorKey
     }
 }
 
@@ -59,7 +71,11 @@ extension BookClass {
             isbn: isbn,
             industryIdentifiers: industryIdentifiers,
             userRating: userRating,
-            userReview: userReview
+            userReview: userReview,
+            ratingsAverage: ratingsAverage,
+            firstPublishYear: firstPublishYear,
+            editionCount: editionCount,
+            authorKey: authorKey
         )
     }
 }

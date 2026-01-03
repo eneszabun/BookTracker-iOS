@@ -5,12 +5,23 @@ class BookViewModel: ObservableObject {
     @Published var libraryBooks: [BookClass] = []
     @Published var wantToReadBooks: [BookClass] = []
     @Published var isLoading = false
+    @Published var isLoadingMore = false
     @Published var errorMessage: String?
     @Published var actionErrorMessage: String?
     
     private let openLibraryService = OpenLibraryService()
     private let firestoreService = FirestoreService()
     private var readIds: Set<String> = []
+    
+    // Sayfalama state'i
+    private var currentQuery: String = ""
+    private var currentOffset: Int = 0
+    private var totalCount: Int = 0
+    private let pageSize: Int = 40
+    
+    var hasMoreResults: Bool {
+        currentOffset + books.count < totalCount
+    }
     
     // Detaylar için geçici cache
     var detailCache: [String: OpenLibraryWorkDetail] = [:]
@@ -28,6 +39,12 @@ class BookViewModel: ObservableObject {
     func searchBooks(query: String, allowLocalFallbackOnEmpty: Bool = true) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         errorMessage = nil
+        
+        // Sayfalama state'ini sıfırla
+        currentQuery = trimmed
+        currentOffset = 0
+        totalCount = 0
+        
         guard !trimmed.isEmpty else {
             if allowLocalFallbackOnEmpty {
                 // Arama temizlenince kullanıcının kayıtlı kitaplarını getir
@@ -39,7 +56,17 @@ class BookViewModel: ObservableObject {
             return
         }
         
-        fetchFromOpenLibrary(query: trimmed)
+        fetchFromOpenLibrary(query: trimmed, offset: 0, isLoadMore: false)
+    }
+    
+    func loadMoreResults() {
+        guard !currentQuery.isEmpty,
+              !isLoading,
+              !isLoadingMore,
+              hasMoreResults else { return }
+        
+        let nextOffset = currentOffset + pageSize
+        fetchFromOpenLibrary(query: currentQuery, offset: nextOffset, isLoadMore: true)
     }
     
     private func filteredByQuery(_ books: [BookClass], query: String) -> [BookClass] {
@@ -189,24 +216,46 @@ class BookViewModel: ObservableObject {
         }
     }
     
-    private func fetchFromOpenLibrary(query: String) {
-        isLoading = true
+    private func fetchFromOpenLibrary(query: String, offset: Int, isLoadMore: Bool) {
+        if isLoadMore {
+            isLoadingMore = true
+        } else {
+            isLoading = true
+        }
         errorMessage = nil
-        openLibraryService.searchBooks(query: query) { [weak self] result in
+        
+        openLibraryService.searchBooks(query: query, offset: offset, limit: pageSize) { [weak self] result in
             DispatchQueue.main.async {
+                guard let self = self else { return }
+                
+                if isLoadMore {
+                    self.isLoadingMore = false
+                } else {
+                    self.isLoading = false
+                }
+                
                 switch result {
-                case .success(let books):
-                    let filtered = self?.filteredByQuery(books, query: query) ?? books
-                    self?.isLoading = false
-                    if filtered.isEmpty {
-                        self?.books = books
+                case .success(let searchResult):
+                    self.totalCount = searchResult.totalCount
+                    self.currentOffset = searchResult.offset
+                    
+                    let filtered = self.filteredByQuery(searchResult.books, query: query)
+                    let newBooks = filtered.isEmpty ? searchResult.books : filtered
+                    
+                    if isLoadMore {
+                        // Mevcut kitaplara ekle, duplicate'leri önle
+                        let existingIds = Set(self.books.map { $0.id })
+                        let uniqueNewBooks = newBooks.filter { !existingIds.contains($0.id) }
+                        self.books.append(contentsOf: uniqueNewBooks)
                     } else {
-                        self?.books = filtered
+                        self.books = newBooks
                     }
+                    
                 case .failure(let error):
-                    self?.isLoading = false
-                    self?.books = []
-                    self?.errorMessage = error.userFacingMessage
+                    if !isLoadMore {
+                        self.books = []
+                    }
+                    self.errorMessage = error.userFacingMessage
                 }
             }
         }

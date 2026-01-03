@@ -6,18 +6,68 @@ struct BooksView: View {
     @State private var showingAddBook = false
     @State private var sortOption: BookSortOption = .newest
     @State private var yearFilter: BookYearFilter = .all
+    @State private var selectedAuthor: String?
+    @State private var selectedCategory: String?
+    
+    // Arama aktif mi kontrolü
+    private var isSearchActive: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !viewModel.books.isEmpty
+    }
+    
+    // Mevcut sonuçlardan benzersiz yazarlar (en fazla 10 tane)
+    private var availableAuthors: [String] {
+        let allAuthors = viewModel.books.flatMap { $0.authors }
+        var seen = Set<String>()
+        var unique: [String] = []
+        for author in allAuthors {
+            let trimmed = author.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
+            seen.insert(trimmed)
+            unique.append(trimmed)
+            if unique.count >= 10 { break }
+        }
+        return unique
+    }
+    
+    // Mevcut sonuçlardan benzersiz kategoriler (en fazla 10 tane)
+    private var availableCategories: [String] {
+        let allCategories = viewModel.books.compactMap { $0.categories }.flatMap { $0 }
+        var seen = Set<String>()
+        var unique: [String] = []
+        for category in allCategories {
+            let trimmed = category.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
+            seen.insert(trimmed)
+            unique.append(trimmed)
+            if unique.count >= 10 { break }
+        }
+        return unique
+    }
     
     var body: some View {
         NavigationView {
             VStack {
                 SearchBar(text: $searchText) {
+                    // Yeni arama yapıldığında filtreleri sıfırla
+                    selectedAuthor = nil
+                    selectedCategory = nil
                     viewModel.searchBooks(query: searchText)
                 }
                 .padding()
                 
-                BookFilterBar(sortOption: $sortOption, yearFilter: $yearFilter)
+                // Filtreler sadece aktif arama sonuçları varken görünsün
+                if isSearchActive {
+                    BookFilterBar(
+                        sortOption: $sortOption,
+                        yearFilter: $yearFilter,
+                        selectedAuthor: $selectedAuthor,
+                        selectedCategory: $selectedCategory,
+                        availableAuthors: availableAuthors,
+                        availableCategories: availableCategories
+                    )
                     .padding(.horizontal)
                     .padding(.bottom, 6)
+                }
                 
                 if viewModel.isLoading {
                     ProgressView()
@@ -52,6 +102,23 @@ struct BooksView: View {
                                     } label: {
                                         Label("Okunacak", systemImage: viewModel.wantToReadBooks.contains(where: { $0.id == book.id }) ? "bookmark.fill" : "bookmark")
                                     }
+                                }
+                                .onAppear {
+                                    // Sonsuz scroll: son 5 kitaba yaklaştığında daha fazla yükle
+                                    if book.id == displayedBooks.suffix(5).first?.id {
+                                        viewModel.loadMoreResults()
+                                    }
+                                }
+                            }
+                            
+                            // Daha fazla yükleniyor göstergesi
+                            if viewModel.isLoadingMore {
+                                HStack {
+                                    Spacer()
+                                    ProgressView()
+                                        .tint(Theme.accentColor)
+                                        .padding()
+                                    Spacer()
                                 }
                             }
                         }
@@ -164,7 +231,9 @@ struct BooksView: View {
     }
     
     private func applyFilters(to books: [BookClass]) -> [BookClass] {
-        let filtered = filterByYear(books)
+        var filtered = filterByYear(books)
+        filtered = filterByAuthor(filtered)
+        filtered = filterByCategory(filtered)
         return sortByYear(filtered)
     }
     
@@ -178,6 +247,16 @@ struct BooksView: View {
         case .last10:
             return books.filter { ($0.publishedYear ?? 0) >= currentYear - 9 }
         }
+    }
+    
+    private func filterByAuthor(_ books: [BookClass]) -> [BookClass] {
+        guard let author = selectedAuthor else { return books }
+        return books.filter { $0.authors.contains(where: { $0.localizedCaseInsensitiveContains(author) }) }
+    }
+    
+    private func filterByCategory(_ books: [BookClass]) -> [BookClass] {
+        guard let category = selectedCategory else { return books }
+        return books.filter { $0.categories?.contains(where: { $0.localizedCaseInsensitiveContains(category) }) ?? false }
     }
     
     private func sortByYear(_ books: [BookClass]) -> [BookClass] {
@@ -345,6 +424,25 @@ private struct BookSearchSheet: View {
                         }
                     }
                     .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .onAppear {
+                    // Sonsuz scroll: son 5 kitaba yaklaştığında daha fazla yükle
+                    if book.id == viewModel.books.suffix(5).first?.id {
+                        viewModel.loadMoreResults()
+                    }
+                }
+            }
+            
+            // Daha fazla yükleniyor göstergesi
+            if viewModel.isLoadingMore {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                        .tint(Theme.accentColor)
+                        .padding()
+                    Spacer()
+                }
+                .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
             }
         }

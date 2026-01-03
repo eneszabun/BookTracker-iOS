@@ -18,9 +18,15 @@ enum BookYearFilter: String, CaseIterable, Identifiable {
 struct BookFilterBar: View {
     @Binding var sortOption: BookSortOption
     @Binding var yearFilter: BookYearFilter
+    @Binding var selectedAuthor: String?
+    @Binding var selectedCategory: String?
+    
+    var availableAuthors: [String]
+    var availableCategories: [String]
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // Sıralama
             Text("Sırala")
                 .font(.caption)
                 .foregroundColor(Theme.textSecondary)
@@ -38,7 +44,8 @@ struct BookFilterBar: View {
                 }
             }
             
-            Text("Filtrele")
+            // Yıl Filtresi
+            Text("Yıl")
                 .font(.caption)
                 .foregroundColor(Theme.textSecondary)
             
@@ -50,6 +57,60 @@ struct BookFilterBar: View {
                             isSelected: option == yearFilter
                         ) {
                             yearFilter = option
+                        }
+                    }
+                }
+            }
+            
+            // Yazar Filtresi
+            if !availableAuthors.isEmpty {
+                Text("Yazar")
+                    .font(.caption)
+                    .foregroundColor(Theme.textSecondary)
+                
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        FilterChip(
+                            title: "Tümü",
+                            isSelected: selectedAuthor == nil
+                        ) {
+                            selectedAuthor = nil
+                        }
+                        
+                        ForEach(availableAuthors, id: \.self) { author in
+                            FilterChip(
+                                title: author,
+                                isSelected: selectedAuthor == author
+                            ) {
+                                selectedAuthor = author
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Kategori Filtresi
+            if !availableCategories.isEmpty {
+                Text("Kategori")
+                    .font(.caption)
+                    .foregroundColor(Theme.textSecondary)
+                
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        FilterChip(
+                            title: "Tümü",
+                            isSelected: selectedCategory == nil
+                        ) {
+                            selectedCategory = nil
+                        }
+                        
+                        ForEach(availableCategories, id: \.self) { category in
+                            FilterChip(
+                                title: category,
+                                isSelected: selectedCategory == category
+                            ) {
+                                selectedCategory = category
+                            }
                         }
                     }
                 }
@@ -82,5 +143,12 @@ private struct FilterChip: View {
 }
 
 #Preview {
-    BookFilterBar(sortOption: .constant(.newest), yearFilter: .constant(.all))
+    BookFilterBar(
+        sortOption: .constant(.newest),
+        yearFilter: .constant(.all),
+        selectedAuthor: .constant(nil),
+        selectedCategory: .constant(nil),
+        availableAuthors: ["Orhan Pamuk", "Elif Şafak"],
+        availableCategories: ["Fiction", "History"]
+    )
 }

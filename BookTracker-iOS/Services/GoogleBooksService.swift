@@ -71,7 +71,11 @@ class GoogleBooksService {
                         isbn: item.volumeInfo.isbn,
                         industryIdentifiers: item.volumeInfo.industryIdentifiers,
                         userRating: nil,
-                        userReview: nil
+                        userReview: nil,
+                        ratingsAverage: nil,
+                        firstPublishYear: nil,
+                        editionCount: nil,
+                        authorKey: nil
                     )
                 } ?? []
                 completion(.success(books))

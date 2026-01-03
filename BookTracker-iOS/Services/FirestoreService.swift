@@ -284,6 +284,18 @@ class FirestoreService {
         
         let userReview = data["userReview"] as? String
         
+        // Yeni alanları da oku (varsa)
+        var ratingsAverage: Double?
+        if let rating = data["ratingsAverage"] as? Double {
+            ratingsAverage = rating
+        } else if let ratingNum = data["ratingsAverage"] as? NSNumber {
+            ratingsAverage = ratingNum.doubleValue
+        }
+        
+        let firstPublishYear = data["firstPublishYear"] as? Int
+        let editionCount = data["editionCount"] as? Int
+        let authorKey = data["authorKey"] as? String
+        
         return BookClass(
             id: id,
             title: title,
@@ -299,7 +311,11 @@ class FirestoreService {
             isbn: isbn,
             industryIdentifiers: identifiers,
             userRating: userRating,
-            userReview: userReview
+            userReview: userReview,
+            ratingsAverage: ratingsAverage,
+            firstPublishYear: firstPublishYear,
+            editionCount: editionCount,
+            authorKey: authorKey
         )
     }
 }

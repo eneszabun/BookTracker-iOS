@@ -19,6 +19,11 @@ struct BookDetailView: View {
     @State private var isLoadingDetail: Bool = false
     @State private var isShowingFullImage: Bool = false
     
+    // Madde 11: Öneri bölümü
+    @State private var authorBooks: [BookClass] = []
+    @State private var similarBooks: [BookClass] = []
+    @State private var isLoadingRecommendations: Bool = false
+    
     private let openLibraryService = OpenLibraryService()
     
     init(
@@ -178,6 +183,9 @@ struct BookDetailView: View {
                 }
                 
                 ratingSection
+                
+                // Madde 11 & 13: Öneri bölümleri
+                recommendationsSection
             }
             .padding()
         }
@@ -187,6 +195,7 @@ struct BookDetailView: View {
         .onAppear {
             applyOpenLibraryDetail(resolvedDetail)
             fetchOpenLibraryDetailIfNeeded()
+            fetchRecommendations()
         }
         .fullScreenCover(isPresented: $isShowingFullImage) {
             NavigationView {
@@ -451,5 +460,181 @@ struct BookDetailView: View {
                 }
             }
         }
+    }
+    
+    // MARK: - Madde 11: Öneri bölümü
+    @ViewBuilder
+    private var recommendationsSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            // Yazarın diğer kitapları
+            if !authorBooks.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Bu Yazardan Diğer Kitaplar")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(Theme.textPrimary)
+                    
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 12) {
+                            ForEach(authorBooks) { recommendedBook in
+                                NavigationLink(destination: BookDetailView(book: recommendedBook)) {
+                                    RecommendationCard(book: recommendedBook)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Benzer kitaplar
+            if !similarBooks.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Benzer Kitaplar")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(Theme.textPrimary)
+                    
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 12) {
+                            ForEach(similarBooks) { recommendedBook in
+                                NavigationLink(destination: BookDetailView(book: recommendedBook)) {
+                                    RecommendationCard(book: recommendedBook)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Yükleniyor göstergesi
+            if isLoadingRecommendations && authorBooks.isEmpty && similarBooks.isEmpty {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                        .tint(Theme.accentColor)
+                    Text("Öneriler yükleniyor...")
+                        .font(.caption)
+                        .foregroundColor(Theme.textSecondary)
+                    Spacer()
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .padding(.top, 8)
+    }
+    
+    private func fetchRecommendations() {
+        isLoadingRecommendations = true
+        
+        let group = DispatchGroup()
+        
+        // 1. Yazarın diğer kitaplarını çek
+        if let authorKey = book.authorKey, !authorKey.isEmpty {
+            group.enter()
+            openLibraryService.fetchAuthorWorks(authorKey: authorKey, limit: 8) { result in
+                DispatchQueue.main.async {
+                    switch result {
+                    case .success(let books):
+                        // Mevcut kitabı hariç tut
+                        self.authorBooks = books.filter { $0.id != self.book.id }.prefix(6).map { $0 }
+                    case .failure:
+                        break
+                    }
+                    group.leave()
+                }
+            }
+        }
+        
+        // 2. Benzer kitapları çek (kategoriye göre)
+        if let firstCategory = book.categories?.first, !firstCategory.isEmpty {
+            group.enter()
+            openLibraryService.fetchBooksBySubject(subject: firstCategory, limit: 10) { result in
+                DispatchQueue.main.async {
+                    switch result {
+                    case .success(let books):
+                        // Mevcut kitabı ve yazarın kitaplarını hariç tut
+                        let authorBookIds = Set(self.authorBooks.map { $0.id })
+                        self.similarBooks = books
+                            .filter { $0.id != self.book.id && !authorBookIds.contains($0.id) }
+                            .prefix(6)
+                            .map { $0 }
+                    case .failure:
+                        break
+                    }
+                    group.leave()
+                }
+            }
+        }
+        
+        group.notify(queue: .main) {
+            self.isLoadingRecommendations = false
+        }
+    }
+}
+
+// MARK: - Öneri Kartı
+private struct RecommendationCard: View {
+    let book: BookClass
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // Kapak
+            if let url = book.displayImageURL {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    case .failure, .empty:
+                        placeholderView
+                    @unknown default:
+                        placeholderView
+                    }
+                }
+                .frame(width: 80, height: 120)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+            } else {
+                placeholderView
+                    .frame(width: 80, height: 120)
+            }
+            
+            // Başlık
+            Text(book.title)
+                .font(.caption)
+                .fontWeight(.medium)
+                .foregroundColor(Theme.textPrimary)
+                .lineLimit(2)
+                .frame(width: 80, alignment: .leading)
+            
+            // Yazar
+            if let author = book.authors.first {
+                Text(author)
+                    .font(.caption2)
+                    .foregroundColor(Theme.textSecondary)
+                    .lineLimit(1)
+                    .frame(width: 80, alignment: .leading)
+            }
+            
+            // Rating (varsa)
+            if let rating = book.ratingsAverage ?? book.averageRating {
+                HStack(spacing: 2) {
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 9))
+                        .foregroundColor(Theme.accentColor)
+                    Text(String(format: "%.1f", rating))
+                        .font(.caption2)
+                        .foregroundColor(Theme.textSecondary)
+                }
+            }
+        }
+    }
+    
+    private var placeholderView: some View {
+        RoundedRectangle(cornerRadius: 8)
+            .fill(Theme.buttonBackground.opacity(0.5))
+            .overlay(
+                Image(systemName: "book.closed.fill")
+                    .foregroundColor(Theme.textSecondary)
+                    .font(.title3)
+            )
     }
 }
