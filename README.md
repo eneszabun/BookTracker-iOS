@@ -12,26 +12,27 @@ Kitap koleksiyonunu kişiye özel yönetmek için SwiftUI ile geliştirilen iOS 
 ## Mimari
 - **App / Managers:** Oturum ve uygulama başlangıç kurgusu (`BookTrackerApp`, `AppDelegate`, `UserSessionManager`).
 - **Services:** 
-  - `BookSearchService` - Hibrit arama (Google Books birincil, Open Library fallback)
   - `GoogleBooksService` - Google Books API entegrasyonu
   - `OpenLibraryService` - Open Library API entegrasyonu (arama, detay, yazar, kategori)
   - `FirebaseAuthService` - Kimlik doğrulama
-  - `FirestoreService` - Okundu/okunacak CRUD
-- **ViewModels:** `BookViewModel` arama + Firestore senkronizasyonu; `AuthenticationViewModel`, `ProfileViewModel`.
+  - `FirestoreService` - Okundu/okunacak/okunuyor CRUD
+- **ViewModels:** `BookViewModel` hibrit arama (Google Books birincil, Open Library fallback) + Firestore senkronizasyonu; `AuthenticationViewModel`, `ProfileViewModel`.
 - **Views / Components:** Ana tab yapısı (HomeView), kimlik akışı (Authentication/Login), liste ekranları (BooksView, WantToReadView), detay sayfası (BookDetailView), temel bileşenler (BookCardView, SearchBar).
 - **Utilities:** Tema, sabitler, uzantılar.
 
 ## Arama Stratejisi (Hibrit)
-Uygulama, en iyi sonuçlar için hibrit arama stratejisi kullanır:
+Uygulama, en iyi sonuçlar için hibrit arama stratejisi kullanır (`BookViewModel` içinde):
 
 | Kullanım Alanı | API | Neden? |
 |----------------|-----|--------|
 | **Ana arama** | Google Books (birincil) | Türkçe içerik zengin, hızlı |
-| **Fallback** | Open Library | Google başarısız olursa |
+| **Fallback** | Open Library | Google boş/hatalı dönerse |
 | **Yazarın diğer kitapları** | Open Library | Authors API |
 | **Benzer kitaplar** | Open Library | Subjects API |
 | **ISBN doğrulama** | Open Library | Partner API |
 | **Kitap detayı** | Open Library | Zengin metadata |
+
+Dil davranışı **yumuşak önceliklendirme** ile çalışır: sonuçlar hiçbir dile göre filtrelenmez (sıfır sonuç riski yok), yalnızca kullanıcının tercih ettiği dildeki (`LanguagePreferenceManager`) baskılar sıralamada öne alınır.
 
 ## Veri Modeli
 `BookClass` Google Books alanlarını içerir (başlık, yazarlar, açıklama, kapak URL’leri, rating, ISBN, sayfa vb.). Firestore’da doküman id’si olarak kitap id’si kullanılır; okundu ve okunacak listeleri kullanıcıya göre ayrı koleksiyonlarda tutulur.
@@ -62,4 +63,4 @@ Uygulama, en iyi sonuçlar için hibrit arama stratejisi kullanır:
 - [X] 14) Yazar filtresi: arama sonuçlarında yazar bazlı filtreleme ve sıralama.
 - [X] 15) Detay sayfasında büyük kapak (-L.jpg) kullanımı.
 - [ ] 16) OpenLibraryService için async/await refaktörü ve önbellek (cache) mekanizması.
-- [X] 17) Hibrit arama stratejisi: Google Books birincil, Open Library fallback (BookSearchService).
+- [X] 17) Hibrit arama stratejisi: Google Books birincil, Open Library fallback, yumuşak dil önceliklendirme (BookViewModel).

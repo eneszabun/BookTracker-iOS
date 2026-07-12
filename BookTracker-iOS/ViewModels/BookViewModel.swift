@@ -10,19 +10,28 @@ class BookViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var actionErrorMessage: String?
     
-    // Tek kaynak: Open Library
+    // Hibrit arama: Google Books birincil, Open Library fallback
     private let openLibraryService = OpenLibraryService()
+    private let googleBooksService = GoogleBooksService()
     private let firestoreService = FirestoreService()
     private var readIds: Set<String> = []
-    
+
     // Sayfalama state'i
     private var currentQuery: String = ""
     private var currentOffset: Int = 0
     private var totalCount: Int = 0
     private let pageSize: Int = 40
-    
+
+    /// Geçerli sonuçların hangi kaynaktan geldiği (sayfalama sadece Open Library'de destekleniyor)
+    private enum SearchSource {
+        case google
+        case openLibrary
+    }
+    private var currentSource: SearchSource = .openLibrary
+
     var hasMoreResults: Bool {
-        currentOffset + pageSize < totalCount
+        guard currentSource == .openLibrary else { return false }
+        return currentOffset + pageSize < totalCount
     }
     
     // Detaylar için geçici cache
@@ -52,8 +61,8 @@ class BookViewModel: ObservableObject {
             books = []
             return
         }
-        
-        fetchFromOpenLibrary(query: trimmed, offset: 0, isLoadMore: false)
+
+        fetchSearchResults(query: trimmed)
     }
     
     func loadMoreResults() {
@@ -265,7 +274,36 @@ class BookViewModel: ObservableObject {
         }
     }
     
-    // MARK: - Open Library Arama
+    // MARK: - Hibrit Arama (Google Books birincil, Open Library fallback)
+
+    /// Yeni arama başlatır: önce Google Books denenir, boş/hatalı dönerse Open Library'ye düşülür
+    private func fetchSearchResults(query: String) {
+        isLoading = true
+        errorMessage = nil
+
+        googleBooksService.searchBooks(query: query) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+
+                switch result {
+                case .success(let books) where !books.isEmpty:
+                    self.isLoading = false
+                    self.currentSource = .google
+                    self.currentOffset = 0
+                    self.totalCount = books.count
+
+                    let filtered = self.filteredByQuery(books, query: query)
+                    let incoming = filtered.isEmpty ? books : filtered
+                    self.books = self.prioritizedByPreferredLanguage(incoming)
+
+                default:
+                    // Google boş/hatalı döndüyse Open Library'ye düş
+                    self.fetchFromOpenLibrary(query: query, offset: 0, isLoadMore: false)
+                }
+            }
+        }
+    }
+
     private func fetchFromOpenLibrary(query: String, offset: Int, isLoadMore: Bool) {
         if isLoadMore {
             isLoadingMore = true
@@ -273,33 +311,35 @@ class BookViewModel: ObservableObject {
             isLoading = true
         }
         errorMessage = nil
-        
+
         openLibraryService.searchBooks(query: query, offset: offset, limit: pageSize) { [weak self] result in
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                
+
                 if isLoadMore {
                     self.isLoadingMore = false
                 } else {
                     self.isLoading = false
                 }
-                
+
                 switch result {
                 case .success(let searchResult):
+                    self.currentSource = .openLibrary
                     self.totalCount = searchResult.totalCount
                     self.currentOffset = offset
-                    
+
                     let filtered = self.filteredByQuery(searchResult.books, query: query)
                     let incoming = filtered.isEmpty ? searchResult.books : filtered
-                    
+                    let sorted = self.prioritizedByPreferredLanguage(incoming)
+
                     if isLoadMore {
                         let existingIds = Set(self.books.map { $0.id })
-                        let uniqueNewBooks = incoming.filter { !existingIds.contains($0.id) }
+                        let uniqueNewBooks = sorted.filter { !existingIds.contains($0.id) }
                         self.books.append(contentsOf: uniqueNewBooks)
                     } else {
-                        self.books = incoming
+                        self.books = sorted
                     }
-                    
+
                 case .failure(let error):
                     if !isLoadMore {
                         self.books = []
@@ -307,6 +347,19 @@ class BookViewModel: ObservableObject {
                     self.errorMessage = error.userFacingMessage
                 }
             }
+        }
+    }
+
+    /// Kullanıcının tercih ettiği dile göre sonuçları önceliklendirir (diğer diller elenmez, sadece geriye alınır)
+    private func prioritizedByPreferredLanguage(_ books: [BookClass]) -> [BookClass] {
+        let preferred3 = LanguagePreferenceManager.shared.preferredLanguage3
+        // sorted(by:) Swift 5'ten beri stabildir; eşit öncelikli kitaplar arasında
+        // API'nin relevance sırası korunur, sadece tercih edilen dil öne alınır
+        return books.sorted { lhs, rhs in
+            let lhsMatch = LanguagePreferenceManager.normalizedLanguageCode(lhs.language) == preferred3
+            let rhsMatch = LanguagePreferenceManager.normalizedLanguageCode(rhs.language) == preferred3
+            guard lhsMatch != rhsMatch else { return false }
+            return lhsMatch
         }
     }
     

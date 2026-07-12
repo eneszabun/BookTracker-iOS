@@ -36,7 +36,6 @@
 		CA4BEA156D5E431E942056B2 /* Services/GoogleBooksService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E324340C0F7142FC9DDB54AD /* Services/GoogleBooksService.swift */; };
 		CFE61C73A0E64ADF845A24E8 /* Views/BooksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 458C28DA0FCB4A5898088677 /* Views/BooksView.swift */; };
 		D0DDE7E4C1A8440F9B7C5A1D /* Services/OpenLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D329CBB9F14A0A9E00E6B4 /* Services/OpenLibraryService.swift */; };
-		B1A2C3D4E5F6071829304152 /* Services/BookSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304152 /* Services/BookSearchService.swift */; };
 		D9B0E6C21F5A4E68A8B1C0AB /* Views/DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6C9E1F4D8D24C4DA3E2FBBB /* Views/DashboardView.swift */; };
 		E055D2F2D5F141CDA63A91CC /* Views/LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ED61EB78C8D408889234051 /* Views/LibraryView.swift */; };
 		E3776B3D82A94C4D8E1A2E3A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4E9F53A0C7F6441F9F2DD17E /* Assets.xcassets */; };
@@ -81,7 +80,6 @@
 		C3FE53D4E80A4166954270BD /* Services/FirebaseAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FirebaseAuthService.swift; sourceTree = "<group>"; };
 		D5D329CBB9F14A0A9E00E6B4 /* Services/OpenLibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/OpenLibraryService.swift; sourceTree = "<group>"; };
 		E324340C0F7142FC9DDB54AD /* Services/GoogleBooksService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/GoogleBooksService.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F6071829304152 /* Services/BookSearchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/BookSearchService.swift; sourceTree = "<group>"; };
 		E40730DFFCB2498899FDCF29 /* Views/ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/ProfileView.swift; sourceTree = "<group>"; };
 		E5C3A8BBF59F41AEB0379F2A /* ViewModels/ProfileViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/ProfileViewModel.swift; sourceTree = "<group>"; };
 		EBCE1AF9B93F42ABB6C06812 /* Models/UserProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/UserProfile.swift; sourceTree = "<group>"; };
@@ -136,7 +134,6 @@
 				441C0DA2566344A88A123CE0 /* Services/FirestoreService.swift */,
 				E324340C0F7142FC9DDB54AD /* Services/GoogleBooksService.swift */,
 				D5D329CBB9F14A0A9E00E6B4 /* Services/OpenLibraryService.swift */,
-				A1B2C3D4E5F6071829304152 /* Services/BookSearchService.swift */,
 				310E52E5446D487FBD5FFD20 /* Views/HomeView.swift */,
 				B6C9E1F4D8D24C4DA3E2FBBB /* Views/DashboardView.swift */,
 				758161F2CA4B48B39E4EABE7 /* Views/LoginView.swift */,
@@ -317,7 +314,6 @@
 				E055D2F2D5F141CDA63A91CC /* Views/LibraryView.swift in Sources */,
 				A9E942D452034D3EA4503E0C /* Services/FirestoreService.swift in Sources */,
 				CA4BEA156D5E431E942056B2 /* Services/GoogleBooksService.swift in Sources */,
-				B1A2C3D4E5F6071829304152 /* Services/BookSearchService.swift in Sources */,
 				F9C0675C2D5F4597AB512E6C /* Views/HomeView.swift in Sources */,
 				4793C3C31D4B4A03A1F8F7B5 /* Views/BookDetailView.swift in Sources */,
 				65CF7862BEE54F8FA46BA08C /* Views/LoginView.swift in Sources */,

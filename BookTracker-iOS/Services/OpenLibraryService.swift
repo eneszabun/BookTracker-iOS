@@ -19,17 +19,17 @@ class OpenLibraryService {
             completion(.success(SearchResult(books: [], totalCount: 0, offset: 0)))
             return
         }
-        performSearch(rawQuery: trimmed, lang3: nil, userLangCodes: nil, useTitleParam: false, compactParams: true, offset: offset, limit: limit) { [weak self] result in
+        performSearch(rawQuery: trimmed, useTitleParam: false, compactParams: true, offset: offset, limit: limit) { [weak self] result in
             switch result {
             case .success(let searchResult) where !searchResult.books.isEmpty:
                 completion(.success(searchResult))
             case .success:
-                self?.performSearch(rawQuery: trimmed, lang3: nil, userLangCodes: nil, useTitleParam: false, compactParams: false, offset: offset, limit: limit) { [weak self] result in
+                self?.performSearch(rawQuery: trimmed, useTitleParam: false, compactParams: false, offset: offset, limit: limit) { [weak self] result in
                     switch result {
                     case .success(let searchResult) where !searchResult.books.isEmpty:
                         completion(.success(searchResult))
                     case .success:
-                        self?.performSearch(rawQuery: trimmed, lang3: nil, userLangCodes: nil, useTitleParam: true, compactParams: false, offset: offset, limit: limit, completion: completion)
+                        self?.performSearch(rawQuery: trimmed, useTitleParam: true, compactParams: false, offset: offset, limit: limit, completion: completion)
                     case .failure(let error):
                         completion(.failure(error))
                     }
@@ -39,18 +39,11 @@ class OpenLibraryService {
             }
         }
     }
-    
-    private func performSearch(rawQuery: String, lang3: String?, userLangCodes: (String, String)?, useTitleParam: Bool, compactParams: Bool, offset: Int = 0, limit: Int = 40, completion: @escaping (Result<SearchResult, Error>) -> Void) {
+
+    private func performSearch(rawQuery: String, useTitleParam: Bool, compactParams: Bool, offset: Int = 0, limit: Int = 40, completion: @escaping (Result<SearchResult, Error>) -> Void) {
         var components = URLComponents(string: baseURL)
-        // Open Library q param supports inline filters, so we append language constraint when provided
-        let queryWithLanguage: String = {
-            if let lang3, !lang3.isEmpty {
-                return "\(rawQuery) language:\(lang3)"
-            }
-            return rawQuery
-        }()
         var items: [URLQueryItem] = [
-            URLQueryItem(name: "q", value: queryWithLanguage),
+            URLQueryItem(name: "q", value: rawQuery),
             URLQueryItem(name: "limit", value: String(limit)),
             URLQueryItem(name: "offset", value: String(offset)),
             URLQueryItem(name: "fields", value: "key,title,author_name,author_key,editions,publish_date,publisher,description,cover_i,language,subject,number_of_pages_median,isbn,ratings_average,first_publish_year,edition_count")

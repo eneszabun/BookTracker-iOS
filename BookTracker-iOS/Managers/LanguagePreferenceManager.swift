@@ -52,6 +52,13 @@ final class LanguagePreferenceManager {
         let lower = code.lowercased()
         return languageMap[lower] ?? lower
     }
+
+    /// Karşılaştırma için dil kodunu 3 harfli forma normalize eder (2 harfliyse haritadan çevirir, değilse olduğu gibi kullanılır)
+    static func normalizedLanguageCode(_ code: String) -> String {
+        let lower = code.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard lower.count == 2 else { return lower }
+        return language2To3(lower)
+    }
     
     static func displayName(for code: String) -> String {
         let locale = Locale.current
