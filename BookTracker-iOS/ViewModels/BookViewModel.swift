@@ -4,14 +4,14 @@ class BookViewModel: ObservableObject {
     @Published var books: [BookClass] = []
     @Published var libraryBooks: [BookClass] = []
     @Published var wantToReadBooks: [BookClass] = []
+    @Published var currentlyReadingBooks: [BookClass] = []  // Şu an okunuyor
     @Published var isLoading = false
     @Published var isLoadingMore = false
     @Published var errorMessage: String?
     @Published var actionErrorMessage: String?
-    @Published var searchSource: BookSearchService.APISource = .google
     
-    // Hibrit arama servisi (Google Books birincil, Open Library fallback)
-    private let bookSearchService = BookSearchService.shared
+    // Tek kaynak: Open Library
+    private let openLibraryService = OpenLibraryService()
     private let firestoreService = FirestoreService()
     private var readIds: Set<String> = []
     
@@ -22,7 +22,7 @@ class BookViewModel: ObservableObject {
     private let pageSize: Int = 40
     
     var hasMoreResults: Bool {
-        bookSearchService.hasMoreResults
+        currentOffset + pageSize < totalCount
     }
     
     // Detaylar için geçici cache
@@ -38,7 +38,7 @@ class BookViewModel: ObservableObject {
     }
     
     
-    func searchBooks(query: String, allowLocalFallbackOnEmpty: Bool = true) {
+    func searchBooks(query: String) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         errorMessage = nil
         
@@ -48,17 +48,12 @@ class BookViewModel: ObservableObject {
         totalCount = 0
         
         guard !trimmed.isEmpty else {
-            if allowLocalFallbackOnEmpty {
-                // Arama temizlenince kullanıcının kayıtlı kitaplarını getir
-                books = libraryBooks
-            } else {
-                // Boş aramada sonuç göstermeyelim
-                books = []
-            }
+            // Arama temizlenince sonuçları temizle
+            books = []
             return
         }
         
-        fetchFromHybridService(query: trimmed, isLoadMore: false)
+        fetchFromOpenLibrary(query: trimmed, offset: 0, isLoadMore: false)
     }
     
     func loadMoreResults() {
@@ -67,7 +62,7 @@ class BookViewModel: ObservableObject {
               !isLoadingMore,
               hasMoreResults else { return }
         
-        fetchMoreFromHybridService()
+        fetchFromOpenLibrary(query: currentQuery, offset: currentOffset + pageSize, isLoadMore: true)
     }
     
     private func filteredByQuery(_ books: [BookClass], query: String) -> [BookClass] {
@@ -202,11 +197,8 @@ class BookViewModel: ObservableObject {
     }
     
     func loadWantToReadBooks() {
-        isLoading = true
-        errorMessage = nil
         firestoreService.loadWantToReadBooks { [weak self] result in
             DispatchQueue.main.async {
-                self?.isLoading = false
                 switch result {
                 case .success(let books):
                     self?.wantToReadBooks = books
@@ -217,8 +209,64 @@ class BookViewModel: ObservableObject {
         }
     }
     
-    // MARK: - Hibrit Arama (Google Books birincil, Open Library fallback)
-    private func fetchFromHybridService(query: String, isLoadMore: Bool) {
+    func loadCurrentlyReadingBooks() {
+        firestoreService.loadCurrentlyReading { [weak self] result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let books):
+                    self?.currentlyReadingBooks = books
+                case .failure(let error):
+                    self?.errorMessage = error.userFacingMessage
+                }
+            }
+        }
+    }
+    
+    /// Tüm koleksiyonları yükle
+    func loadAllCollections() {
+        isLoading = true
+        errorMessage = nil
+        
+        let group = DispatchGroup()
+        
+        group.enter()
+        firestoreService.loadBooks { [weak self] result in
+            DispatchQueue.main.async {
+                if case .success(let books) = result {
+                    self?.libraryBooks = books
+                    self?.readIds = Set(books.map { $0.id })
+                }
+                group.leave()
+            }
+        }
+        
+        group.enter()
+        firestoreService.loadWantToReadBooks { [weak self] result in
+            DispatchQueue.main.async {
+                if case .success(let books) = result {
+                    self?.wantToReadBooks = books
+                }
+                group.leave()
+            }
+        }
+        
+        group.enter()
+        firestoreService.loadCurrentlyReading { [weak self] result in
+            DispatchQueue.main.async {
+                if case .success(let books) = result {
+                    self?.currentlyReadingBooks = books
+                }
+                group.leave()
+            }
+        }
+        
+        group.notify(queue: .main) { [weak self] in
+            self?.isLoading = false
+        }
+    }
+    
+    // MARK: - Open Library Arama
+    private func fetchFromOpenLibrary(query: String, offset: Int, isLoadMore: Bool) {
         if isLoadMore {
             isLoadingMore = true
         } else {
@@ -226,47 +274,36 @@ class BookViewModel: ObservableObject {
         }
         errorMessage = nil
         
-        bookSearchService.searchBooks(query: query, offset: 0) { [weak self] result in
+        openLibraryService.searchBooks(query: query, offset: offset, limit: pageSize) { [weak self] result in
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 
-                self.isLoading = false
-                
-                switch result {
-                case .success(let hybridResult):
-                    self.totalCount = hybridResult.totalCount
-                    self.searchSource = hybridResult.source
-                    
-                    let filtered = self.filteredByQuery(hybridResult.books, query: query)
-                    let newBooks = filtered.isEmpty ? hybridResult.books : filtered
-                    self.books = newBooks
-                    
-                    print("[BookViewModel] Arama kaynağı: \(hybridResult.source == .google ? "Google Books" : "Open Library"), Sonuç: \(newBooks.count)")
-                    
-                case .failure(let error):
-                    self.books = []
-                    self.errorMessage = error.userFacingMessage
+                if isLoadMore {
+                    self.isLoadingMore = false
+                } else {
+                    self.isLoading = false
                 }
-            }
-        }
-    }
-    
-    private func fetchMoreFromHybridService() {
-        isLoadingMore = true
-        
-        bookSearchService.loadMoreResults { [weak self] result in
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                self.isLoadingMore = false
                 
                 switch result {
-                case .success(let hybridResult):
-                    // Mevcut kitaplara ekle, duplicate'leri önle
-                    let existingIds = Set(self.books.map { $0.id })
-                    let uniqueNewBooks = hybridResult.books.filter { !existingIds.contains($0.id) }
-                    self.books.append(contentsOf: uniqueNewBooks)
+                case .success(let searchResult):
+                    self.totalCount = searchResult.totalCount
+                    self.currentOffset = offset
+                    
+                    let filtered = self.filteredByQuery(searchResult.books, query: query)
+                    let incoming = filtered.isEmpty ? searchResult.books : filtered
+                    
+                    if isLoadMore {
+                        let existingIds = Set(self.books.map { $0.id })
+                        let uniqueNewBooks = incoming.filter { !existingIds.contains($0.id) }
+                        self.books.append(contentsOf: uniqueNewBooks)
+                    } else {
+                        self.books = incoming
+                    }
                     
                 case .failure(let error):
+                    if !isLoadMore {
+                        self.books = []
+                    }
                     self.errorMessage = error.userFacingMessage
                 }
             }
@@ -286,7 +323,7 @@ class BookViewModel: ObservableObject {
             return
         }
         
-        bookSearchService.fetchWorkDetails(workKey: book.id) { [weak self] result in
+        openLibraryService.fetchWorkDetails(workKey: book.id) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
                 case .success(let detail):

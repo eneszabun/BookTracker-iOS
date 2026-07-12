@@ -6,8 +6,14 @@ struct DashboardView: View {
     var onOpenWantToRead: (() -> Void)? = nil
     var onOpenProfile: (() -> Void)? = nil
     
+    /// Şu an okunuyor kitabı (öncelik: currentlyReading > wantToRead)
     private var featuredBook: BookClass? {
-        viewModel.libraryBooks.first ?? viewModel.wantToReadBooks.first
+        viewModel.currentlyReadingBooks.first ?? viewModel.wantToReadBooks.first
+    }
+    
+    /// Şu an okunuyor kitapları var mı?
+    private var hasCurrentlyReading: Bool {
+        !viewModel.currentlyReadingBooks.isEmpty
     }
     
     var body: some View {
@@ -42,8 +48,7 @@ struct DashboardView: View {
         }
         .tint(Theme.accentColor)
         .onAppear {
-            viewModel.loadBooks()
-            viewModel.loadWantToReadBooks()
+            viewModel.loadAllCollections()
         }
         .alert("İşlem başarısız", isPresented: Binding(get: {
             viewModel.actionErrorMessage != nil
@@ -59,8 +64,7 @@ struct DashboardView: View {
     }
 
     private func retryLoad() {
-        viewModel.loadBooks()
-        viewModel.loadWantToReadBooks()
+        viewModel.loadAllCollections()
     }
     
     private var header: some View {
@@ -126,9 +130,9 @@ struct DashboardView: View {
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(Theme.textPrimary)
                 Spacer()
-                if featuredBook != nil {
+                if hasCurrentlyReading {
                     NavigationLink("Tümünü Gör") {
-                        BooksView()
+                        CurrentlyReadingView()
                     }
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(Theme.primaryColor)
@@ -176,7 +180,7 @@ struct DashboardView: View {
                                         .foregroundColor(Theme.textPrimary)
                                     Spacer()
                                     if let pages = book.pageCount, pages > 0 {
-                                        Text("\(estimatedReadPages(for: book)) / \(pages) sayfa")
+                                        Text("\(currentReadPages(for: book)) / \(pages) sayfa")
                                             .font(.system(size: 12, weight: .semibold))
                                             .foregroundColor(Theme.textSecondary)
                                     }
@@ -395,15 +399,13 @@ struct DashboardView: View {
     }
     
     private func progress(for book: BookClass) -> Double {
-        guard let pageCount = book.pageCount, pageCount > 0 else { return 0.35 }
-        let estimatedRead = max(Double(pageCount) * 0.35, 1)
-        return min(estimatedRead / Double(pageCount), 1)
+        guard let pageCount = book.pageCount, pageCount > 0 else { return 0 }
+        let currentPage = book.currentPage ?? 0
+        return min(Double(currentPage) / Double(pageCount), 1)
     }
     
-    private func estimatedReadPages(for book: BookClass) -> Int {
-        guard let pageCount = book.pageCount else { return 0 }
-        let progressValue = progress(for: book)
-        return Int(Double(pageCount) * progressValue)
+    private func currentReadPages(for book: BookClass) -> Int {
+        return book.currentPage ?? 0
     }
     
     private var noteEntries: [String] {

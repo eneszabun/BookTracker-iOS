@@ -18,7 +18,10 @@ struct SearchBar: View {
                 .onSubmit { onSubmit?() }
             
             if !text.isEmpty {
-                Button(action: { text = "" }) {
+                Button(action: {
+                    text = ""
+                    onSubmit?() // Temizleme sonrası arama sonuçlarını da temizle
+                }) {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundColor(Theme.buttonText.opacity(0.6))
                 }

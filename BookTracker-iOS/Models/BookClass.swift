@@ -1,5 +1,27 @@
 import Foundation
 
+// MARK: - Okuma Durumu
+enum ReadingStatus: String, Codable, CaseIterable {
+    case wantToRead = "wantToRead"       // Okunacak
+    case reading = "reading"             // Şu an okunuyor
+    case read = "read"                   // Okundu
+}
+
+// MARK: - Okuma Günlüğü Girişi
+struct ReadingEntry: Codable, Identifiable, Equatable {
+    let id: String
+    let date: Date
+    let pagesRead: Int
+    let note: String?
+    
+    init(id: String = UUID().uuidString, date: Date = Date(), pagesRead: Int, note: String? = nil) {
+        self.id = id
+        self.date = date
+        self.pagesRead = pagesRead
+        self.note = note
+    }
+}
+
 struct BookClass: Identifiable, Codable, Equatable {
     let id: String
     let title: String
@@ -14,8 +36,8 @@ struct BookClass: Identifiable, Codable, Equatable {
     let pageCount: Int?
     let isbn: String?
     let industryIdentifiers: [IndustryIdentifier]?
-    let userRating: Int?
-    let userReview: String?
+    var userRating: Int?
+    var userReview: String?
     
     // Madde 13: Ek alanlar
     let ratingsAverage: Double?
@@ -24,6 +46,13 @@ struct BookClass: Identifiable, Codable, Equatable {
     
     // Madde 11: Yazar key (Authors API için)
     let authorKey: String?
+    
+    // Okuma İlerlemesi Alanları
+    var readingStatus: ReadingStatus?
+    var currentPage: Int?
+    var readDate: Date?                    // Okuma tamamlanma tarihi (ay/yıl için)
+    var startedReadingDate: Date?          // Okumaya başlama tarihi
+    var readingEntries: [ReadingEntry]?    // Okuma günlüğü
     
     enum CodingKeys: String, CodingKey {
         case id
@@ -45,6 +74,11 @@ struct BookClass: Identifiable, Codable, Equatable {
         case firstPublishYear
         case editionCount
         case authorKey
+        case readingStatus
+        case currentPage
+        case readDate
+        case startedReadingDate
+        case readingEntries
     }
 }
 
@@ -56,27 +90,53 @@ extension BookClass {
 
 extension BookClass {
     func updatingUserMeta(userRating: Int?, userReview: String?) -> BookClass {
-        BookClass(
-            id: id,
-            title: title,
-            authors: authors,
-            description: description,
-            imageLinks: imageLinks,
-            averageRating: averageRating,
-            language: language,
-            publishedDate: publishedDate,
-            publisher: publisher,
-            categories: categories,
-            pageCount: pageCount,
-            isbn: isbn,
-            industryIdentifiers: industryIdentifiers,
-            userRating: userRating,
-            userReview: userReview,
-            ratingsAverage: ratingsAverage,
-            firstPublishYear: firstPublishYear,
-            editionCount: editionCount,
-            authorKey: authorKey
-        )
+        var copy = self
+        copy.userRating = userRating
+        copy.userReview = userReview
+        return copy
+    }
+    
+    /// Okuma ilerlemesi güncelleme
+    func updatingReadingProgress(
+        status: ReadingStatus? = nil,
+        currentPage: Int? = nil,
+        readDate: Date? = nil,
+        startedReadingDate: Date? = nil,
+        readingEntries: [ReadingEntry]? = nil
+    ) -> BookClass {
+        var copy = self
+        if let status { copy.readingStatus = status }
+        if let currentPage { copy.currentPage = currentPage }
+        if let readDate { copy.readDate = readDate }
+        if let startedReadingDate { copy.startedReadingDate = startedReadingDate }
+        if let readingEntries { copy.readingEntries = readingEntries }
+        return copy
+    }
+    
+    /// Okuma günlüğüne yeni giriş ekle
+    func addingReadingEntry(_ entry: ReadingEntry) -> BookClass {
+        var copy = self
+        var entries = copy.readingEntries ?? []
+        entries.append(entry)
+        copy.readingEntries = entries
+        
+        // Toplam okunan sayfayı hesapla
+        let totalPagesRead = entries.reduce(0) { $0 + $1.pagesRead }
+        copy.currentPage = totalPagesRead
+        
+        return copy
+    }
+    
+    /// Okuma ilerleme yüzdesi
+    var readingProgressPercentage: Double {
+        guard let total = pageCount, total > 0, let current = currentPage else { return 0 }
+        return min(Double(current) / Double(total) * 100, 100)
+    }
+    
+    /// Kalan sayfa sayısı
+    var remainingPages: Int? {
+        guard let total = pageCount, let current = currentPage else { return nil }
+        return max(total - current, 0)
     }
 }
 

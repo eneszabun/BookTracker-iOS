@@ -1,4 +1,5 @@
 import SwiftUI
+import FirebaseAuth
 
 struct BookDetailView: View {
     let book: BookClass
@@ -19,12 +20,25 @@ struct BookDetailView: View {
     @State private var isLoadingDetail: Bool = false
     @State private var isShowingFullImage: Bool = false
     
-    // Madde 11: Öneri bölümü
-    @State private var authorBooks: [BookClass] = []
-    @State private var similarBooks: [BookClass] = []
+    // Öneri bölümü (Open Library)
+    @State private var similarBooks: [BookClass] = []  // Benzer isimli kitaplar
+    @State private var authorBooks: [BookClass] = []   // Yazarın diğer kitapları
     @State private var isLoadingRecommendations: Bool = false
     
+    // Okundu tarih seçimi
+    @State private var showReadDatePicker: Bool = false
+    @State private var selectedReadDate: Date = Date()
+    
+    // Şu an okunuyor
+    @State private var isCurrentlyReading: Bool = false
+    @State private var showReadingEntrySheet: Bool = false
+    
     private let openLibraryService = OpenLibraryService()
+    
+    /// Mevcut kullanıcı ID'si
+    private var currentUserId: String? {
+        Auth.auth().currentUser?.uid
+    }
     
     init(
         book: BookClass,
@@ -128,57 +142,64 @@ struct BookDetailView: View {
                     }
                 }
                 
-                HStack(spacing: 12) {
-                    if let onAddRead {
-                        Button(action: {
-                            let newState = onAddRead()
-                            isRead = newState
-                        }) {
-                            VStack(spacing: 6) {
-                                Image(systemName: isRead ? "checkmark.circle.fill" : "checkmark.circle")
-                                    .font(.system(size: 22, weight: .semibold))
-                                Text("Okundu")
-                                    .font(.caption2)
-                            }
-                            .foregroundColor(isRead ? Theme.accentColor : Theme.buttonText)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .fill(Theme.buttonBackground.opacity(0.5))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(isRead ? Theme.accentColor.opacity(0.5) : Theme.buttonBorder, lineWidth: 1.2)
-                            )
+                // Durum butonları
+                VStack(spacing: 8) {
+                    HStack(spacing: 10) {
+                        // Okunuyor butonu
+                        StatusButton(
+                            icon: "book.fill",
+                            text: "Okunuyor",
+                            isActive: isCurrentlyReading,
+                            color: .orange
+                        ) {
+                            handleAddCurrentlyReading()
                         }
-                        .accessibilityLabel("Okundu")
+                        
+                        // Okundu butonu - tarih seçimi ile
+                        StatusButton(
+                            icon: "checkmark.circle.fill",
+                            text: "Okundu",
+                            isActive: isRead,
+                            color: Theme.accentColor
+                        ) {
+                            if isRead {
+                                handleAddRead() // Kaldır
+                            } else {
+                                showReadDatePicker = true // Tarih seçimi aç
+                            }
+                        }
+                        
+                        // Okunacak butonu
+                        StatusButton(
+                            icon: "bookmark.fill",
+                            text: "Okunacak",
+                            isActive: isWantToRead,
+                            color: .purple
+                        ) {
+                            handleAddWantToRead()
+                        }
                     }
                     
-                    if let onAddWantToRead {
-                        Button(action: {
-                            let newState = onAddWantToRead()
-                            isWantToRead = newState
-                        }) {
-                            VStack(spacing: 6) {
-                                Image(systemName: isWantToRead ? "bookmark.fill" : "bookmark")
-                                    .font(.system(size: 22, weight: .semibold))
-                                Text("Okunacak")
-                                    .font(.caption2)
-                            }
-                            .foregroundColor(isWantToRead ? Theme.accentColor : Theme.buttonText)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .fill(Theme.buttonBackground.opacity(0.5))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(isWantToRead ? Theme.accentColor.opacity(0.5) : Theme.buttonBorder, lineWidth: 1.2)
-                            )
+                    // Okunuyor ise ilerleme göster
+                    if isCurrentlyReading {
+                        ReadingProgressBar(
+                            currentPage: book.currentPage ?? 0,
+                            totalPages: book.pageCount ?? 0,
+                            onAddProgress: { showReadingEntrySheet = true }
+                        )
+                    }
+                    
+                    // Okundu tarihi göster
+                    if isRead, let readDate = book.readDate {
+                        HStack {
+                            Image(systemName: "calendar.badge.checkmark")
+                                .font(.caption)
+                                .foregroundColor(Theme.textSecondary)
+                            Text(readDateText(readDate))
+                                .font(.caption)
+                                .foregroundColor(Theme.textSecondary)
                         }
-                        .accessibilityLabel("Okumak istiyorum")
+                        .padding(.top, 4)
                     }
                 }
                 
@@ -233,6 +254,39 @@ struct BookDetailView: View {
                 }
             }
         }
+        .sheet(isPresented: $showReadDatePicker) {
+            ReadDatePickerSheet(
+                selectedDate: $selectedReadDate,
+                onSave: {
+                    handleMarkAsRead(date: selectedReadDate)
+                    showReadDatePicker = false
+                },
+                onCancel: {
+                    showReadDatePicker = false
+                }
+            )
+            .presentationDetents([.height(320)])
+        }
+        .sheet(isPresented: $showReadingEntrySheet) {
+            ReadingEntrySheet(
+                book: book,
+                onSave: { pagesRead, note in
+                    handleAddReadingEntry(pagesRead: pagesRead, note: note)
+                    showReadingEntrySheet = false
+                },
+                onCancel: {
+                    showReadingEntrySheet = false
+                }
+            )
+            .presentationDetents([.height(350)])
+        }
+    }
+    
+    private func readDateText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "tr_TR")
+        formatter.dateFormat = "MMMM yyyy"
+        return "Okundu: \(formatter.string(from: date))"
     }
     
     private var ratingSection: some View {
@@ -297,14 +351,14 @@ struct BookDetailView: View {
         ensureReadIfNeeded()
         let newRating = userRating == value ? nil : value
         userRating = newRating
-        onUpdateRating?(newRating)
+        handleUpdateRating(newRating)
     }
     
     private func saveReview() {
         ensureReadIfNeeded()
         let trimmed = reviewText.trimmingCharacters(in: .whitespacesAndNewlines)
         reviewText = trimmed
-        onUpdateReview?(trimmed)
+        handleUpdateReview(trimmed)
     }
     
     private func ensureReadIfNeeded() {
@@ -312,7 +366,373 @@ struct BookDetailView: View {
         isRead = true
     }
     
-    private var placeholder: some View {
+    // MARK: - Okundu/Okunacak İşlemleri
+    
+    /// Okundu butonuna basıldığında çağrılır
+    private func handleAddRead() {
+        if let onAddRead {
+            // Callback varsa (ana sayfadan gelindi)
+            let newState = onAddRead()
+            isRead = newState
+        } else {
+            // Callback yoksa (öneri kitaplarından gelindi) - doğrudan Firestore işlemi
+            guard currentUserId != nil else { return }
+            
+            if isRead {
+                // Zaten okundu listesinde, kaldır
+                FirestoreService.shared.removeBook(book.id) { result in
+                    if case .success = result {
+                        DispatchQueue.main.async {
+                            self.isRead = false
+                        }
+                    }
+                }
+            } else {
+                // Okundu listesine ekle
+                FirestoreService.shared.addBook(book) { result in
+                    if case .success = result {
+                        DispatchQueue.main.async {
+                            self.isRead = true
+                            self.isWantToRead = false // Okunacaktan kaldır
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    /// Okunacak butonuna basıldığında çağrılır
+    private func handleAddWantToRead() {
+        if let onAddWantToRead {
+            // Callback varsa (ana sayfadan gelindi)
+            let newState = onAddWantToRead()
+            isWantToRead = newState
+        } else {
+            // Callback yoksa (öneri kitaplarından gelindi) - doğrudan Firestore işlemi
+            guard currentUserId != nil else { return }
+            
+            if isWantToRead {
+                // Zaten okunacak listesinde, kaldır
+                FirestoreService.shared.removeBookFromWantToRead(book.id) { result in
+                    if case .success = result {
+                        DispatchQueue.main.async {
+                            self.isWantToRead = false
+                        }
+                    }
+                }
+            } else {
+                // Okunacak listesine ekle
+                FirestoreService.shared.addBookToWantToRead(book) { result in
+                    if case .success = result {
+                        DispatchQueue.main.async {
+                            self.isWantToRead = true
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    /// Yorum/rating güncellemesini işle (öneri kitapları için)
+    private func handleUpdateRating(_ rating: Int?) {
+        if let onUpdateRating {
+            onUpdateRating(rating)
+        } else {
+            guard currentUserId != nil else { return }
+            FirestoreService.shared.updateReadMeta(
+                for: book,
+                rating: rating,
+                updateRating: true,
+                review: nil,
+                updateReview: false
+            ) { _ in }
+        }
+    }
+    
+    private func handleUpdateReview(_ review: String) {
+        if let onUpdateReview {
+            onUpdateReview(review)
+        } else {
+            guard currentUserId != nil else { return }
+            FirestoreService.shared.updateReadMeta(
+                for: book,
+                rating: nil,
+                updateRating: false,
+                review: review,
+                updateReview: true
+            ) { _ in }
+        }
+    }
+    
+    /// Şu an okunuyor butonuna basıldığında çağrılır
+    private func handleAddCurrentlyReading() {
+        guard currentUserId != nil else { return }
+        
+        if isCurrentlyReading {
+            // Listeden kaldır
+            FirestoreService.shared.removeFromCurrentlyReading(book.id) { result in
+                if case .success = result {
+                    DispatchQueue.main.async {
+                        self.isCurrentlyReading = false
+                    }
+                }
+            }
+        } else {
+            // Listeye ekle
+            FirestoreService.shared.addToCurrentlyReading(book) { result in
+                if case .success = result {
+                    DispatchQueue.main.async {
+                        self.isCurrentlyReading = true
+                        self.isWantToRead = false
+                    }
+                }
+            }
+            // Okunacak listesinden kaldır
+            FirestoreService.shared.removeBookFromWantToRead(book.id) { _ in }
+        }
+    }
+    
+    /// Kitabı tarih ile okundu olarak işaretle
+    private func handleMarkAsRead(date: Date) {
+        guard currentUserId != nil else { return }
+        
+        FirestoreService.shared.markAsRead(book, readDate: date) { result in
+            if case .success = result {
+                DispatchQueue.main.async {
+                    self.isRead = true
+                    self.isCurrentlyReading = false
+                    self.isWantToRead = false
+                }
+            }
+        }
+    }
+    
+    /// Okuma günlüğüne giriş ekle
+    private func handleAddReadingEntry(pagesRead: Int, note: String?) {
+        guard currentUserId != nil else { return }
+        
+        FirestoreService.shared.addReadingEntry(for: book, pagesRead: pagesRead, note: note) { result in
+            if case .success = result {
+                // UI güncellemesi yapılabilir
+            }
+        }
+    }
+}
+
+// MARK: - Yardımcı View'lar
+
+/// Durum butonu
+private struct StatusButton: View {
+    let icon: String
+    let text: String
+    let isActive: Bool
+    let color: Color
+    let action: () -> Void
+    
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: isActive ? icon : icon.replacingOccurrences(of: ".fill", with: ""))
+                    .font(.system(size: 18, weight: .semibold))
+                Text(text)
+                    .font(.system(size: 10, weight: .medium))
+            }
+            .foregroundColor(isActive ? color : Theme.textSecondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(isActive ? color.opacity(0.15) : Theme.buttonBackground.opacity(0.5))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(isActive ? color.opacity(0.5) : Theme.buttonBorder, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Okuma ilerleme çubuğu
+private struct ReadingProgressBar: View {
+    let currentPage: Int
+    let totalPages: Int
+    let onAddProgress: () -> Void
+    
+    private var progress: Double {
+        guard totalPages > 0 else { return 0 }
+        return min(Double(currentPage) / Double(totalPages), 1.0)
+    }
+    
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text("\(currentPage) / \(totalPages > 0 ? "\(totalPages)" : "?") sayfa")
+                    .font(.caption)
+                    .foregroundColor(Theme.textSecondary)
+                
+                Spacer()
+                
+                if totalPages > 0 {
+                    Text("%\(Int(progress * 100))")
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundColor(Theme.accentColor)
+                }
+            }
+            
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Theme.buttonBackground)
+                        .frame(height: 8)
+                    
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Theme.accentColor)
+                        .frame(width: geo.size.width * progress, height: 8)
+                }
+            }
+            .frame(height: 8)
+            
+            Button {
+                onAddProgress()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 12))
+                    Text("Okuma Girişi Ekle")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundColor(Theme.accentColor)
+            }
+        }
+        .padding(10)
+        .background(Theme.cardBackground)
+        .cornerRadius(10)
+    }
+}
+
+/// Okuma tarihi seçici sheet
+private struct ReadDatePickerSheet: View {
+    @Binding var selectedDate: Date
+    let onSave: () -> Void
+    let onCancel: () -> Void
+    
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 20) {
+                Text("Bu kitabı ne zaman okudunuz?")
+                    .font(.headline)
+                    .foregroundColor(Theme.textPrimary)
+                
+                DatePicker(
+                    "Okuma Tarihi",
+                    selection: $selectedDate,
+                    in: ...Date(),
+                    displayedComponents: [.date]
+                )
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                
+                Spacer()
+            }
+            .padding()
+            .background(Theme.backgroundColor)
+            .navigationTitle("Okuma Tarihi")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("İptal") { onCancel() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Kaydet") { onSave() }
+                        .fontWeight(.semibold)
+                }
+            }
+        }
+    }
+}
+
+/// Okuma girişi sheet
+private struct ReadingEntrySheet: View {
+    let book: BookClass
+    let onSave: (Int, String?) -> Void
+    let onCancel: () -> Void
+    
+    @State private var pagesRead: String = ""
+    @State private var note: String = ""
+    
+    private var currentPage: Int { book.currentPage ?? 0 }
+    private var totalPages: Int { book.pageCount ?? 0 }
+    
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 16) {
+                // Mevcut durum
+                VStack(spacing: 4) {
+                    Text(book.title)
+                        .font(.headline)
+                        .foregroundColor(Theme.textPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                    
+                    if totalPages > 0 {
+                        Text("Mevcut: \(currentPage) / \(totalPages) sayfa")
+                            .font(.caption)
+                            .foregroundColor(Theme.textSecondary)
+                    }
+                }
+                
+                Divider()
+                
+                // Sayfa girişi
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Kaç sayfa okudunuz?")
+                        .font(.subheadline)
+                        .foregroundColor(Theme.textSecondary)
+                    
+                    TextField("Sayfa sayısı", text: $pagesRead)
+                        .keyboardType(.numberPad)
+                        .textFieldStyle(.roundedBorder)
+                }
+                
+                // Not
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Not (opsiyonel)")
+                        .font(.subheadline)
+                        .foregroundColor(Theme.textSecondary)
+                    
+                    TextField("Düşünceleriniz...", text: $note)
+                        .textFieldStyle(.roundedBorder)
+                }
+                
+                Spacer()
+            }
+            .padding()
+            .background(Theme.backgroundColor)
+            .navigationTitle("Okuma Girişi")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("İptal") { onCancel() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Kaydet") {
+                        if let pages = Int(pagesRead), pages > 0 {
+                            onSave(pages, note.isEmpty ? nil : note)
+                        }
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(Int(pagesRead) == nil || Int(pagesRead)! <= 0)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - BookDetailView Private Helpers
+private extension BookDetailView {
+    var placeholder: some View {
         RoundedRectangle(cornerRadius: 12)
             .fill(Theme.buttonBackground.opacity(0.5))
             .overlay(
@@ -345,7 +765,8 @@ struct BookDetailView: View {
     
     @ViewBuilder
     private var coverView: some View {
-        if let url = openLibraryCoverURL ?? book.displayImageURL {
+        // Madde 15: Büyük kapak kullanımı (-L.jpg)
+        if let url = largeCoverURL {
             AsyncImage(url: url) { phase in
                 switch phase {
                 case .success(let image):
@@ -371,6 +792,41 @@ struct BookDetailView: View {
         } else {
             placeholder
         }
+    }
+    
+    /// Madde 15: Büyük kapak URL'si (-L.jpg suffix)
+    private var largeCoverURL: URL? {
+        // 1. Open Library büyük kapak (öncelikli)
+        if let openURL = openLibraryCoverURL {
+            return openURL
+        }
+        
+        // 2. Kitabın mevcut URL'sini büyük kapağa dönüştür
+        if let originalURL = book.displayImageURL {
+            let urlString = originalURL.absoluteString
+            
+            // Open Library formatı: -S.jpg, -M.jpg, -L.jpg
+            if urlString.contains("openlibrary.org") || urlString.contains("covers.openlibrary.org") {
+                let largeURL = urlString
+                    .replacingOccurrences(of: "-S.jpg", with: "-L.jpg")
+                    .replacingOccurrences(of: "-M.jpg", with: "-L.jpg")
+                return URL(string: largeURL)
+            }
+            
+            // Google Books formatı: zoom=1 (small), zoom=2 (medium), zoom=3 (large)
+            if urlString.contains("books.google") {
+                var largeURL = urlString
+                    .replacingOccurrences(of: "zoom=1", with: "zoom=3")
+                    .replacingOccurrences(of: "zoom=2", with: "zoom=3")
+                // edge=curl kaldır (daha temiz görünüm)
+                largeURL = largeURL.replacingOccurrences(of: "&edge=curl", with: "")
+                return URL(string: largeURL)
+            }
+            
+            return originalURL
+        }
+        
+        return nil
     }
     
     private func applyOpenLibraryDetail() {
@@ -462,30 +918,11 @@ struct BookDetailView: View {
         }
     }
     
-    // MARK: - Madde 11: Öneri bölümü
+    // MARK: - Öneri bölümü (Open Library)
     @ViewBuilder
     private var recommendationsSection: some View {
         VStack(alignment: .leading, spacing: 16) {
-            // Yazarın diğer kitapları
-            if !authorBooks.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Bu Yazardan Diğer Kitaplar")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(Theme.textPrimary)
-                    
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
-                            ForEach(authorBooks) { recommendedBook in
-                                NavigationLink(destination: BookDetailView(book: recommendedBook)) {
-                                    RecommendationCard(book: recommendedBook)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            
-            // Benzer kitaplar
+            // 1. Benzer kitaplar (başlık bazlı)
             if !similarBooks.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Benzer Kitaplar")
@@ -504,8 +941,27 @@ struct BookDetailView: View {
                 }
             }
             
+            // 2. Yazarın diğer kitapları
+            if !authorBooks.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Bu Yazardan Diğer Kitaplar")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(Theme.textPrimary)
+                    
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 12) {
+                            ForEach(authorBooks) { recommendedBook in
+                                NavigationLink(destination: BookDetailView(book: recommendedBook)) {
+                                    RecommendationCard(book: recommendedBook)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
             // Yükleniyor göstergesi
-            if isLoadingRecommendations && authorBooks.isEmpty && similarBooks.isEmpty {
+            if isLoadingRecommendations && similarBooks.isEmpty && authorBooks.isEmpty {
                 HStack {
                     Spacer()
                     ProgressView()
@@ -521,20 +977,21 @@ struct BookDetailView: View {
         .padding(.top, 8)
     }
     
+    /// Önerileri Open Library üzerinden çeker (tek kaynak)
     private func fetchRecommendations() {
         isLoadingRecommendations = true
         
         let group = DispatchGroup()
         
-        // 1. Yazarın diğer kitaplarını çek
-        if let authorKey = book.authorKey, !authorKey.isEmpty {
+        // 1) Benzer kitaplar: konu/subject üzerinden
+        if let subject = (detailSubjects?.first ?? book.categories?.first)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !subject.isEmpty {
             group.enter()
-            openLibraryService.fetchAuthorWorks(authorKey: authorKey, limit: 8) { result in
+            openLibraryService.fetchBooksBySubject(subject: subject, limit: 8) { result in
                 DispatchQueue.main.async {
                     switch result {
                     case .success(let books):
-                        // Mevcut kitabı hariç tut
-                        self.authorBooks = books.filter { $0.id != self.book.id }.prefix(6).map { $0 }
+                        self.similarBooks = books.filter { $0.id != self.book.id }.prefix(6).map { $0 }
                     case .failure:
                         break
                     }
@@ -543,19 +1000,15 @@ struct BookDetailView: View {
             }
         }
         
-        // 2. Benzer kitapları çek (kategoriye göre)
-        if let firstCategory = book.categories?.first, !firstCategory.isEmpty {
+        // 2) Yazarın diğer kitapları: authorKey üzerinden
+        if let authorKey = book.authorKey?.trimmingCharacters(in: .whitespacesAndNewlines), !authorKey.isEmpty {
             group.enter()
-            openLibraryService.fetchBooksBySubject(subject: firstCategory, limit: 10) { result in
+            openLibraryService.fetchAuthorWorks(authorKey: authorKey, limit: 8) { result in
                 DispatchQueue.main.async {
                     switch result {
                     case .success(let books):
-                        // Mevcut kitabı ve yazarın kitaplarını hariç tut
-                        let authorBookIds = Set(self.authorBooks.map { $0.id })
-                        self.similarBooks = books
-                            .filter { $0.id != self.book.id && !authorBookIds.contains($0.id) }
-                            .prefix(6)
-                            .map { $0 }
+                        let excludeIds = Set(self.similarBooks.map { $0.id }).union([self.book.id])
+                        self.authorBooks = books.filter { !excludeIds.contains($0.id) }.prefix(6).map { $0 }
                     case .failure:
                         break
                     }

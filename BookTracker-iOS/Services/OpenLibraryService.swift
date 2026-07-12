@@ -19,40 +19,17 @@ class OpenLibraryService {
             completion(.success(SearchResult(books: [], totalCount: 0, offset: 0)))
             return
         }
-        
-        let userLangCodes = Self.preferredLanguageCodes()
-        let preferredLang3 = userLangCodes.lang3
-        
-        // Önce tercih edilen dilde ara; sonuç boşsa dil filtresiz ara; o da boşsa İngilizce fallback
-        searchSequence(rawQuery: trimmed, lang3: preferredLang3, userLangCodes: userLangCodes, offset: offset, limit: limit) { [weak self] firstResult in
-            switch firstResult {
-            case .success(let firstSearchResult) where firstSearchResult.books.isEmpty:
-                self?.searchSequence(rawQuery: trimmed, lang3: nil, userLangCodes: userLangCodes, offset: offset, limit: limit) { [weak self] secondResult in
-                    switch secondResult {
-                    case .success(let secondSearchResult) where secondSearchResult.books.isEmpty:
-                        self?.searchSequence(rawQuery: trimmed, lang3: "eng", userLangCodes: userLangCodes, offset: offset, limit: limit, completion: completion)
-                    default:
-                        completion(secondResult)
-                    }
-                }
-            default:
-                completion(firstResult)
-            }
-        }
-    }
-    
-    private func searchSequence(rawQuery: String, lang3: String?, userLangCodes: (String, String), offset: Int = 0, limit: Int = 40, completion: @escaping (Result<SearchResult, Error>) -> Void) {
-        performSearch(rawQuery: rawQuery, lang3: lang3, userLangCodes: userLangCodes, useTitleParam: false, compactParams: true, offset: offset, limit: limit) { [weak self] result in
+        performSearch(rawQuery: trimmed, lang3: nil, userLangCodes: nil, useTitleParam: false, compactParams: true, offset: offset, limit: limit) { [weak self] result in
             switch result {
             case .success(let searchResult) where !searchResult.books.isEmpty:
                 completion(.success(searchResult))
             case .success:
-                self?.performSearch(rawQuery: rawQuery, lang3: lang3, userLangCodes: userLangCodes, useTitleParam: false, compactParams: false, offset: offset, limit: limit) { [weak self] result in
+                self?.performSearch(rawQuery: trimmed, lang3: nil, userLangCodes: nil, useTitleParam: false, compactParams: false, offset: offset, limit: limit) { [weak self] result in
                     switch result {
                     case .success(let searchResult) where !searchResult.books.isEmpty:
                         completion(.success(searchResult))
                     case .success:
-                        self?.performSearch(rawQuery: rawQuery, lang3: lang3, userLangCodes: userLangCodes, useTitleParam: true, compactParams: false, offset: offset, limit: limit, completion: completion)
+                        self?.performSearch(rawQuery: trimmed, lang3: nil, userLangCodes: nil, useTitleParam: true, compactParams: false, offset: offset, limit: limit, completion: completion)
                     case .failure(let error):
                         completion(.failure(error))
                     }
@@ -63,7 +40,7 @@ class OpenLibraryService {
         }
     }
     
-    private func performSearch(rawQuery: String, lang3: String?, userLangCodes: (String, String), useTitleParam: Bool, compactParams: Bool, offset: Int = 0, limit: Int = 40, completion: @escaping (Result<SearchResult, Error>) -> Void) {
+    private func performSearch(rawQuery: String, lang3: String?, userLangCodes: (String, String)?, useTitleParam: Bool, compactParams: Bool, offset: Int = 0, limit: Int = 40, completion: @escaping (Result<SearchResult, Error>) -> Void) {
         var components = URLComponents(string: baseURL)
         // Open Library q param supports inline filters, so we append language constraint when provided
         let queryWithLanguage: String = {
@@ -116,7 +93,6 @@ class OpenLibraryService {
             do {
                 let decoder = JSONDecoder()
                 let response = try decoder.decode(OpenLibraryResponse.self, from: data)
-                let (userLang2, userLang3) = userLangCodes
                 
                 let books = response.docs.map { doc -> BookClass in
                     let edition = doc.editions?.docs.first
@@ -160,19 +136,8 @@ class OpenLibraryService {
                     )
                 }
                 
-                let prioritized = books.sorted { lhs, rhs in
-                    let lhsNorm = Self.normalizeLanguage(lhs.language)
-                    let rhsNorm = Self.normalizeLanguage(rhs.language)
-                    let lhsScore = (lhsNorm.lang3 == userLang3 || lhsNorm.lang2 == userLang2) ? 0 : 1
-                    let rhsScore = (rhsNorm.lang3 == userLang3 || rhsNorm.lang2 == userLang2) ? 0 : 1
-                    if lhsScore == rhsScore {
-                        return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
-                    }
-                    return lhsScore < rhsScore
-                }
-                
                 let searchResult = SearchResult(
-                    books: prioritized,
+                    books: books,
                     totalCount: response.numFound,
                     offset: offset
                 )
@@ -184,22 +149,6 @@ class OpenLibraryService {
     }
     
     // Detay ihtiyaçları için gerektiğinde Works endpoint kullanılabilir.
-    
-    private static func preferredLanguageCodes() -> (lang2: String, lang3: String) {
-        let manager = LanguagePreferenceManager.shared
-        let lang2 = manager.preferredLanguage2.lowercased()
-        let lang3 = manager.preferredLanguage3.lowercased()
-        return (lang2, lang3)
-    }
-    
-    private static func normalizeLanguage(_ code: String) -> (lang2: String, lang3: String) {
-        let lower = code.lowercased()
-        if lower.count == 2 {
-            return (lower, LanguagePreferenceManager.language2To3(lower).lowercased())
-        }
-        let prefix2 = String(lower.prefix(2))
-        return (prefix2, lower)
-    }
     
     private static func sanitizeDescription(_ text: String) -> String {
         let separator = "-----"

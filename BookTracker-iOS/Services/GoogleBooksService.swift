@@ -4,6 +4,20 @@ class GoogleBooksService {
     private let baseURL = "\(Constants.API.googleBooksBaseURL)/volumes"
     private let apiKey = Constants.API.googleBooksAPIKey
     
+    /// Kullanıcının tercih ettiği dil kodunu döndürür
+    private var preferredLanguage: String {
+        LanguagePreferenceManager.shared.preferredLanguage2
+    }
+    
+    /// API key query string
+    private var apiKeyQuery: String {
+        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if key.isEmpty || key.contains("YOUR") {
+            return ""
+        }
+        return "&key=\(key)"
+    }
+    
     func searchBooks(query: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let encodedQuery = trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
@@ -12,24 +26,71 @@ class GoogleBooksService {
             return
         }
         
-        let langRestrict: String = {
-            if #available(iOS 16.0, *) {
-                return Locale.current.language.languageCode?.identifier ?? Locale.current.languageCode ?? "en"
-            } else {
-                return Locale.current.languageCode ?? "en"
-            }
-        }()
-        let apiKeyQuery: String = {
-            let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-            // Google Books çalışsın diye placeholder/boş anahtarla gönderme
-            if key.isEmpty || key.contains("YOUR") {
-                return ""
-            }
-            return "&key=\(key)"
-        }()
+        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=40&langRestrict=\(preferredLanguage)&orderBy=relevance&printType=books"
         
-        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=40&langRestrict=\(langRestrict)&orderBy=relevance&printType=books"
+        performRequest(urlString: urlString, completion: completion)
+    }
+    
+    /// Benzer kitapları ara (başlık bazlı, kullanıcı dilinde)
+    func searchSimilarBooks(title: String, excludeBookId: String?, limit: Int = 8, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        let keywords = extractKeywords(from: title)
+        guard !keywords.isEmpty else {
+            completion(.success([]))
+            return
+        }
         
+        let encodedQuery = keywords.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=\(limit + 2)&langRestrict=\(preferredLanguage)&orderBy=relevance&printType=books"
+        
+        performRequest(urlString: urlString) { result in
+            switch result {
+            case .success(let books):
+                let filtered = books.filter { $0.id != excludeBookId }.prefix(limit).map { $0 }
+                completion(.success(filtered))
+            case .failure(let error):
+                completion(.failure(error))
+            }
+        }
+    }
+    
+    /// Yazarın kitaplarını ara (kullanıcı dilinde)
+    func searchBooksByAuthor(author: String, excludeBookId: String?, limit: Int = 8, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        let trimmedAuthor = author.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedAuthor.isEmpty else {
+            completion(.success([]))
+            return
+        }
+        
+        let encodedQuery = "inauthor:\"\(trimmedAuthor)\"".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=\(limit + 2)&langRestrict=\(preferredLanguage)&orderBy=relevance&printType=books"
+        
+        performRequest(urlString: urlString) { result in
+            switch result {
+            case .success(let books):
+                let filtered = books.filter { $0.id != excludeBookId }.prefix(limit).map { $0 }
+                completion(.success(filtered))
+            case .failure(let error):
+                completion(.failure(error))
+            }
+        }
+    }
+    
+    /// Kitap başlığından anahtar kelimeleri çıkar
+    private func extractKeywords(from title: String) -> String {
+        let stopWords = Set(["the", "a", "an", "and", "or", "of", "in", "to", "for", "with", "on", "at", "by", "from", 
+                             "vol", "volume", "book", "part", "edition", "series",
+                             "kitap", "cilt", "bölüm", "seri", "ve", "ile", "bir", "için"])
+        
+        let words = title
+            .lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty && $0.count > 2 && !stopWords.contains($0) }
+        
+        return words.prefix(3).joined(separator: " ")
+    }
+    
+    /// HTTP isteği gerçekleştir
+    private func performRequest(urlString: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {
         guard let url = URL(string: urlString) else {
             completion(.failure(NSError(domain: "URLError", code: -1, userInfo: nil)))
             return

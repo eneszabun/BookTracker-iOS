@@ -182,6 +182,8 @@ struct LibraryView: View {
             return books.filter { ($0.publishedYear ?? 0) >= currentYear - 4 }
         case .last10:
             return books.filter { ($0.publishedYear ?? 0) >= currentYear - 9 }
+        case .last20:
+            return books.filter { ($0.publishedYear ?? 0) >= currentYear - 19 }
         }
     }
     
@@ -201,6 +203,14 @@ struct LibraryView: View {
             return books.sorted(by: compareYearDescending)
         case .oldest:
             return books.sorted(by: compareYearAscending)
+        case .titleAZ:
+            return books.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .titleZA:
+            return books.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedDescending }
+        case .ratingHigh:
+            return books.sorted { ($0.userRating ?? $0.averageRating.map { Int($0) } ?? 0) > ($1.userRating ?? $1.averageRating.map { Int($0) } ?? 0) }
+        case .ratingLow:
+            return books.sorted { ($0.userRating ?? $0.averageRating.map { Int($0) } ?? 0) < ($1.userRating ?? $1.averageRating.map { Int($0) } ?? 0) }
         }
     }
     

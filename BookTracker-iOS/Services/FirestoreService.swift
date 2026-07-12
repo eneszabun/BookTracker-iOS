@@ -11,6 +11,7 @@ class FirestoreService {
     private enum CollectionType {
         case read
         case wantToRead
+        case currentlyReading
         
         var name: String {
             switch self {
@@ -18,6 +19,8 @@ class FirestoreService {
                 return Constants.Firestore.booksCollection
             case .wantToRead:
                 return Constants.Firestore.wantToReadCollection
+            case .currentlyReading:
+                return "currentlyReading"
             }
         }
     }
@@ -63,6 +66,109 @@ class FirestoreService {
     
     func getWantToReadCount(completion: @escaping (Int) -> Void) {
         countDocuments(in: .wantToRead, completion: completion)
+    }
+    
+    // MARK: - Şu An Okunuyor
+    
+    func addToCurrentlyReading(_ book: BookClass, completion: @escaping (Result<Void, Error>) -> Void) {
+        var bookWithStatus = book
+        bookWithStatus.readingStatus = .reading
+        bookWithStatus.startedReadingDate = Date()
+        bookWithStatus.currentPage = 0
+        add(bookWithStatus, to: .currentlyReading, completion: completion)
+    }
+    
+    func removeFromCurrentlyReading(_ bookId: String, completion: @escaping (Result<Void, Error>) -> Void) {
+        remove(bookId, from: .currentlyReading, completion: completion)
+    }
+    
+    func loadCurrentlyReading(completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        load(from: .currentlyReading, completion: completion)
+    }
+    
+    func getCurrentlyReadingCount(completion: @escaping (Int) -> Void) {
+        countDocuments(in: .currentlyReading, completion: completion)
+    }
+    
+    /// Okuma ilerlemesi güncelle
+    func updateReadingProgress(
+        for book: BookClass,
+        currentPage: Int,
+        completion: @escaping (Result<Void, Error>) -> Void
+    ) {
+        guard let userDoc = userDocument() else {
+            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
+            return
+        }
+        
+        var updatedBook = book
+        updatedBook.currentPage = currentPage
+        
+        let data = bookData(from: updatedBook)
+        let docRef = userDoc.collection(CollectionType.currentlyReading.name).document(book.firestoreId)
+        docRef.setData(data, merge: true) { error in
+            if let error {
+                completion(.failure(error))
+            } else {
+                completion(.success(()))
+            }
+        }
+    }
+    
+    /// Okuma günlüğüne giriş ekle
+    func addReadingEntry(
+        for book: BookClass,
+        pagesRead: Int,
+        note: String? = nil,
+        completion: @escaping (Result<BookClass, Error>) -> Void
+    ) {
+        guard let userDoc = userDocument() else {
+            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
+            return
+        }
+        
+        let entry = ReadingEntry(pagesRead: pagesRead, note: note)
+        let updatedBook = book.addingReadingEntry(entry)
+        
+        let data = bookData(from: updatedBook)
+        let docRef = userDoc.collection(CollectionType.currentlyReading.name).document(book.firestoreId)
+        docRef.setData(data, merge: true) { error in
+            if let error {
+                completion(.failure(error))
+            } else {
+                completion(.success(updatedBook))
+            }
+        }
+    }
+    
+    /// Kitabı "Okundu" olarak işaretle ve okuma tarihini kaydet
+    func markAsRead(
+        _ book: BookClass,
+        readDate: Date,
+        completion: @escaping (Result<Void, Error>) -> Void
+    ) {
+        guard let userDoc = userDocument() else {
+            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
+            return
+        }
+        
+        var updatedBook = book
+        updatedBook.readingStatus = .read
+        updatedBook.readDate = readDate
+        updatedBook.currentPage = book.pageCount ?? book.currentPage
+        
+        // Okundu listesine ekle
+        add(updatedBook, to: .read) { [weak self] result in
+            switch result {
+            case .success:
+                // Şu an okunuyor listesinden kaldır
+                self?.remove(book.id, from: .currentlyReading) { _ in
+                    completion(.success(()))
+                }
+            case .failure(let error):
+                completion(.failure(error))
+            }
+        }
     }
     
     func updateReadMeta(
@@ -235,6 +341,38 @@ class FirestoreService {
             data["userReview"] = userReview
         }
         
+        // Okuma ilerlemesi alanları
+        if let status = book.readingStatus {
+            data["readingStatus"] = status.rawValue
+        }
+        
+        if let currentPage = book.currentPage {
+            data["currentPage"] = currentPage
+        }
+        
+        if let readDate = book.readDate {
+            data["readDate"] = Timestamp(date: readDate)
+        }
+        
+        if let startedDate = book.startedReadingDate {
+            data["startedReadingDate"] = Timestamp(date: startedDate)
+        }
+        
+        if let entries = book.readingEntries, !entries.isEmpty {
+            let entriesData = entries.map { entry -> [String: Any] in
+                var entryData: [String: Any] = [
+                    "id": entry.id,
+                    "date": Timestamp(date: entry.date),
+                    "pagesRead": entry.pagesRead
+                ]
+                if let note = entry.note {
+                    entryData["note"] = note
+                }
+                return entryData
+            }
+            data["readingEntries"] = entriesData
+        }
+        
         return data
     }
     
@@ -296,6 +434,35 @@ class FirestoreService {
         let editionCount = data["editionCount"] as? Int
         let authorKey = data["authorKey"] as? String
         
+        // Okuma ilerlemesi alanları
+        var readingStatus: ReadingStatus?
+        if let statusRaw = data["readingStatus"] as? String {
+            readingStatus = ReadingStatus(rawValue: statusRaw)
+        }
+        
+        let currentPage = data["currentPage"] as? Int
+        
+        var readDate: Date?
+        if let timestamp = data["readDate"] as? Timestamp {
+            readDate = timestamp.dateValue()
+        }
+        
+        var startedReadingDate: Date?
+        if let timestamp = data["startedReadingDate"] as? Timestamp {
+            startedReadingDate = timestamp.dateValue()
+        }
+        
+        var readingEntries: [ReadingEntry]?
+        if let entriesData = data["readingEntries"] as? [[String: Any]] {
+            readingEntries = entriesData.compactMap { dict -> ReadingEntry? in
+                guard let id = dict["id"] as? String,
+                      let timestamp = dict["date"] as? Timestamp,
+                      let pagesRead = dict["pagesRead"] as? Int else { return nil }
+                let note = dict["note"] as? String
+                return ReadingEntry(id: id, date: timestamp.dateValue(), pagesRead: pagesRead, note: note)
+            }
+        }
+        
         return BookClass(
             id: id,
             title: title,
@@ -315,7 +482,12 @@ class FirestoreService {
             ratingsAverage: ratingsAverage,
             firstPublishYear: firstPublishYear,
             editionCount: editionCount,
-            authorKey: authorKey
+            authorKey: authorKey,
+            readingStatus: readingStatus,
+            currentPage: currentPage,
+            readDate: readDate,
+            startedReadingDate: startedReadingDate,
+            readingEntries: readingEntries
         )
     }
 }

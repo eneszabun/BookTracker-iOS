@@ -60,6 +60,6 @@ Uygulama, en iyi sonuçlar için hibrit arama stratejisi kullanır:
 - [X] 12) Partner API ile ISBN bazlı doğrudan kitap çekme (fetchBookByISBN fonksiyonu).
 - [X] 13) Arama sonuçlarında ek alanlar: ratings_average, first_publish_year, edition_count.
 - [X] 14) Yazar filtresi: arama sonuçlarında yazar bazlı filtreleme ve sıralama.
-- [ ] 15) Detay sayfasında büyük kapak (-L.jpg) kullanımı.
+- [X] 15) Detay sayfasında büyük kapak (-L.jpg) kullanımı.
 - [ ] 16) OpenLibraryService için async/await refaktörü ve önbellek (cache) mekanizması.
 - [X] 17) Hibrit arama stratejisi: Google Books birincil, Open Library fallback (BookSearchService).
