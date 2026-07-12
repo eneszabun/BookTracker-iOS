@@ -153,8 +153,13 @@ struct DashboardView: View {
                                 viewModel.updateReadReview(for: book, review: review)
                             },
                             isRead: viewModel.libraryBooks.contains(where: { $0.id == book.id }),
-                            isWantToRead: viewModel.wantToReadBooks.contains(where: { $0.id == book.id })
+                            isWantToRead: viewModel.wantToReadBooks.contains(where: { $0.id == book.id }),
+                            isCurrentlyReading: viewModel.currentlyReadingBooks.contains(where: { $0.id == book.id })
                         )
+                        .onDisappear {
+                            // Detay ekranında ilerleme değişmiş olabilir, geri dönünce tazele
+                            viewModel.loadAllCollections()
+                        }
                     } label: {
                     HStack(alignment: .top, spacing: 14) {
                         coverView(for: book)
@@ -186,15 +191,18 @@ struct DashboardView: View {
                                     }
                                 }
                                 
-                                ZStack(alignment: .leading) {
-                                    Capsule()
-                                        .fill(Theme.backgroundColor.opacity(0.8))
-                                        .frame(height: 10)
-                                    Capsule()
-                                        .fill(Theme.primaryColor)
-                                        .frame(width: max(10, progress * UIScreen.main.bounds.width * 0.42), height: 10)
-                                        .animation(.easeOut(duration: 0.5), value: progress)
+                                GeometryReader { geo in
+                                    ZStack(alignment: .leading) {
+                                        Capsule()
+                                            .fill(Theme.backgroundColor.opacity(0.8))
+                                            .frame(height: 10)
+                                        Capsule()
+                                            .fill(Theme.primaryColor)
+                                            .frame(width: max(10, geo.size.width * progress), height: 10)
+                                            .animation(.easeOut(duration: 0.5), value: progress)
+                                    }
                                 }
+                                .frame(height: 10)
                             }
                             
                             Text("Okumayı Gir")

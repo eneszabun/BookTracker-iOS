@@ -8,9 +8,21 @@ struct LibraryView: View {
     @State private var selectedAuthor: String?
     @State private var selectedCategory: String?
     
+    /// Şu an okunan kitapların id'leri (kütüphanede ayrı etiketle gösterilir)
+    private var currentlyReadingIds: Set<String> {
+        Set(viewModel.currentlyReadingBooks.map { $0.id })
+    }
+
+    /// Okundu listesi + şu an okunuyor listesi (aynı kitap iki yerde birden görünmesin diye tekilleştirilir)
+    private var mergedBooks: [BookClass] {
+        let readingIds = currentlyReadingIds
+        let finished = viewModel.libraryBooks.filter { !readingIds.contains($0.id) }
+        return viewModel.currentlyReadingBooks + finished
+    }
+
     // Kütüphanedeki kitaplardan benzersiz yazarlar (en fazla 10 tane)
     private var availableAuthors: [String] {
-        let allAuthors = viewModel.libraryBooks.flatMap { $0.authors }
+        let allAuthors = mergedBooks.flatMap { $0.authors }
         var seen = Set<String>()
         var unique: [String] = []
         for author in allAuthors {
@@ -25,7 +37,7 @@ struct LibraryView: View {
     
     // Kütüphanedeki kitaplardan benzersiz kategoriler (en fazla 10 tane)
     private var availableCategories: [String] {
-        let allCategories = viewModel.libraryBooks.compactMap { $0.categories }.flatMap { $0 }
+        let allCategories = mergedBooks.compactMap { $0.categories }.flatMap { $0 }
         var seen = Set<String>()
         var unique: [String] = []
         for category in allCategories {
@@ -40,7 +52,7 @@ struct LibraryView: View {
     
     private var displayedBooks: [BookClass] {
         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let base = trimmed.isEmpty ? viewModel.libraryBooks : viewModel.libraryBooks.filter { book in
+        let base = trimmed.isEmpty ? mergedBooks : mergedBooks.filter { book in
             book.title.localizedCaseInsensitiveContains(trimmed) ||
             book.authors.contains(where: { $0.localizedCaseInsensitiveContains(trimmed) })
         }
@@ -86,7 +98,7 @@ struct LibraryView: View {
                         LazyVStack(spacing: 12) {
                             ForEach(displayedBooks) { book in
                                 NavigationLink(destination: detailView(for: book)) {
-                                    BookCardView(book: book)
+                                    BookCardView(book: book, isCurrentlyReading: currentlyReadingIds.contains(book.id))
                                 }
                             }
                         }
@@ -100,6 +112,7 @@ struct LibraryView: View {
             .onAppear {
                 viewModel.loadBooks()
                 viewModel.loadWantToReadBooks()
+                viewModel.loadCurrentlyReadingBooks()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.backgroundColor.ignoresSafeArea())
@@ -119,7 +132,8 @@ struct LibraryView: View {
     }
     
     private func detailView(for book: BookClass) -> some View {
-        BookDetailView(
+        let isCurrentlyReadingBook = currentlyReadingIds.contains(book.id)
+        return BookDetailView(
             book: book,
             onAddRead: { viewModel.toggleRead(book) },
             onAddWantToRead: { viewModel.toggleWantToRead(book) },
@@ -129,8 +143,9 @@ struct LibraryView: View {
             onUpdateReview: { review in
                 viewModel.updateReadReview(for: book, review: review)
             },
-            isRead: true,
-            isWantToRead: viewModel.wantToReadBooks.contains(where: { $0.id == book.id })
+            isRead: !isCurrentlyReadingBook,
+            isWantToRead: viewModel.wantToReadBooks.contains(where: { $0.id == book.id }),
+            isCurrentlyReading: isCurrentlyReadingBook
         )
     }
     
@@ -161,16 +176,17 @@ struct LibraryView: View {
     
     @ViewBuilder
     private var emptyContent: some View {
-        if viewModel.libraryBooks.isEmpty {
+        if mergedBooks.isEmpty {
             emptyState
         } else {
             filteredEmptyState
         }
     }
-    
+
     private func retryLoad() {
         viewModel.loadBooks()
         viewModel.loadWantToReadBooks()
+        viewModel.loadCurrentlyReadingBooks()
     }
     
     private func filterByYear(_ books: [BookClass]) -> [BookClass] {

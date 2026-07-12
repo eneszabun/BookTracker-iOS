@@ -10,6 +10,8 @@ struct BookDetailView: View {
     var openLibraryDetail: OpenLibraryWorkDetail?
     @State private var isRead: Bool
     @State private var isWantToRead: Bool
+    @State private var currentPage: Int
+    @State private var readingEntries: [ReadingEntry]
     @State private var isDescriptionExpanded: Bool = false
     @State private var userRating: Int?
     @State private var reviewText: String
@@ -48,6 +50,7 @@ struct BookDetailView: View {
         onUpdateReview: ((String) -> Void)? = nil,
         isRead: Bool = false,
         isWantToRead: Bool = false,
+        isCurrentlyReading: Bool = false,
         openLibraryDetail: OpenLibraryWorkDetail? = nil
     ) {
         self.book = book
@@ -58,6 +61,9 @@ struct BookDetailView: View {
         self.openLibraryDetail = openLibraryDetail
         _isRead = State(initialValue: isRead)
         _isWantToRead = State(initialValue: isWantToRead)
+        _isCurrentlyReading = State(initialValue: isCurrentlyReading)
+        _currentPage = State(initialValue: book.currentPage ?? 0)
+        _readingEntries = State(initialValue: book.readingEntries ?? [])
         _resolvedDetail = State(initialValue: openLibraryDetail)
         _userRating = State(initialValue: book.userRating)
         _reviewText = State(initialValue: book.userReview ?? "")
@@ -183,7 +189,7 @@ struct BookDetailView: View {
                     // Okunuyor ise ilerleme göster
                     if isCurrentlyReading {
                         ReadingProgressBar(
-                            currentPage: book.currentPage ?? 0,
+                            currentPage: currentPage,
                             totalPages: book.pageCount ?? 0,
                             onAddProgress: { showReadingEntrySheet = true }
                         )
@@ -270,6 +276,7 @@ struct BookDetailView: View {
         .sheet(isPresented: $showReadingEntrySheet) {
             ReadingEntrySheet(
                 book: book,
+                currentPage: currentPage,
                 onSave: { pagesRead, note in
                     handleAddReadingEntry(pagesRead: pagesRead, note: note)
                     showReadingEntrySheet = false
@@ -484,6 +491,8 @@ struct BookDetailView: View {
                     DispatchQueue.main.async {
                         self.isCurrentlyReading = true
                         self.isWantToRead = false
+                        self.currentPage = 0
+                        self.readingEntries = []
                     }
                 }
             }
@@ -510,10 +519,23 @@ struct BookDetailView: View {
     /// Okuma günlüğüne giriş ekle
     private func handleAddReadingEntry(pagesRead: Int, note: String?) {
         guard currentUserId != nil else { return }
-        
-        FirestoreService.shared.addReadingEntry(for: book, pagesRead: pagesRead, note: note) { result in
-            if case .success = result {
-                // UI güncellemesi yapılabilir
+
+        // Firestore'a giden hesaplama, view ilk açıldığındaki sabit `book` yerine
+        // bu oturumda birikmiş güncel currentPage/readingEntries üzerinden yapılmalı;
+        // aksi halde aynı oturumda ikinci bir giriş öncekini geçersiz kılar.
+        let baseBook = book.updatingReadingProgress(currentPage: currentPage, readingEntries: readingEntries)
+
+        FirestoreService.shared.addReadingEntry(for: baseBook, pagesRead: pagesRead, note: note) { result in
+            DispatchQueue.main.async {
+                if case .success(let updatedBook) = result {
+                    self.currentPage = updatedBook.currentPage ?? self.currentPage
+                    self.readingEntries = updatedBook.readingEntries ?? self.readingEntries
+                    // Sayfa sayısına ulaşıldıysa Firestore otomatik olarak okundu listesine taşımıştır
+                    if updatedBook.readingStatus == .read {
+                        self.isRead = true
+                        self.isCurrentlyReading = false
+                    }
+                }
             }
         }
     }
@@ -656,15 +678,31 @@ private struct ReadDatePickerSheet: View {
 /// Okuma girişi sheet
 private struct ReadingEntrySheet: View {
     let book: BookClass
+    let currentPage: Int
     let onSave: (Int, String?) -> Void
     let onCancel: () -> Void
-    
+
     @State private var pagesRead: String = ""
     @State private var note: String = ""
-    
-    private var currentPage: Int { book.currentPage ?? 0 }
+
     private var totalPages: Int { book.pageCount ?? 0 }
-    
+
+    /// Toplam sayfa biliniyorsa kalan sayfa sayısı (aşılmasını engellemek için)
+    private var remainingPages: Int? {
+        guard totalPages > 0 else { return nil }
+        return max(0, totalPages - currentPage)
+    }
+
+    private var enteredPages: Int? {
+        guard let value = Int(pagesRead), value > 0 else { return nil }
+        return value
+    }
+
+    private var exceedsTotal: Bool {
+        guard let remaining = remainingPages, let entered = enteredPages else { return false }
+        return entered > remaining
+    }
+
     var body: some View {
         NavigationView {
             VStack(spacing: 16) {
@@ -675,25 +713,29 @@ private struct ReadingEntrySheet: View {
                         .foregroundColor(Theme.textPrimary)
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
-                    
-                    if totalPages > 0 {
-                        Text("Mevcut: \(currentPage) / \(totalPages) sayfa")
-                            .font(.caption)
-                            .foregroundColor(Theme.textSecondary)
-                    }
+
+                    Text(totalPages > 0 ? "Mevcut: \(currentPage) / \(totalPages) sayfa" : "Mevcut: \(currentPage). sayfa")
+                        .font(.caption)
+                        .foregroundColor(Theme.textSecondary)
                 }
-                
+
                 Divider()
-                
+
                 // Sayfa girişi
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Kaç sayfa okudunuz?")
                         .font(.subheadline)
                         .foregroundColor(Theme.textSecondary)
-                    
+
                     TextField("Sayfa sayısı", text: $pagesRead)
                         .keyboardType(.numberPad)
                         .textFieldStyle(.roundedBorder)
+
+                    if exceedsTotal, let remaining = remainingPages {
+                        Text("En fazla \(remaining) sayfa girebilirsin (toplam \(totalPages) sayfa).")
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
                 }
                 
                 // Not
@@ -718,12 +760,12 @@ private struct ReadingEntrySheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Kaydet") {
-                        if let pages = Int(pagesRead), pages > 0 {
+                        if let pages = enteredPages, !exceedsTotal {
                             onSave(pages, note.isEmpty ? nil : note)
                         }
                     }
                     .fontWeight(.semibold)
-                    .disabled(Int(pagesRead) == nil || Int(pagesRead)! <= 0)
+                    .disabled(enteredPages == nil || exceedsTotal)
                 }
             }
         }

@@ -2,14 +2,25 @@ import SwiftUI
 
 struct BookCardView: View {
     let book: BookClass
+    var isCurrentlyReading: Bool = false
     @State private var isBookmarked = false
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
                 cover
-                
+
                 VStack(alignment: .leading, spacing: 6) {
+                    if isCurrentlyReading {
+                        Text("OKUNUYOR")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Theme.accentColor)
+                            .clipShape(Capsule())
+                    }
+
                     Text(book.title)
                         .font(.headline)
                         .foregroundColor(Theme.buttonText)

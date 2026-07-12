@@ -129,7 +129,25 @@ class FirestoreService {
         
         let entry = ReadingEntry(pagesRead: pagesRead, note: note)
         let updatedBook = book.addingReadingEntry(entry)
-        
+
+        // Okunan sayfa toplam sayfaya ulaştıysa kullanıcıdan ayrıca "Okundu" işaretlemesi istemeden
+        // otomatik olarak okundu listesine taşı
+        if let total = updatedBook.pageCount, total > 0, let current = updatedBook.currentPage, current >= total {
+            markAsRead(updatedBook, readDate: Date()) { result in
+                switch result {
+                case .success:
+                    var finishedBook = updatedBook
+                    finishedBook.readingStatus = .read
+                    finishedBook.readDate = Date()
+                    finishedBook.currentPage = total
+                    completion(.success(finishedBook))
+                case .failure(let error):
+                    completion(.failure(error))
+                }
+            }
+            return
+        }
+
         let data = bookData(from: updatedBook)
         let docRef = userDoc.collection(CollectionType.currentlyReading.name).document(book.firestoreId)
         docRef.setData(data, merge: true) { error in

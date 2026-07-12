@@ -249,7 +249,26 @@ private struct ReadingEntrySheetView: View {
     
     @State private var pagesRead: String = ""
     @State private var note: String = ""
-    
+
+    private var currentPage: Int { book.currentPage ?? 0 }
+    private var totalPages: Int { book.pageCount ?? 0 }
+
+    /// Toplam sayfa biliniyorsa kalan sayfa sayısı (aşılmasını engellemek için)
+    private var remainingPages: Int? {
+        guard totalPages > 0 else { return nil }
+        return max(0, totalPages - currentPage)
+    }
+
+    private var enteredPages: Int? {
+        guard let value = Int(pagesRead), value > 0 else { return nil }
+        return value
+    }
+
+    private var exceedsTotal: Bool {
+        guard let remaining = remainingPages, let entered = enteredPages else { return false }
+        return entered > remaining
+    }
+
     var body: some View {
         NavigationView {
             VStack(spacing: 16) {
@@ -260,25 +279,29 @@ private struct ReadingEntrySheetView: View {
                         .foregroundColor(Theme.textPrimary)
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
-                    
-                    if let total = book.pageCount, total > 0 {
-                        Text("Mevcut: \(book.currentPage ?? 0) / \(total) sayfa")
-                            .font(.caption)
-                            .foregroundColor(Theme.textSecondary)
-                    }
+
+                    Text(totalPages > 0 ? "Mevcut: \(currentPage) / \(totalPages) sayfa" : "Mevcut: \(currentPage). sayfa")
+                        .font(.caption)
+                        .foregroundColor(Theme.textSecondary)
                 }
-                
+
                 Divider()
-                
+
                 // Sayfa girişi
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Kaç sayfa okudunuz?")
                         .font(.subheadline)
                         .foregroundColor(Theme.textSecondary)
-                    
+
                     TextField("Sayfa sayısı", text: $pagesRead)
                         .keyboardType(.numberPad)
                         .textFieldStyle(.roundedBorder)
+
+                    if exceedsTotal, let remaining = remainingPages {
+                        Text("En fazla \(remaining) sayfa girebilirsin (toplam \(totalPages) sayfa).")
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
                 }
                 
                 // Not
@@ -303,12 +326,12 @@ private struct ReadingEntrySheetView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Kaydet") {
-                        if let pages = Int(pagesRead), pages > 0 {
+                        if let pages = enteredPages, !exceedsTotal {
                             onSave(pages, note.isEmpty ? nil : note)
                         }
                     }
                     .fontWeight(.semibold)
-                    .disabled(Int(pagesRead) == nil || (Int(pagesRead) ?? 0) <= 0)
+                    .disabled(enteredPages == nil || exceedsTotal)
                 }
             }
         }

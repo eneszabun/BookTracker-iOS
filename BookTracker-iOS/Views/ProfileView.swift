@@ -5,9 +5,12 @@ struct ProfileView: View {
     @StateObject private var viewModel = ProfileViewModel()
     
     @AppStorage("appColorScheme") private var appColorScheme: String = "system"
+    @AppStorage("readingGoalBookCount") private var readingGoal: Int = 12
     @State private var selectedLanguage = LanguagePreferenceManager.shared.preferredLanguage2
     @State private var showLanguageDialog = false
     @State private var showThemeDialog = false
+    @State private var showGoalEditor = false
+    @State private var goalInputText: String = ""
     private let languageManager = LanguagePreferenceManager.shared
     @State private var autoSyncEnabled = true
     
@@ -197,6 +200,18 @@ struct ProfileView: View {
         } message: {
             Text("Tema seç")
         }
+        .alert("Okuma Hedefi", isPresented: $showGoalEditor) {
+            TextField("Kitap sayısı", text: $goalInputText)
+                .keyboardType(.numberPad)
+            Button("Kaydet") {
+                if let value = Int(goalInputText), value > 0 {
+                    readingGoal = value
+                }
+            }
+            Button("İptal", role: .cancel) { }
+        } message: {
+            Text("Bu yıl kaç kitap okumayı hedefliyorsun?")
+        }
     }
     
     private var profileHeader: some View {
@@ -291,6 +306,10 @@ struct ProfileView: View {
                 value: goalProgressText,
                 icon: "chart.pie.fill"
             )
+            .onTapGesture {
+                goalInputText = String(readingGoal)
+                showGoalEditor = true
+            }
         }
     }
     
@@ -398,14 +417,13 @@ struct ProfileView: View {
     }
     
     private var goalProgressText: String {
-        let percent = Int(progressValue * 100)
-        return "%\(percent)"
+        "\(viewModel.booksCount)/\(readingGoal)"
     }
-    
+
     private var progressValue: CGFloat {
-        let total = max(1, viewModel.booksCount + viewModel.wantToReadCount)
-        let ratio = Double(viewModel.booksCount) / Double(total)
-        return max(0.08, min(1.0, ratio))
+        guard readingGoal > 0 else { return 0 }
+        let ratio = Double(viewModel.booksCount) / Double(readingGoal)
+        return max(0.02, min(1.0, ratio))
     }
     
     private var levelNumber: Int {
