@@ -19,17 +19,17 @@ struct AuthenticationView: View {
     
     private let pages: [OnboardingPage] = [
         OnboardingPage(
-            title: "Track Your Journey",
+            title: "Okuma Yolculuğunu Takip Et",
             subtitle: "Okuduğun ve okumak istediğin tüm kitapları tek yerden takip et.",
             imageURL: URL(string: "https://lh3.googleusercontent.com/aida-public/AB6AXuA7C6Oq_WlPMCURlDFxSE_gPxx7uy6Mb2EI-j_IYs0HOT3aSzgM114OMG7s4oS213pMkCqFJGhEvOYrVV3hxOCFMkFufxQFRc9QjDpM1NqBH5GLsmIKfKo6e4l3OiSARd_v10EVC0eEPoLvBQ3bMjA9dIb_al0h_A5LjSSSpP-xJr8W-5uvpvJ6h7S-NLWQwpplu7YKgkqzDlarQ-IOZ6qpT3bjDAFHD8eCQfgi5KN787C4AcyCN8vss--vz2SsAtGLiftgGyoDoa8")
         ),
         OnboardingPage(
-            title: "Scan in Seconds",
+            title: "Saniyeler İçinde Tara",
             subtitle: "ISBN barkodunu tarayıp kitap detaylarını saniyeler içinde doldur.",
             imageURL: URL(string: "https://lh3.googleusercontent.com/aida-public/AB6AXuDXXZX4ID8lVWqEdupF8q3loadDOZlQDGiDosp43unIa7RMR2YmtWj8YMmAEiecTpr2mBmOkmlOfipkiSGweCaheaIPFHudK9hQS6P-KCRNVbDK0_x2mZv1YQzc4Ssayb8N6D1QN-jmsqa-mzF1Y5aLaKcmMeBy387f95hau526QpOMOnCW26wIkV4Y802jj-gA_aX_Y4uhTm6nxmwYt3bBJDsjC9pIhJCidadbbI_eSRMtHYipirMxArxUzXCDV8kHvshV7-l9q1I")
         ),
         OnboardingPage(
-            title: "Visualize Your Goals",
+            title: "Hedeflerini Görselleştir",
             subtitle: "Okuma hedefleri koy, ilerlemeni istatistiklerle görselleştir.",
             imageURL: URL(string: "https://lh3.googleusercontent.com/aida-public/AB6AXuAhi35XdH9EaBm_v5kckCblF0HNKi54jgYoUbp5oj033CZysq41cOfzpi35VT0x01z5k05Jckb7Q7IlD67zf0rhFYFICENWpDff7XauRLvqA1bbBKmDf2cw7tDspEqwUmsIti6kn0H6hyGY0EYgLcPo1DBsyR_ENvtpuE-vSn1WB4q2j6BT-uOqrN-tDfGLh8pRP_lyFHcfwSoQMRmBQjYspP6OEKeiY4AsMlqCe9tmPzc_P-SLq9k8vx4uGfz6Ybq_HKgT7-nJuWA")
         )
@@ -38,17 +38,6 @@ struct AuthenticationView: View {
     var body: some View {
         NavigationView {
             VStack(spacing: 0) {
-                HStack {
-                    Spacer()
-                    Button("Geç") {
-                        sessionManager.isUserLoggedIn = true
-                    }
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(Theme.primaryColor)
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 28)
-                
                 TabView(selection: $currentIndex) {
                     ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
                         OnboardingCard(page: page)
@@ -58,6 +47,7 @@ struct AuthenticationView: View {
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .frame(height: 520)
                 .padding(.horizontal, 24)
+                .padding(.top, 28)
                 
                 HStack(spacing: 8) {
                     ForEach(pages.indices, id: \.self) { index in
@@ -70,7 +60,7 @@ struct AuthenticationView: View {
                 .padding(.bottom, 12)
                 
                 VStack(spacing: 12) {
-                    Text("Start Reading Today")
+                    Text("Bugün Okumaya Başla")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundColor(Theme.textPrimary)
                         .padding(.bottom, 6)
@@ -114,18 +104,6 @@ struct AuthenticationView: View {
                             .foregroundColor(Theme.accentColor)
                             .font(.caption)
                             .multilineTextAlignment(.center)
-                    }
-                    
-                    Button(action: { sessionManager.isUserLoggedIn = true }) {
-                        Text("Misafir olarak devam et")
-                            .font(.system(size: 17, weight: .semibold))
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .foregroundColor(Theme.primaryColor)
-                            .background(Color.clear)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14)
-                                    .stroke(Theme.primaryColor.opacity(0.25), lineWidth: 1)
-                            )
                     }
                 }
                 .padding(.horizontal, 24)

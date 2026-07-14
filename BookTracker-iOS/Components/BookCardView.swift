@@ -84,12 +84,7 @@ struct BookCardView: View {
     }
     
     private var placeholder: some View {
-        RoundedRectangle(cornerRadius: 4)
-            .fill(Color.gray.opacity(0.2))
-            .overlay(
-                Image(systemName: "book.closed.fill")
-                    .foregroundColor(Theme.buttonText.opacity(0.3))
-            )
+        BookCoverPlaceholder(cornerRadius: 4, fill: Theme.buttonBackground, iconColor: Theme.buttonText.opacity(0.3))
     }
     
     private var authorText: String {

@@ -3,7 +3,6 @@ import SwiftUI
 struct BooksView: View {
     @StateObject private var viewModel = BookViewModel()
     @State private var searchText = ""
-    @State private var showingAddBook = false
     @State private var sortOption: BookSortOption = .newest
     @State private var yearFilter: BookYearFilter = .all
     @State private var selectedAuthor: String?
@@ -129,13 +128,6 @@ struct BooksView: View {
                 }
             }
             .navigationTitle("Keşfet")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: { showingAddBook = true }) {
-                        Image(systemName: "plus.circle.fill")
-                    }
-                }
-            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.backgroundColor.ignoresSafeArea())
         }
@@ -144,18 +136,6 @@ struct BooksView: View {
             viewModel.loadWantToReadBooks()
         }
         .tint(Theme.accentColor)
-        .sheet(isPresented: $showingAddBook) {
-            BookSearchSheet(
-                readIds: Set(viewModel.libraryBooks.map { $0.id }),
-                wantToReadIds: Set(viewModel.wantToReadBooks.map { $0.id }),
-                onAddRead: { book in
-                    return viewModel.toggleRead(book)
-                },
-                onAddWantToRead: { book in
-                    return viewModel.toggleWantToRead(book)
-                }
-            )
-        }
         .alert("İşlem başarısız", isPresented: Binding(get: {
             viewModel.actionErrorMessage != nil
         }, set: { newValue in
@@ -307,190 +287,4 @@ struct BooksView: View {
 
 #Preview {
     BooksView()
-}
-
-private struct BookSearchSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @StateObject private var viewModel = BookViewModel()
-    @State private var query: String = ""
-    @State private var readIds: Set<String>
-    @State private var wantToReadIds: Set<String>
-    
-    var onAddRead: (BookClass) -> Bool
-    var onAddWantToRead: (BookClass) -> Bool
-    
-    init(readIds: Set<String>, wantToReadIds: Set<String>, onAddRead: @escaping (BookClass) -> Bool, onAddWantToRead: @escaping (BookClass) -> Bool) {
-        _readIds = State(initialValue: readIds)
-        _wantToReadIds = State(initialValue: wantToReadIds)
-        self.onAddRead = onAddRead
-        self.onAddWantToRead = onAddWantToRead
-    }
-
-    var body: some View {
-        NavigationView {
-            VStack(spacing: 12) {
-                SearchBar(text: $query) {
-                    viewModel.searchBooks(query: query)
-                }
-                .padding(.horizontal)
-                
-                if viewModel.isLoading {
-                    ProgressView()
-                        .tint(Theme.accentColor)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                } else if let error = viewModel.errorMessage, !error.isEmpty {
-                    ErrorStateView(
-                        title: "Arama yapılamadı",
-                        message: error,
-                        action: retrySearch
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                } else if viewModel.books.isEmpty && !query.isEmpty {
-                    Text("Sonuç bulunamadı")
-                        .foregroundColor(Theme.textSecondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                } else {
-                    resultsList
-                }
-            }
-            .navigationTitle("Kitap Ara")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Kapat") { dismiss() }
-                }
-            }
-            .background(Theme.backgroundColor.ignoresSafeArea())
-        }
-    }
-    
-    private func retrySearch() {
-        viewModel.searchBooks(query: query)
-    }
-    
-    @ViewBuilder
-    private var resultsList: some View {
-        if #available(iOS 16.0, *) {
-            baseResultsList
-                .scrollContentBackground(.hidden)
-        } else {
-            baseResultsList
-        }
-    }
-    
-    private var baseResultsList: some View {
-        List {
-            ForEach(viewModel.books) { book in
-                NavigationLink(destination: detailView(for: book)) {
-                    BookCardView(book: book)
-                }
-                .contentShape(Rectangle())
-                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        let isInWant = wantToReadIds.contains(book.id)
-                        Button {
-                            let isNowWant = onAddWantToRead(book)
-                            if isNowWant {
-                                wantToReadIds.insert(book.id)
-                            } else {
-                                wantToReadIds.remove(book.id)
-                            }
-                        } label: {
-                            Label(isInWant ? "Listeden çıkar" : "Okunacak", systemImage: isInWant ? "bookmark.slash" : "bookmark.fill")
-                        }
-                        .tint(Theme.accentColor)
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        let isInRead = readIds.contains(book.id)
-                        Button {
-                            let isNowRead = onAddRead(book)
-                            if isNowRead {
-                                readIds.insert(book.id)
-                            } else {
-                                readIds.remove(book.id)
-                            }
-                        } label: {
-                            Label(isInRead ? "Okundu kaldır" : "Okundu", systemImage: isInRead ? "xmark.circle.fill" : "checkmark.circle.fill")
-                        }
-                        .tint(isInRead ? .red : .green)
-                    }
-                    .contextMenu {
-                        Button("Okundu olarak ekle") {
-                            let isNowRead = onAddRead(book)
-                            if isNowRead {
-                                readIds.insert(book.id)
-                            } else {
-                                readIds.remove(book.id)
-                            }
-                            dismiss()
-                        }
-                        Button("Okunacaklara ekle") {
-                            let isNowWant = onAddWantToRead(book)
-                            if isNowWant {
-                                wantToReadIds.insert(book.id)
-                            } else {
-                                wantToReadIds.remove(book.id)
-                            }
-                            dismiss()
-                        }
-                    }
-                    .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .onAppear {
-                    // Sonsuz scroll: son 5 kitaba yaklaştığında daha fazla yükle
-                    if book.id == viewModel.books.suffix(5).first?.id {
-                        viewModel.loadMoreResults()
-                    }
-                }
-            }
-            
-            // Daha fazla yükleniyor göstergesi
-            if viewModel.isLoadingMore {
-                HStack {
-                    Spacer()
-                    ProgressView()
-                        .tint(Theme.accentColor)
-                        .padding()
-                    Spacer()
-                }
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-            }
-        }
-        .listStyle(.plain)
-        .scrollDismissesKeyboard(.interactively)
-    }
-    
-    private func detailView(for book: BookClass) -> some View {
-        BookDetailView(
-            book: book,
-            onAddRead: {
-                let isNowRead = onAddRead(book)
-                if isNowRead {
-                    readIds.insert(book.id)
-                } else {
-                    readIds.remove(book.id)
-                }
-                return isNowRead
-            },
-            onAddWantToRead: {
-                let isNowWant = onAddWantToRead(book)
-                if isNowWant {
-                    wantToReadIds.insert(book.id)
-                } else {
-                    wantToReadIds.remove(book.id)
-                }
-                return isNowWant
-            },
-            onUpdateRating: { rating in
-                viewModel.updateReadRating(for: book, rating: rating)
-                readIds.insert(book.id)
-            },
-            onUpdateReview: { review in
-                viewModel.updateReadReview(for: book, review: review)
-                readIds.insert(book.id)
-            },
-            isRead: readIds.contains(book.id),
-            isWantToRead: wantToReadIds.contains(book.id)
-        )
-    }
 }

@@ -24,25 +24,36 @@ jobs:
       run: |
         gem install cocoapods
         pod repo update
-    
-    - name: Install pods
+
+    # GoogleService-Info.plist git'e girmez (.gitignore); Firebase kurulumu için
+    # build sırasında gerekli. Base64 içeriği GitHub'a repository secret olarak
+    # eklenmeli: Settings > Secrets and variables > Actions > GOOGLE_SERVICE_INFO_PLIST_BASE64
+    # (lokalde üretmek için: base64 -i BookTracker-iOS/GoogleService-Info.plist | pbcopy)
+    - name: GoogleService-Info.plist oluştur
+      env:
+        GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
       run: |
-        cd BookTracker-iOS
-        pod install
-    
+        if [ -z "$GOOGLE_SERVICE_INFO_PLIST_BASE64" ]; then
+          echo "::error::GOOGLE_SERVICE_INFO_PLIST_BASE64 secret'ı tanımlı değil; build çalışamaz."
+          exit 1
+        fi
+        echo "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 --decode > BookTracker-iOS/GoogleService-Info.plist
+
+    - name: Install pods
+      run: pod install
+
     - name: Select Xcode version
       run: sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
-    
+
     - name: Build iOS App
       run: |
-        cd BookTracker-iOS
         xcodebuild -workspace BookTracker-iOS.xcworkspace \
           -scheme BookTracker-iOS \
           -configuration Release \
           -derivedDataPath build \
           -arch arm64 \
-          clean build 2>&1 || echo "Build requires valid Xcode project"
-    
+          clean build
+
     - name: Upload build artifacts
       if: success()
       uses: actions/upload-artifact@v4
@@ -50,13 +61,3 @@ jobs:
         name: BookTracker-iOS-Build
         path: build/
         retention-days: 30
-    
-    - name: Build status
-      if: always()
-      run: |
-        if [ $? -eq 0 ]; then
-          echo "✅ Build successful!"
-        else
-          echo "❌ Build failed!"
-          exit 1
-        fi

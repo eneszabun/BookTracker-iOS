@@ -11,11 +11,6 @@ struct DashboardView: View {
         viewModel.currentlyReadingBooks.first ?? viewModel.wantToReadBooks.first
     }
     
-    /// Şu an okunuyor kitapları var mı?
-    private var hasCurrentlyReading: Bool {
-        !viewModel.currentlyReadingBooks.isEmpty
-    }
-    
     var body: some View {
         NavigationView {
             Group {
@@ -106,20 +101,8 @@ struct DashboardView: View {
                 }
             }
             .buttonStyle(.plain)
-            
+
             Spacer()
-            
-            Button(action: {}) {
-                Image(systemName: "barcode.viewfinder")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(Theme.textPrimary)
-                    .frame(width: 44, height: 44)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Theme.cardBackground)
-                    )
-                    .shadow(color: .black.opacity(0.06), radius: 10, x: 0, y: 4)
-            }
         }
     }
     
@@ -130,13 +113,11 @@ struct DashboardView: View {
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(Theme.textPrimary)
                 Spacer()
-                if hasCurrentlyReading {
-                    NavigationLink("Tümünü Gör") {
-                        CurrentlyReadingView()
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Theme.primaryColor)
+                NavigationLink("Tümünü Gör") {
+                    CurrentlyReadingView()
                 }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(Theme.primaryColor)
             }
             .padding(.horizontal, 4)
             
@@ -191,18 +172,13 @@ struct DashboardView: View {
                                     }
                                 }
                                 
-                                GeometryReader { geo in
-                                    ZStack(alignment: .leading) {
-                                        Capsule()
-                                            .fill(Theme.backgroundColor.opacity(0.8))
-                                            .frame(height: 10)
-                                        Capsule()
-                                            .fill(Theme.primaryColor)
-                                            .frame(width: max(10, geo.size.width * progress), height: 10)
-                                            .animation(.easeOut(duration: 0.5), value: progress)
-                                    }
-                                }
-                                .frame(height: 10)
+                                ReadingProgressBarView(
+                                    progress: progress,
+                                    height: 10,
+                                    fillColor: Theme.primaryColor,
+                                    trackColor: Theme.backgroundColor.opacity(0.8),
+                                    animated: true
+                                )
                             }
                             
                             Text("Okumayı Gir")
@@ -270,46 +246,50 @@ struct DashboardView: View {
         }
     }
     
+    @ViewBuilder
     private var notesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Son Notlar")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundColor(Theme.textPrimary)
-                .padding(.horizontal, 4)
-            
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14) {
-                    ForEach(noteEntries, id: \.self) { note in
-                        VStack(alignment: .leading, spacing: 10) {
-                            Image(systemName: "text.quote")
-                                .font(.system(size: 30, weight: .semibold))
-                                .foregroundColor(Theme.primaryColor.opacity(0.6))
-                            Text(note)
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundColor(Theme.textPrimary)
-                                .lineLimit(3)
-                                .multilineTextAlignment(.leading)
-                            
-                            HStack {
-                                Text("Not")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundColor(Theme.textSecondary)
-                                Spacer()
-                                Text("Kitap")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundColor(Theme.textTertiary)
+        if !noteEntries.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Son Notlar")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(Theme.textPrimary)
+                    .padding(.horizontal, 4)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(noteEntries) { note in
+                            VStack(alignment: .leading, spacing: 10) {
+                                Image(systemName: "text.quote")
+                                    .font(.system(size: 30, weight: .semibold))
+                                    .foregroundColor(Theme.primaryColor.opacity(0.6))
+                                Text(note.text)
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundColor(Theme.textPrimary)
+                                    .lineLimit(3)
+                                    .multilineTextAlignment(.leading)
+
+                                HStack {
+                                    Text("Not")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundColor(Theme.textSecondary)
+                                    Spacer()
+                                    Text(note.bookTitle)
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundColor(Theme.textTertiary)
+                                        .lineLimit(1)
+                                }
                             }
+                            .padding(16)
+                            .frame(width: 240, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .fill(Theme.cardBackground)
+                                    .shadow(color: .black.opacity(0.06), radius: 10, x: 0, y: 6)
+                            )
                         }
-                        .padding(16)
-                        .frame(width: 240, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .fill(Theme.cardBackground)
-                                .shadow(color: .black.opacity(0.06), radius: 10, x: 0, y: 6)
-                        )
                     }
+                    .padding(.horizontal, 4)
                 }
-                .padding(.horizontal, 4)
             }
         }
     }
@@ -397,13 +377,12 @@ struct DashboardView: View {
     }
     
     private var placeholderCover: some View {
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .fill(Theme.backgroundColor)
-            .overlay(
-                Image(systemName: "book.closed.fill")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundColor(Theme.primaryColor)
-            )
+        BookCoverPlaceholder(
+            cornerRadius: 18,
+            fill: Theme.backgroundColor,
+            iconColor: Theme.primaryColor,
+            iconFont: .system(size: 26, weight: .semibold)
+        )
     }
     
     private func progress(for book: BookClass) -> Double {
@@ -416,18 +395,26 @@ struct DashboardView: View {
         return book.currentPage ?? 0
     }
     
-    private var noteEntries: [String] {
-        if let book = featuredBook {
-            let clean = book.description.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !clean.isEmpty {
-                return [String(clean.prefix(140))]
+    /// Kullanıcının okuma günlüğünde yazdığı gerçek notlar (en yeni önce)
+    private var noteEntries: [DashboardNote] {
+        let allBooks = viewModel.currentlyReadingBooks + viewModel.libraryBooks
+        let notes = allBooks.flatMap { book -> [DashboardNote] in
+            (book.readingEntries ?? []).compactMap { entry in
+                let trimmed = entry.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                guard !trimmed.isEmpty else { return nil }
+                return DashboardNote(date: entry.date, text: trimmed, bookTitle: book.title)
             }
         }
-        return [
-            "\"Hayatın anlamı, onu yaşamaktır. Anın tadını çıkar.\"",
-            "\"Kitaplar, başka hayatlara açılan en ucuz biletlerdir.\""
-        ]
+        return notes.sorted { $0.date > $1.date }.prefix(6).map { $0 }
     }
+}
+
+/// Ana sayfa "Son Notlar" bölümü için okuma günlüğü notu
+private struct DashboardNote: Identifiable {
+    let id = UUID()
+    let date: Date
+    let text: String
+    let bookTitle: String
 }
 
 #Preview {

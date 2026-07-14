@@ -1,5 +1,4 @@
 import SwiftUI
-import FirebaseAuth
 
 struct BookDetailView: View {
     let book: BookClass
@@ -8,6 +7,7 @@ struct BookDetailView: View {
     var onUpdateRating: ((Int?) -> Void)?
     var onUpdateReview: ((String) -> Void)?
     var openLibraryDetail: OpenLibraryWorkDetail?
+    @StateObject private var viewModel = BookViewModel()
     @State private var isRead: Bool
     @State private var isWantToRead: Bool
     @State private var currentPage: Int
@@ -34,14 +34,13 @@ struct BookDetailView: View {
     // Şu an okunuyor
     @State private var isCurrentlyReading: Bool = false
     @State private var showReadingEntrySheet: Bool = false
+
+    // Otomatik "Okundu"ya taşımadan önce onay
+    @State private var showFinishConfirmation: Bool = false
+    @State private var pendingEntry: PendingReadingEntry?
     
     private let openLibraryService = OpenLibraryService()
-    
-    /// Mevcut kullanıcı ID'si
-    private var currentUserId: String? {
-        Auth.auth().currentUser?.uid
-    }
-    
+
     init(
         book: BookClass,
         onAddRead: (() -> Bool)? = nil,
@@ -156,7 +155,7 @@ struct BookDetailView: View {
                             icon: "book.fill",
                             text: "Okunuyor",
                             isActive: isCurrentlyReading,
-                            color: .orange
+                            color: Theme.readingColor
                         ) {
                             handleAddCurrentlyReading()
                         }
@@ -180,7 +179,7 @@ struct BookDetailView: View {
                             icon: "bookmark.fill",
                             text: "Okunacak",
                             isActive: isWantToRead,
-                            color: .purple
+                            color: Theme.wantToReadColor
                         ) {
                             handleAddWantToRead()
                         }
@@ -287,8 +286,26 @@ struct BookDetailView: View {
             )
             .presentationDetents([.height(350)])
         }
+        .confirmationDialog("Kitabı bitir", isPresented: $showFinishConfirmation, presenting: pendingEntry) { entry in
+            Button("Okundu olarak işaretle") {
+                commitReadingEntry(pagesRead: entry.pagesRead, note: entry.note)
+                pendingEntry = nil
+            }
+            Button("İptal", role: .cancel) { pendingEntry = nil }
+        } message: { _ in
+            Text("Bu giriş kitabı bitirecek ve \"Okundu\" listesine taşıyacak.")
+        }
+        .alert("İşlem başarısız", isPresented: Binding(get: {
+            viewModel.actionErrorMessage != nil
+        }, set: { newValue in
+            if !newValue { viewModel.actionErrorMessage = nil }
+        })) {
+            Button("Tamam", role: .cancel) { }
+        } message: {
+            Text(viewModel.actionErrorMessage ?? "")
+        }
     }
-    
+
     private func readDateText(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "tr_TR")
@@ -382,32 +399,18 @@ struct BookDetailView: View {
             let newState = onAddRead()
             isRead = newState
         } else {
-            // Callback yoksa (öneri kitaplarından gelindi) - doğrudan Firestore işlemi
-            guard currentUserId != nil else { return }
-            
+            // Callback yoksa (öneri kitaplarından gelindi) - ViewModel üzerinden
             if isRead {
-                // Zaten okundu listesinde, kaldır
-                FirestoreService.shared.removeBook(book.id) { result in
-                    if case .success = result {
-                        DispatchQueue.main.async {
-                            self.isRead = false
-                        }
-                    }
-                }
+                viewModel.removeBook(book.id)
+                isRead = false
             } else {
-                // Okundu listesine ekle
-                FirestoreService.shared.addBook(book) { result in
-                    if case .success = result {
-                        DispatchQueue.main.async {
-                            self.isRead = true
-                            self.isWantToRead = false // Okunacaktan kaldır
-                        }
-                    }
-                }
+                viewModel.addBook(book)
+                isRead = true
+                isWantToRead = false
             }
         }
     }
-    
+
     /// Okunacak butonuna basıldığında çağrılır
     private func handleAddWantToRead() {
         if let onAddWantToRead {
@@ -415,130 +418,99 @@ struct BookDetailView: View {
             let newState = onAddWantToRead()
             isWantToRead = newState
         } else {
-            // Callback yoksa (öneri kitaplarından gelindi) - doğrudan Firestore işlemi
-            guard currentUserId != nil else { return }
-            
+            // Callback yoksa (öneri kitaplarından gelindi) - ViewModel üzerinden
             if isWantToRead {
-                // Zaten okunacak listesinde, kaldır
-                FirestoreService.shared.removeBookFromWantToRead(book.id) { result in
-                    if case .success = result {
-                        DispatchQueue.main.async {
-                            self.isWantToRead = false
-                        }
-                    }
-                }
+                viewModel.removeWantToRead(book.id)
+                isWantToRead = false
             } else {
-                // Okunacak listesine ekle
-                FirestoreService.shared.addBookToWantToRead(book) { result in
-                    if case .success = result {
-                        DispatchQueue.main.async {
-                            self.isWantToRead = true
-                        }
-                    }
-                }
+                viewModel.addWantToRead(book)
+                isWantToRead = true
             }
         }
     }
-    
+
     /// Yorum/rating güncellemesini işle (öneri kitapları için)
     private func handleUpdateRating(_ rating: Int?) {
         if let onUpdateRating {
             onUpdateRating(rating)
         } else {
-            guard currentUserId != nil else { return }
-            FirestoreService.shared.updateReadMeta(
-                for: book,
-                rating: rating,
-                updateRating: true,
-                review: nil,
-                updateReview: false
-            ) { _ in }
+            viewModel.updateReadRating(for: book, rating: rating)
         }
     }
-    
+
     private func handleUpdateReview(_ review: String) {
         if let onUpdateReview {
             onUpdateReview(review)
         } else {
-            guard currentUserId != nil else { return }
-            FirestoreService.shared.updateReadMeta(
-                for: book,
-                rating: nil,
-                updateRating: false,
-                review: review,
-                updateReview: true
-            ) { _ in }
+            viewModel.updateReadReview(for: book, review: review)
         }
     }
-    
+
     /// Şu an okunuyor butonuna basıldığında çağrılır
     private func handleAddCurrentlyReading() {
-        guard currentUserId != nil else { return }
-        
         if isCurrentlyReading {
-            // Listeden kaldır
-            FirestoreService.shared.removeFromCurrentlyReading(book.id) { result in
-                if case .success = result {
-                    DispatchQueue.main.async {
-                        self.isCurrentlyReading = false
-                    }
-                }
+            viewModel.removeFromCurrentlyReading(book.id) { success in
+                if success { isCurrentlyReading = false }
             }
         } else {
-            // Listeye ekle
-            FirestoreService.shared.addToCurrentlyReading(book) { result in
-                if case .success = result {
-                    DispatchQueue.main.async {
-                        self.isCurrentlyReading = true
-                        self.isWantToRead = false
-                        self.currentPage = 0
-                        self.readingEntries = []
-                    }
+            viewModel.addToCurrentlyReading(book) { success in
+                if success {
+                    isCurrentlyReading = true
+                    isWantToRead = false
+                    currentPage = 0
+                    readingEntries = []
                 }
             }
-            // Okunacak listesinden kaldır
-            FirestoreService.shared.removeBookFromWantToRead(book.id) { _ in }
         }
     }
-    
+
     /// Kitabı tarih ile okundu olarak işaretle
     private func handleMarkAsRead(date: Date) {
-        guard currentUserId != nil else { return }
-        
-        FirestoreService.shared.markAsRead(book, readDate: date) { result in
-            if case .success = result {
-                DispatchQueue.main.async {
-                    self.isRead = true
-                    self.isCurrentlyReading = false
-                    self.isWantToRead = false
-                }
+        viewModel.markAsRead(book, readDate: date) { success in
+            if success {
+                isRead = true
+                isCurrentlyReading = false
+                isWantToRead = false
             }
         }
     }
-    
-    /// Okuma günlüğüne giriş ekle
-    private func handleAddReadingEntry(pagesRead: Int, note: String?) {
-        guard currentUserId != nil else { return }
 
+    /// Okuma günlüğüne giriş ekle. Girdi kitabı bitirecekse önce onay ister.
+    private func handleAddReadingEntry(pagesRead: Int, note: String?) {
+        let total = book.pageCount ?? 0
+        if total > 0 && (currentPage + pagesRead) >= total {
+            pendingEntry = PendingReadingEntry(pagesRead: pagesRead, note: note)
+            showFinishConfirmation = true
+        } else {
+            commitReadingEntry(pagesRead: pagesRead, note: note)
+        }
+    }
+
+    private func commitReadingEntry(pagesRead: Int, note: String?) {
         // Firestore'a giden hesaplama, view ilk açıldığındaki sabit `book` yerine
         // bu oturumda birikmiş güncel currentPage/readingEntries üzerinden yapılmalı;
         // aksi halde aynı oturumda ikinci bir giriş öncekini geçersiz kılar.
         let baseBook = book.updatingReadingProgress(currentPage: currentPage, readingEntries: readingEntries)
 
-        FirestoreService.shared.addReadingEntry(for: baseBook, pagesRead: pagesRead, note: note) { result in
-            DispatchQueue.main.async {
-                if case .success(let updatedBook) = result {
-                    self.currentPage = updatedBook.currentPage ?? self.currentPage
-                    self.readingEntries = updatedBook.readingEntries ?? self.readingEntries
-                    // Sayfa sayısına ulaşıldıysa Firestore otomatik olarak okundu listesine taşımıştır
-                    if updatedBook.readingStatus == .read {
-                        self.isRead = true
-                        self.isCurrentlyReading = false
-                    }
-                }
+        viewModel.addReadingEntry(for: baseBook, pagesRead: pagesRead, note: note) { updatedBook in
+            guard let updatedBook else { return }
+            currentPage = updatedBook.currentPage ?? currentPage
+            readingEntries = updatedBook.readingEntries ?? readingEntries
+            if updatedBook.readingStatus == .read {
+                isRead = true
+                isCurrentlyReading = false
             }
         }
     }
+}
+
+// MARK: - Yardımcı Tipler
+
+/// Otomatik bitirme onayı için bekleyen okuma girişi
+struct PendingReadingEntry: Identifiable {
+    let id = UUID()
+    let pagesRead: Int
+    let note: String?
 }
 
 // MARK: - Yardımcı View'lar
@@ -603,19 +575,8 @@ private struct ReadingProgressBar: View {
                 }
             }
             
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Theme.buttonBackground)
-                        .frame(height: 8)
-                    
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Theme.accentColor)
-                        .frame(width: geo.size.width * progress, height: 8)
-                }
-            }
-            .frame(height: 8)
-            
+            ReadingProgressBarView(progress: progress, height: 8)
+
             Button {
                 onAddProgress()
             } label: {
@@ -675,115 +636,12 @@ private struct ReadDatePickerSheet: View {
     }
 }
 
-/// Okuma girişi sheet
-private struct ReadingEntrySheet: View {
-    let book: BookClass
-    let currentPage: Int
-    let onSave: (Int, String?) -> Void
-    let onCancel: () -> Void
-
-    @State private var pagesRead: String = ""
-    @State private var note: String = ""
-
-    private var totalPages: Int { book.pageCount ?? 0 }
-
-    /// Toplam sayfa biliniyorsa kalan sayfa sayısı (aşılmasını engellemek için)
-    private var remainingPages: Int? {
-        guard totalPages > 0 else { return nil }
-        return max(0, totalPages - currentPage)
-    }
-
-    private var enteredPages: Int? {
-        guard let value = Int(pagesRead), value > 0 else { return nil }
-        return value
-    }
-
-    private var exceedsTotal: Bool {
-        guard let remaining = remainingPages, let entered = enteredPages else { return false }
-        return entered > remaining
-    }
-
-    var body: some View {
-        NavigationView {
-            VStack(spacing: 16) {
-                // Mevcut durum
-                VStack(spacing: 4) {
-                    Text(book.title)
-                        .font(.headline)
-                        .foregroundColor(Theme.textPrimary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-
-                    Text(totalPages > 0 ? "Mevcut: \(currentPage) / \(totalPages) sayfa" : "Mevcut: \(currentPage). sayfa")
-                        .font(.caption)
-                        .foregroundColor(Theme.textSecondary)
-                }
-
-                Divider()
-
-                // Sayfa girişi
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Kaç sayfa okudunuz?")
-                        .font(.subheadline)
-                        .foregroundColor(Theme.textSecondary)
-
-                    TextField("Sayfa sayısı", text: $pagesRead)
-                        .keyboardType(.numberPad)
-                        .textFieldStyle(.roundedBorder)
-
-                    if exceedsTotal, let remaining = remainingPages {
-                        Text("En fazla \(remaining) sayfa girebilirsin (toplam \(totalPages) sayfa).")
-                            .font(.caption)
-                            .foregroundColor(.red)
-                    }
-                }
-                
-                // Not
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Not (opsiyonel)")
-                        .font(.subheadline)
-                        .foregroundColor(Theme.textSecondary)
-                    
-                    TextField("Düşünceleriniz...", text: $note)
-                        .textFieldStyle(.roundedBorder)
-                }
-                
-                Spacer()
-            }
-            .padding()
-            .background(Theme.backgroundColor)
-            .navigationTitle("Okuma Girişi")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("İptal") { onCancel() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Kaydet") {
-                        if let pages = enteredPages, !exceedsTotal {
-                            onSave(pages, note.isEmpty ? nil : note)
-                        }
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(enteredPages == nil || exceedsTotal)
-                }
-            }
-        }
-    }
-}
-
 // MARK: - BookDetailView Private Helpers
 private extension BookDetailView {
     var placeholder: some View {
-        RoundedRectangle(cornerRadius: 12)
-            .fill(Theme.buttonBackground.opacity(0.5))
-            .overlay(
-                Image(systemName: "book.closed.fill")
-                    .foregroundColor(Theme.textSecondary)
-                    .font(.title2)
-            )
+        BookCoverPlaceholder(cornerRadius: 12, fill: Theme.buttonBackground.opacity(0.5), iconFont: .title2)
     }
-    
+
     private func formattedPublishedDate() -> String? {
         let raw = book.publishedDate
         guard !raw.isEmpty else { return nil }
@@ -869,23 +727,6 @@ private extension BookDetailView {
         }
         
         return nil
-    }
-    
-    private func applyOpenLibraryDetail() {
-        guard let detail = openLibraryDetail else { return }
-        
-        if let desc = detail.description?.text, !desc.isEmpty {
-            detailDescription = sanitizedDescription(desc)
-        }
-        
-        if let subjects = detail.subjects, !subjects.isEmpty {
-            detailSubjects = subjects
-        }
-        
-        if let coverId = detail.covers?.first {
-            let urlString = "https://covers.openlibrary.org/b/id/\(coverId)-L.jpg"
-            openLibraryCoverURL = URL(string: urlString)
-        }
     }
     
     private func applyOpenLibraryDetail(_ detail: OpenLibraryWorkDetail?) {
@@ -1124,12 +965,6 @@ private struct RecommendationCard: View {
     }
     
     private var placeholderView: some View {
-        RoundedRectangle(cornerRadius: 8)
-            .fill(Theme.buttonBackground.opacity(0.5))
-            .overlay(
-                Image(systemName: "book.closed.fill")
-                    .foregroundColor(Theme.textSecondary)
-                    .font(.title3)
-            )
+        BookCoverPlaceholder(cornerRadius: 8, fill: Theme.buttonBackground.opacity(0.5))
     }
 }

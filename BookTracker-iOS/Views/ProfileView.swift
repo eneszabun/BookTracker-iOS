@@ -3,7 +3,8 @@ import SwiftUI
 struct ProfileView: View {
     @EnvironmentObject var sessionManager: UserSessionManager
     @StateObject private var viewModel = ProfileViewModel()
-    
+    @Environment(\.openURL) private var openURL
+
     @AppStorage("appColorScheme") private var appColorScheme: String = "system"
     @AppStorage("readingGoalBookCount") private var readingGoal: Int = 12
     @State private var selectedLanguage = LanguagePreferenceManager.shared.preferredLanguage2
@@ -12,8 +13,7 @@ struct ProfileView: View {
     @State private var showGoalEditor = false
     @State private var goalInputText: String = ""
     private let languageManager = LanguagePreferenceManager.shared
-    @State private var autoSyncEnabled = true
-    
+
     var body: some View {
         NavigationView {
             ScrollView(showsIndicators: false) {
@@ -73,59 +73,6 @@ struct ProfileView: View {
                         }
                     }
                     
-                    sectionCard(title: "Veri ve Senkronizasyon") {
-                        SettingRow(
-                            icon: "arrow.triangle.2.circlepath",
-                            iconBackground: Color(red: 0.13, green: 0.77, blue: 0.36).opacity(0.16),
-                            iconColor: Color(red: 0.13, green: 0.77, blue: 0.36),
-                            title: "Otomatik Senkronizasyon",
-                            subtitle: "Veriler bulutta güvende"
-                        ) {
-                            Toggle("", isOn: $autoSyncEnabled)
-                                .labelsHidden()
-                        }
-                        
-                        Divider().background(Theme.buttonBorder)
-                        
-                        SettingRow(
-                            icon: "icloud.and.arrow.up",
-                            iconBackground: Color(red: 0.02, green: 0.71, blue: 0.83).opacity(0.16),
-                            iconColor: Color(red: 0.02, green: 0.71, blue: 0.83),
-                            title: "Yedekleme",
-                            subtitle: "Son: \(lastBackupText)"
-                        ) {
-                            HStack(spacing: 6) {
-                                Capsule()
-                                    .fill(Theme.primaryColor.opacity(0.15))
-                                    .overlay(
-                                        Text("Synced")
-                                            .font(.caption2.bold())
-                                            .foregroundColor(Theme.primaryColor)
-                                            .padding(.horizontal, 6)
-                                    )
-                                    .frame(height: 22)
-                                
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundColor(Theme.textSecondary)
-                            }
-                        }
-                        
-                        Divider().background(Theme.buttonBorder)
-                        
-                        SettingRow(
-                            icon: "square.and.arrow.up",
-                            iconBackground: Color(red: 0.98, green: 0.57, blue: 0.26).opacity(0.16),
-                            iconColor: Color(red: 0.98, green: 0.57, blue: 0.26),
-                            title: "Verileri Dışa Aktar (CSV)",
-                            subtitle: "Okuma geçmişini paylaş"
-                        ) {
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundColor(Theme.textSecondary)
-                        }
-                    }
-                    
                     sectionCard(title: "Hakkında") {
                         SettingRow(
                             icon: "info.circle",
@@ -150,14 +97,10 @@ struct ProfileView: View {
                                 .font(.caption)
                                 .foregroundColor(Theme.textSecondary)
                         }
+                        .contentShape(Rectangle())
+                        .onTapGesture { contactSupport() }
                     }
-                    
-                    Text("Son yedekleme \(lastBackupText) tarihinde alındı.")
-                        .font(.caption)
-                        .foregroundColor(Theme.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 6)
-                    
+
                     logoutButton
                     
                     VStack(spacing: 4) {
@@ -296,7 +239,7 @@ struct ProfileView: View {
     private var statsGrid: some View {
         HStack(spacing: 12) {
             statCard(
-                title: "Kitap (2024)",
+                title: "Kitap (\(currentYear))",
                 value: "\(viewModel.booksCount)",
                 icon: "book.fill"
             )
@@ -436,10 +379,15 @@ struct ProfileView: View {
         return build.isEmpty ? "v\(version)" : "v\(version) (\(build))"
     }
     
-    private var lastBackupText: String {
-        "Bugün 09:42"
+    private var currentYear: Int {
+        Calendar.current.component(.year, from: Date())
     }
-    
+
+    private func contactSupport() {
+        guard let url = URL(string: "mailto:destek@booktracker.app?subject=BookTracker%20Geri%20Bildirim") else { return }
+        openURL(url)
+    }
+
     private var themeSubtitle: String {
         switch appColorScheme {
         case "light": return "Açık tema"

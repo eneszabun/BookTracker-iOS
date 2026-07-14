@@ -5,6 +5,11 @@ struct Theme {
     static let primaryColor = Color(red: 0.48, green: 0.56, blue: 0.42) // #7A8F6B
     static let secondaryColor = Color(red: 0.64, green: 0.69, blue: 0.55) // #A3B18A
     static let accentColor = Color(red: 0.64, green: 0.69, blue: 0.55)
+
+    // Durum renkleri (okuma durumu rozet/butonları)
+    static let readingColor = Color(red: 0.90, green: 0.49, blue: 0.13) // turuncu — okunuyor
+    static let wantToReadColor = Color(red: 0.58, green: 0.44, blue: 0.86) // mor — okunacak
+    static let destructiveColor = Color(red: 0.86, green: 0.24, blue: 0.24) // kırmızı — çıkış/silme
     
     static var backgroundColor: Color {
         .dynamic(

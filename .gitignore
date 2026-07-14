@@ -39,6 +39,9 @@ Podfile.lock
 .env.local
 GoogleService-Info.plist
 
+# Secrets (API anahtarları build ayarı olarak buradan gelir; commit edilmez)
+Secrets.xcconfig
+
 # Firebase
 .plist
 

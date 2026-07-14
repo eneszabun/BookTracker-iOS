@@ -11,10 +11,21 @@ class BookViewModel: ObservableObject {
     @Published var actionErrorMessage: String?
     
     // Hibrit arama: Google Books birincil, Open Library fallback
-    private let openLibraryService = OpenLibraryService()
-    private let googleBooksService = GoogleBooksService()
-    private let firestoreService = FirestoreService()
+    // Servisler protokol üzerinden enjekte edilir (test edilebilirlik için)
+    private let openLibraryService: BookDetailProviding
+    private let googleBooksService: BookSearchService
+    private let firestoreService: BookLibraryService
     private var readIds: Set<String> = []
+
+    init(
+        googleBooksService: BookSearchService = GoogleBooksService(),
+        openLibraryService: BookDetailProviding = OpenLibraryService(),
+        firestoreService: BookLibraryService = FirestoreService()
+    ) {
+        self.googleBooksService = googleBooksService
+        self.openLibraryService = openLibraryService
+        self.firestoreService = firestoreService
+    }
 
     // Sayfalama state'i
     private var currentQuery: String = ""
@@ -231,6 +242,93 @@ class BookViewModel: ObservableObject {
         }
     }
     
+    // MARK: - Okuma Durumu Yazma İşlemleri
+
+    /// Kitabı "Şu an okunuyor" listesine ekler; başarılıysa okunacak listesinden düşer
+    func addToCurrentlyReading(_ book: BookClass, completion: @escaping (Bool) -> Void) {
+        actionErrorMessage = nil
+        firestoreService.addToCurrentlyReading(book) { [weak self] result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success:
+                    self?.wantToReadBooks.removeAll { $0.id == book.id }
+                    self?.firestoreService.removeBookFromWantToRead(book.id) { _ in }
+                    if self?.currentlyReadingBooks.contains(where: { $0.id == book.id }) == false {
+                        self?.currentlyReadingBooks.append(book)
+                    }
+                    completion(true)
+                case .failure(let error):
+                    self?.actionErrorMessage = error.userFacingMessage
+                    completion(false)
+                }
+            }
+        }
+    }
+
+    /// Kitabı "Şu an okunuyor" listesinden kaldırır
+    func removeFromCurrentlyReading(_ bookId: String, completion: @escaping (Bool) -> Void) {
+        actionErrorMessage = nil
+        firestoreService.removeFromCurrentlyReading(bookId) { [weak self] result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success:
+                    self?.currentlyReadingBooks.removeAll { $0.id == bookId }
+                    completion(true)
+                case .failure(let error):
+                    self?.actionErrorMessage = error.userFacingMessage
+                    completion(false)
+                }
+            }
+        }
+    }
+
+    /// Kitabı verilen tarihle "Okundu" olarak işaretler
+    func markAsRead(_ book: BookClass, readDate: Date, completion: @escaping (Bool) -> Void) {
+        actionErrorMessage = nil
+        firestoreService.markAsRead(book, readDate: readDate) { [weak self] result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success:
+                    self?.currentlyReadingBooks.removeAll { $0.id == book.id }
+                    self?.wantToReadBooks.removeAll { $0.id == book.id }
+                    self?.readIds.insert(book.id)
+                    if self?.libraryBooks.contains(where: { $0.id == book.id }) == false {
+                        self?.libraryBooks.append(book)
+                    }
+                    completion(true)
+                case .failure(let error):
+                    self?.actionErrorMessage = error.userFacingMessage
+                    completion(false)
+                }
+            }
+        }
+    }
+
+    /// Okuma günlüğüne giriş ekler; güncellenmiş kitabı (otomatik "Okundu" taşınması dahil) geri döndürür
+    func addReadingEntry(for book: BookClass, pagesRead: Int, note: String?, completion: @escaping (BookClass?) -> Void) {
+        actionErrorMessage = nil
+        firestoreService.addReadingEntry(for: book, pagesRead: pagesRead, note: note) { [weak self] result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let updatedBook):
+                    if updatedBook.readingStatus == .read {
+                        self?.currentlyReadingBooks.removeAll { $0.id == updatedBook.id }
+                        self?.readIds.insert(updatedBook.id)
+                        if self?.libraryBooks.contains(where: { $0.id == updatedBook.id }) == false {
+                            self?.libraryBooks.append(updatedBook)
+                        }
+                    } else if let index = self?.currentlyReadingBooks.firstIndex(where: { $0.id == updatedBook.id }) {
+                        self?.currentlyReadingBooks[index] = updatedBook
+                    }
+                    completion(updatedBook)
+                case .failure(let error):
+                    self?.actionErrorMessage = error.userFacingMessage
+                    completion(nil)
+                }
+            }
+        }
+    }
+
     /// Tüm koleksiyonları yükle
     func loadAllCollections() {
         isLoading = true
@@ -444,3 +542,36 @@ class BookViewModel: ObservableObject {
         readIds.insert(book.id)
     }
 }
+
+// MARK: - Servis Protokolleri (bağımlılık enjeksiyonu / test edilebilirlik)
+
+/// Google Books arama servisi soyutlaması
+protocol BookSearchService {
+    func searchBooks(query: String, completion: @escaping (Result<[BookClass], Error>) -> Void)
+}
+
+/// Open Library arama + detay servisi soyutlaması
+protocol BookDetailProviding {
+    func searchBooks(query: String, offset: Int, limit: Int, completion: @escaping (Result<SearchResult, Error>) -> Void)
+    func fetchWorkDetails(workKey: String, completion: @escaping (Result<OpenLibraryWorkDetail, Error>) -> Void)
+}
+
+/// Firestore koleksiyon (Okundu/Okunacak/Okunuyor) CRUD soyutlaması
+protocol BookLibraryService {
+    func addBook(_ book: BookClass, completion: @escaping (Result<Void, Error>) -> Void)
+    func removeBook(_ bookId: String, completion: @escaping (Result<Void, Error>) -> Void)
+    func addBookToWantToRead(_ book: BookClass, completion: @escaping (Result<Void, Error>) -> Void)
+    func removeBookFromWantToRead(_ bookId: String, completion: @escaping (Result<Void, Error>) -> Void)
+    func loadBooks(completion: @escaping (Result<[BookClass], Error>) -> Void)
+    func loadWantToReadBooks(completion: @escaping (Result<[BookClass], Error>) -> Void)
+    func loadCurrentlyReading(completion: @escaping (Result<[BookClass], Error>) -> Void)
+    func addToCurrentlyReading(_ book: BookClass, completion: @escaping (Result<Void, Error>) -> Void)
+    func removeFromCurrentlyReading(_ bookId: String, completion: @escaping (Result<Void, Error>) -> Void)
+    func markAsRead(_ book: BookClass, readDate: Date, completion: @escaping (Result<Void, Error>) -> Void)
+    func addReadingEntry(for book: BookClass, pagesRead: Int, note: String?, completion: @escaping (Result<BookClass, Error>) -> Void)
+    func updateReadMeta(for book: BookClass, rating: Int?, updateRating: Bool, review: String?, updateReview: Bool, completion: @escaping (Result<Void, Error>) -> Void)
+}
+
+extension GoogleBooksService: BookSearchService {}
+extension OpenLibraryService: BookDetailProviding {}
+extension FirestoreService: BookLibraryService {}

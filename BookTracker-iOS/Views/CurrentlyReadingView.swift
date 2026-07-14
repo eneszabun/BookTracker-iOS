@@ -4,13 +4,23 @@ struct CurrentlyReadingView: View {
     @StateObject private var viewModel = BookViewModel()
     @State private var showingReadingEntry = false
     @State private var selectedBook: BookClass?
-    
+    @State private var showFinishConfirmation = false
+    @State private var pendingEntry: PendingReadingEntry?
+    @State private var pendingBook: BookClass?
+
     var body: some View {
         Group {
             if viewModel.isLoading {
                 ProgressView()
                     .tint(Theme.accentColor)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let error = viewModel.errorMessage, !error.isEmpty {
+                ErrorStateView(
+                    title: "Kitaplar yüklenemedi",
+                    message: error,
+                    action: { viewModel.loadCurrentlyReadingBooks() }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if viewModel.currentlyReadingBooks.isEmpty {
                 emptyState
             } else {
@@ -44,10 +54,11 @@ struct CurrentlyReadingView: View {
         }
         .sheet(isPresented: $showingReadingEntry) {
             if let book = selectedBook {
-                ReadingEntrySheetView(
+                ReadingEntrySheet(
                     book: book,
+                    currentPage: book.currentPage ?? 0,
                     onSave: { pagesRead, note in
-                        addReadingEntry(book: book, pagesRead: pagesRead, note: note)
+                        handleAddReadingEntry(book: book, pagesRead: pagesRead, note: note)
                         showingReadingEntry = false
                     },
                     onCancel: {
@@ -57,8 +68,32 @@ struct CurrentlyReadingView: View {
                 .presentationDetents([.height(350)])
             }
         }
+        .confirmationDialog("Kitabı bitir", isPresented: $showFinishConfirmation, presenting: pendingEntry) { entry in
+            Button("Okundu olarak işaretle") {
+                if let book = pendingBook {
+                    commitReadingEntry(book: book, pagesRead: entry.pagesRead, note: entry.note)
+                }
+                pendingEntry = nil
+                pendingBook = nil
+            }
+            Button("İptal", role: .cancel) {
+                pendingEntry = nil
+                pendingBook = nil
+            }
+        } message: { _ in
+            Text("Bu giriş kitabı bitirecek ve \"Okundu\" listesine taşıyacak.")
+        }
+        .alert("İşlem başarısız", isPresented: Binding(get: {
+            viewModel.actionErrorMessage != nil
+        }, set: { newValue in
+            if !newValue { viewModel.actionErrorMessage = nil }
+        })) {
+            Button("Tamam", role: .cancel) { }
+        } message: {
+            Text(viewModel.actionErrorMessage ?? "")
+        }
     }
-    
+
     private var emptyState: some View {
         VStack(spacing: 16) {
             Image(systemName: "book.fill")
@@ -76,27 +111,34 @@ struct CurrentlyReadingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     
-    private func addReadingEntry(book: BookClass, pagesRead: Int, note: String?) {
-        FirestoreService.shared.addReadingEntry(for: book, pagesRead: pagesRead, note: note) { result in
-            if case .success = result {
-                viewModel.loadCurrentlyReadingBooks()
-            }
+    /// Okuma girişi ekle; kitabı bitirecekse önce onay ister
+    private func handleAddReadingEntry(book: BookClass, pagesRead: Int, note: String?) {
+        let total = book.pageCount ?? 0
+        let current = book.currentPage ?? 0
+        if total > 0 && (current + pagesRead) >= total {
+            pendingBook = book
+            pendingEntry = PendingReadingEntry(pagesRead: pagesRead, note: note)
+            showFinishConfirmation = true
+        } else {
+            commitReadingEntry(book: book, pagesRead: pagesRead, note: note)
         }
     }
-    
+
+    private func commitReadingEntry(book: BookClass, pagesRead: Int, note: String?) {
+        viewModel.addReadingEntry(for: book, pagesRead: pagesRead, note: note) { _ in
+            viewModel.loadCurrentlyReadingBooks()
+        }
+    }
+
     private func markAsRead(_ book: BookClass) {
-        FirestoreService.shared.markAsRead(book, readDate: Date()) { result in
-            if case .success = result {
-                viewModel.loadCurrentlyReadingBooks()
-            }
+        viewModel.markAsRead(book, readDate: Date()) { success in
+            if success { viewModel.loadCurrentlyReadingBooks() }
         }
     }
-    
+
     private func removeFromCurrentlyReading(_ book: BookClass) {
-        FirestoreService.shared.removeFromCurrentlyReading(book.id) { result in
-            if case .success = result {
-                viewModel.loadCurrentlyReadingBooks()
-            }
+        viewModel.removeFromCurrentlyReading(book.id) { success in
+            if success { viewModel.loadCurrentlyReadingBooks() }
         }
     }
 }
@@ -155,7 +197,7 @@ private struct CurrentlyReadingCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text("\(book.currentPage ?? 0) / \(book.pageCount ?? 0) sayfa")
-                                .font(.system(size: 12))
+                                .font(Theme.caption())
                                 .foregroundColor(Theme.textSecondary)
                             Spacer()
                             Text("%\(Int(progress * 100))")
@@ -163,18 +205,7 @@ private struct CurrentlyReadingCard: View {
                                 .foregroundColor(Theme.accentColor)
                         }
                         
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(Theme.buttonBackground)
-                                    .frame(height: 6)
-                                
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(Theme.accentColor)
-                                    .frame(width: geo.size.width * progress, height: 6)
-                            }
-                        }
-                        .frame(height: 6)
+                        ReadingProgressBarView(progress: progress, height: 6)
                     }
                 }
             }
@@ -232,109 +263,7 @@ private struct CurrentlyReadingCard: View {
     }
     
     private var placeholderCover: some View {
-        RoundedRectangle(cornerRadius: 8)
-            .fill(Theme.buttonBackground)
-            .overlay(
-                Image(systemName: "book.closed.fill")
-                    .foregroundColor(Theme.textSecondary)
-            )
-    }
-}
-
-// MARK: - Okuma Girişi Sheet
-private struct ReadingEntrySheetView: View {
-    let book: BookClass
-    let onSave: (Int, String?) -> Void
-    let onCancel: () -> Void
-    
-    @State private var pagesRead: String = ""
-    @State private var note: String = ""
-
-    private var currentPage: Int { book.currentPage ?? 0 }
-    private var totalPages: Int { book.pageCount ?? 0 }
-
-    /// Toplam sayfa biliniyorsa kalan sayfa sayısı (aşılmasını engellemek için)
-    private var remainingPages: Int? {
-        guard totalPages > 0 else { return nil }
-        return max(0, totalPages - currentPage)
-    }
-
-    private var enteredPages: Int? {
-        guard let value = Int(pagesRead), value > 0 else { return nil }
-        return value
-    }
-
-    private var exceedsTotal: Bool {
-        guard let remaining = remainingPages, let entered = enteredPages else { return false }
-        return entered > remaining
-    }
-
-    var body: some View {
-        NavigationView {
-            VStack(spacing: 16) {
-                // Kitap bilgisi
-                VStack(spacing: 4) {
-                    Text(book.title)
-                        .font(.headline)
-                        .foregroundColor(Theme.textPrimary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-
-                    Text(totalPages > 0 ? "Mevcut: \(currentPage) / \(totalPages) sayfa" : "Mevcut: \(currentPage). sayfa")
-                        .font(.caption)
-                        .foregroundColor(Theme.textSecondary)
-                }
-
-                Divider()
-
-                // Sayfa girişi
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Kaç sayfa okudunuz?")
-                        .font(.subheadline)
-                        .foregroundColor(Theme.textSecondary)
-
-                    TextField("Sayfa sayısı", text: $pagesRead)
-                        .keyboardType(.numberPad)
-                        .textFieldStyle(.roundedBorder)
-
-                    if exceedsTotal, let remaining = remainingPages {
-                        Text("En fazla \(remaining) sayfa girebilirsin (toplam \(totalPages) sayfa).")
-                            .font(.caption)
-                            .foregroundColor(.red)
-                    }
-                }
-                
-                // Not
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Not (opsiyonel)")
-                        .font(.subheadline)
-                        .foregroundColor(Theme.textSecondary)
-                    
-                    TextField("Düşünceleriniz...", text: $note)
-                        .textFieldStyle(.roundedBorder)
-                }
-                
-                Spacer()
-            }
-            .padding()
-            .background(Theme.backgroundColor)
-            .navigationTitle("Okuma Girişi")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("İptal") { onCancel() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Kaydet") {
-                        if let pages = enteredPages, !exceedsTotal {
-                            onSave(pages, note.isEmpty ? nil : note)
-                        }
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(enteredPages == nil || exceedsTotal)
-                }
-            }
-        }
+        BookCoverPlaceholder(cornerRadius: 8)
     }
 }
 
