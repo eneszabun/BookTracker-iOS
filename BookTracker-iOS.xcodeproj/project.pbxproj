@@ -24,12 +24,12 @@
 		73A911C243B14F5991477855 /* Components/BookCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED32118F44BA4353BA956C79 /* Components/BookCardView.swift */; };
 		7A0F3B2D9C1E4F7A8B6C5D4E /* Components/BookFilterBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1D7A2B3E4F9A0B8C7D6E5F /* Components/BookFilterBar.swift */; };
 		7F3B9E9A1C2D3E4F5A6B7C8D /* Components/ErrorStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A1C0E1234AB56789CDEF012 /* Components/ErrorStateView.swift */; };
-		A1B2C3D4E5F60718293A4B5C /* Components/ReadingComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F1E2D3C4B5A69788796A5B4 /* Components/ReadingComponents.swift */; };
 		85A3429A3E729217DF2498FC /* Managers/LanguagePreferenceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5748BA876802039AEC3BA2E9 /* Managers/LanguagePreferenceManager.swift */; };
 		85B6DEBB54BF454B9192C09A /* Models/BookClass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93418C2CDB714B8D88FEE9F5 /* Models/BookClass.swift */; };
 		8D9D26D89D734710AD9BFB45 /* Utilities/Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF764489F164ACF85602614 /* Utilities/Extensions.swift */; };
 		93EFBACCCE5D438D9147ADE8 /* Components/SearchBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7ABF92BD02F4D7789E54123 /* Components/SearchBar.swift */; };
 		A0D74299411A4DEB9A99F806 /* ViewModels/ProfileViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C3A8BBF59F41AEB0379F2A /* ViewModels/ProfileViewModel.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* Components/ReadingComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F1E2D3C4B5A69788796A5B4 /* Components/ReadingComponents.swift */; };
 		A9E942D452034D3EA4503E0C /* Services/FirestoreService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 441C0DA2566344A88A123CE0 /* Services/FirestoreService.swift */; };
 		C8267777BB5D406BBE67A6D8 /* Views/WantToReadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20472F16FC8942869A6DB340 /* Views/WantToReadView.swift */; };
 		C9D1E2F3A4B5C6D7E8F90123 /* Views/CurrentlyReadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8E2F3A4B5C6D7E8F9012345 /* Views/CurrentlyReadingView.swift */; };
@@ -49,7 +49,11 @@
 		0000000000000006000000000000000E /* BookTracker-iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "BookTracker-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		06CA497B456140859985BBCE /* ViewModels/AuthenticationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/AuthenticationViewModel.swift; sourceTree = "<group>"; };
 		0A7C43E433D449EA9402AD2F /* Views/BookDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/BookDetailView.swift; sourceTree = "<group>"; };
+		0F1E2D3C4B5A69788796A5B4 /* Components/ReadingComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/ReadingComponents.swift; sourceTree = "<group>"; };
 		130B50E92F06D97B0036211C /* BookTracker-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "BookTracker-iOS.entitlements"; sourceTree = "<group>"; };
+		134EE3763006C02300FE0A4B /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
+		134EE3783006C0CF00FE0A4B /* Config-Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Config-Debug.xcconfig"; sourceTree = "<group>"; };
+		134EE37A3006C0D600FE0A4B /* Config-Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Config-Release.xcconfig"; sourceTree = "<group>"; };
 		20472F16FC8942869A6DB340 /* Views/WantToReadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/WantToReadView.swift; sourceTree = "<group>"; };
 		2F7A1B0436884FCEB90E4BD3 /* ViewModels/BookViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/BookViewModel.swift; sourceTree = "<group>"; };
 		310E52E5446D487FBD5FFD20 /* Views/HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/HomeView.swift; sourceTree = "<group>"; };
@@ -70,7 +74,6 @@
 		8FF764489F164ACF85602614 /* Utilities/Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Extensions.swift; sourceTree = "<group>"; };
 		93418C2CDB714B8D88FEE9F5 /* Models/BookClass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/BookClass.swift; sourceTree = "<group>"; };
 		9A1C0E1234AB56789CDEF012 /* Components/ErrorStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/ErrorStateView.swift; sourceTree = "<group>"; };
-		0F1E2D3C4B5A69788796A5B4 /* Components/ReadingComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/ReadingComponents.swift; sourceTree = "<group>"; };
 		A84D16A2F66A42C3B12DECFE /* Utilities/Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Theme.swift; sourceTree = "<group>"; };
 		AB41CC4EC58B4CFF899E851C /* Managers/UserSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Managers/UserSessionManager.swift; sourceTree = "<group>"; };
 		AE892F4497CDD5C5CB15B094 /* Pods_BookTracker_iOS.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_BookTracker_iOS.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -108,6 +111,9 @@
 				F03353B8B97CB77EC0B8630A /* Pods */,
 				B55E8695010B53F9CF23A293 /* Frameworks */,
 				8873E1BAFB4D39D747577E1A /* GoogleService-Info.plist */,
+				134EE3763006C02300FE0A4B /* Secrets.xcconfig */,
+				134EE3783006C0CF00FE0A4B /* Config-Debug.xcconfig */,
+				134EE37A3006C0D600FE0A4B /* Config-Release.xcconfig */,
 			);
 			sourceTree = "<group>";
 		};
@@ -339,7 +345,7 @@
 /* Begin XCBuildConfiguration section */
 		0000000000000007000000000000000E /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = F416BDC0F73C74F64E6CE73B /* Pods-BookTracker-iOS.debug.xcconfig */;
+			baseConfigurationReference = 134EE3783006C0CF00FE0A4B /* Config-Debug.xcconfig */;
 			buildSettings = {
 				ASETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -361,7 +367,7 @@
 		};
 		0000000000000008000000000000000E /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 7C0BE84497AE84F1106D70A3 /* Pods-BookTracker-iOS.release.xcconfig */;
+			baseConfigurationReference = 134EE37A3006C0D600FE0A4B /* Config-Release.xcconfig */;
 			buildSettings = {
 				ASETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
