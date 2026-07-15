@@ -23,6 +23,7 @@ struct Constants {
         static let usersCollection = "users"
         static let booksCollection = "books"
         static let wantToReadCollection = "wantToRead"
+        static let currentlyReadingCollection = "currentlyReading"
         static let bookshelvesCollection = "bookshelves"
     }
     

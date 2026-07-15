@@ -10,6 +10,10 @@ target 'BookTracker-iOS' do
   pod 'Firebase/Firestore'
   pod 'Firebase/Storage'
   pod 'GoogleSignIn'
+
+  target 'BookTrackerTests' do
+    inherit! :search_paths
+  end
 end
 
 post_install do |installer|

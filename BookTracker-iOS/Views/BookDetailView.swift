@@ -83,7 +83,7 @@ struct BookDetailView: View {
                     
                     VStack(alignment: .leading, spacing: 8) {
                         Text(book.title)
-                            .font(.system(size: 22, weight: .bold))
+                            .font(Theme.title2())
                             .foregroundColor(Theme.textPrimary)
                         
                         if !book.authors.isEmpty {
@@ -99,6 +99,9 @@ struct BookDetailView: View {
                                 Text(String(format: "%.1f", rating))
                                     .foregroundColor(Theme.textPrimary)
                             }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Ortalama puan")
+                            .accessibilityValue(String(format: "5 üzerinden %.1f", rating))
                         }
                         
                         if let formattedDate = formattedPublishedDate() {
@@ -316,19 +319,24 @@ struct BookDetailView: View {
     private var ratingSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Değerlendirme")
-                .font(.system(size: 16, weight: .bold))
+                .font(Theme.callout(.bold))
                 .foregroundColor(Theme.textPrimary)
-            
+
             HStack(spacing: 6) {
                 ForEach(1...5, id: \.self) { value in
                     Button(action: { setRating(value) }) {
                         Image(systemName: (userRating ?? 0) >= value ? "star.fill" : "star")
                             .foregroundColor(Theme.accentColor)
-                            .font(.system(size: 20))
+                            .font(Theme.title3(.regular))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("\(value) yıldız ver")
+                    .accessibilityAddTraits((userRating ?? 0) >= value ? [.isSelected] : [])
                 }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Puanınız")
+            .accessibilityValue(userRating.map { "5 üzerinden \($0) yıldız" } ?? "Puan verilmedi")
             
             if !isRead {
                 Text("Puan veya yorum eklersen kitap okundu olarak işaretlenir.")
@@ -362,11 +370,11 @@ struct BookDetailView: View {
             Button("Yorumu Kaydet") {
                 saveReview()
             }
-            .font(.system(size: 14, weight: .semibold))
+            .font(Theme.subheadline(.semibold))
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(Theme.primaryColor)
-            .foregroundColor(.white)
+            .foregroundColor(Theme.onAccent)
             .cornerRadius(10)
         }
     }
@@ -527,9 +535,9 @@ private struct StatusButton: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: isActive ? icon : icon.replacingOccurrences(of: ".fill", with: ""))
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(Theme.headline(.semibold))
                 Text(text)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(Theme.caption(.semibold))
             }
             .foregroundColor(isActive ? color : Theme.textSecondary)
             .frame(maxWidth: .infinity)
@@ -544,6 +552,9 @@ private struct StatusButton: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(text)
+        .accessibilityValue(isActive ? "Etkin" : "Etkin değil")
+        .accessibilityAddTraits(isActive ? [.isSelected] : [])
     }
 }
 
@@ -582,9 +593,9 @@ private struct ReadingProgressBar: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 12))
+                        .font(Theme.caption())
                     Text("Okuma Girişi Ekle")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(Theme.caption(.medium))
                 }
                 .foregroundColor(Theme.accentColor)
             }
@@ -809,7 +820,7 @@ private extension BookDetailView {
             if !similarBooks.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Benzer Kitaplar")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(Theme.callout(.bold))
                         .foregroundColor(Theme.textPrimary)
                     
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -828,7 +839,7 @@ private extension BookDetailView {
             if !authorBooks.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Bu Yazardan Diğer Kitaplar")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(Theme.callout(.bold))
                         .foregroundColor(Theme.textPrimary)
                     
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -954,12 +965,15 @@ private struct RecommendationCard: View {
             if let rating = book.ratingsAverage ?? book.averageRating {
                 HStack(spacing: 2) {
                     Image(systemName: "star.fill")
-                        .font(.system(size: 9))
+                        .font(Theme.caption2())
                         .foregroundColor(Theme.accentColor)
                     Text(String(format: "%.1f", rating))
-                        .font(.caption2)
+                        .font(Theme.caption2())
                         .foregroundColor(Theme.textSecondary)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Puan")
+                .accessibilityValue(String(format: "5 üzerinden %.1f", rating))
             }
         }
     }

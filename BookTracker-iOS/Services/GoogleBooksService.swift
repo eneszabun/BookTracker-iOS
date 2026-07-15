@@ -4,6 +4,10 @@ class GoogleBooksService {
     private let baseURL = "\(Constants.API.googleBooksBaseURL)/volumes"
     private let apiKey = Constants.API.googleBooksAPIKey
 
+    // Ağ isteği zaman aşımı ve geçici hatalarda basit yeniden deneme ayarları
+    private let requestTimeout: TimeInterval = 15
+    private let maxRetries = 2
+
     /// API key query string
     private var apiKeyQuery: String {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -90,55 +94,97 @@ class GoogleBooksService {
             completion(.failure(NSError(domain: "URLError", code: -1, userInfo: nil)))
             return
         }
-        
-        URLSession.shared.dataTask(with: url) { data, response, error in
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = requestTimeout
+
+        runDataTask(request, attempt: 0) { result in
+            switch result {
+            case .success(let data):
+                do {
+                    let decoder = JSONDecoder()
+                    let response = try decoder.decode(GoogleBooksResponse.self, from: data)
+                    let books = response.items?.compactMap { item -> BookClass? in
+                        return BookClass(
+                            id: item.id,
+                            title: item.volumeInfo.title ?? "Bilinmiyor",
+                            authors: item.volumeInfo.authors ?? [],
+                            description: item.volumeInfo.description ?? "",
+                            imageLinks: item.volumeInfo.imageLinks,
+                            averageRating: item.volumeInfo.averageRating,
+                            language: item.volumeInfo.language ?? "en",
+                            publishedDate: item.volumeInfo.publishedDate ?? "",
+                            publisher: item.volumeInfo.publisher,
+                            categories: item.volumeInfo.categories,
+                            pageCount: item.volumeInfo.pageCount,
+                            isbn: item.volumeInfo.isbn,
+                            industryIdentifiers: item.volumeInfo.industryIdentifiers,
+                            userRating: nil,
+                            userReview: nil,
+                            ratingsAverage: nil,
+                            firstPublishYear: nil,
+                            editionCount: nil,
+                            authorKey: nil
+                        )
+                    } ?? []
+                    completion(.success(books))
+                } catch {
+                    completion(.failure(error))
+                }
+            case .failure(let error):
+                completion(.failure(error))
+            }
+        }
+    }
+
+    /// Zaman aşımı + geçici hatalarda üstel gerilemeli (exponential backoff)
+    /// yeniden deneme uygulayan veri isteği yürütücüsü.
+    private func runDataTask(_ request: URLRequest, attempt: Int, completion: @escaping (Result<Data, Error>) -> Void) {
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            guard let self = self else { return }
+
+            if Self.isTransientFailure(error: error, response: response), attempt < self.maxRetries {
+                let delay = pow(2.0, Double(attempt)) * 0.5
+                DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
+                    self.runDataTask(request, attempt: attempt + 1, completion: completion)
+                }
+                return
+            }
+
             if let error = error {
                 completion(.failure(error))
                 return
             }
-            
+
             if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
                 let message = HTTPURLResponse.localizedString(forStatusCode: httpResponse.statusCode)
                 completion(.failure(NSError(domain: "HTTPError", code: httpResponse.statusCode, userInfo: [NSLocalizedDescriptionKey: message])))
                 return
             }
-            
+
             guard let data = data else {
                 completion(.failure(NSError(domain: "DataError", code: -1, userInfo: nil)))
                 return
             }
-            
-            do {
-                let decoder = JSONDecoder()
-                let response = try decoder.decode(GoogleBooksResponse.self, from: data)
-                let books = response.items?.compactMap { item -> BookClass? in
-                    return BookClass(
-                        id: item.id,
-                        title: item.volumeInfo.title ?? "Bilinmiyor",
-                        authors: item.volumeInfo.authors ?? [],
-                        description: item.volumeInfo.description ?? "",
-                        imageLinks: item.volumeInfo.imageLinks,
-                        averageRating: item.volumeInfo.averageRating,
-                        language: item.volumeInfo.language ?? "en",
-                        publishedDate: item.volumeInfo.publishedDate ?? "",
-                        publisher: item.volumeInfo.publisher,
-                        categories: item.volumeInfo.categories,
-                        pageCount: item.volumeInfo.pageCount,
-                        isbn: item.volumeInfo.isbn,
-                        industryIdentifiers: item.volumeInfo.industryIdentifiers,
-                        userRating: nil,
-                        userReview: nil,
-                        ratingsAverage: nil,
-                        firstPublishYear: nil,
-                        editionCount: nil,
-                        authorKey: nil
-                    )
-                } ?? []
-                completion(.success(books))
-            } catch {
-                completion(.failure(error))
-            }
+
+            completion(.success(data))
         }.resume()
+    }
+
+    /// Yeniden denemeye değer geçici hata mı? (ağ hataları veya 408/429/5xx)
+    private static func isTransientFailure(error: Error?, response: URLResponse?) -> Bool {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .timedOut, .networkConnectionLost, .cannotConnectToHost, .notConnectedToInternet, .dnsLookupFailed:
+                return true
+            default:
+                return false
+            }
+        }
+        if let http = response as? HTTPURLResponse {
+            return http.statusCode == 408 || http.statusCode == 429 || (500...599).contains(http.statusCode)
+        }
+        return false
     }
 }
 

@@ -19,14 +19,30 @@ enum FirestoreServiceError: LocalizedError {
 class FirestoreService {
     static let shared = FirestoreService()
 
-    private let db = Firestore.firestore()
+    /// Firestore offline persistence yalnızca bir kez, ilk işlemden önce
+    /// yapılandırılmalı. Birden fazla FirestoreService örneği oluşturulabildiği
+    /// için (ViewModel'ler kendi örneğini yaratıyor) tek seferlik static ile
+    /// yarış durumu önlenir.
+    private static let configureOnce: Void = {
+        let firestore = Firestore.firestore()
+        let settings = firestore.settings
+        settings.cacheSettings = PersistentCacheSettings(
+            sizeBytes: NSNumber(value: FirestoreCacheSizeUnlimited)
+        )
+        firestore.settings = settings
+    }()
+
+    private let db: Firestore = {
+        _ = FirestoreService.configureOnce
+        return Firestore.firestore()
+    }()
     private let auth = Auth.auth()
-    
+
     private enum CollectionType {
         case read
         case wantToRead
         case currentlyReading
-        
+
         var name: String {
             switch self {
             case .read:
@@ -34,7 +50,7 @@ class FirestoreService {
             case .wantToRead:
                 return Constants.Firestore.wantToReadCollection
             case .currentlyReading:
-                return "currentlyReading"
+                return Constants.Firestore.currentlyReadingCollection
             }
         }
     }
@@ -64,14 +80,47 @@ class FirestoreService {
         load(from: .wantToRead, completion: completion)
     }
     
+    /// Kullanıcı profilini yükler. Temel bilgiler (ad, e-posta, foto) Firebase
+    /// Auth oturumundan gelir; `users/{uid}` dokümanında profil alanları (bio,
+    /// özel kullanıcı adı vb.) varsa onlar önceliklidir. Profil dokümanı hiç
+    /// yoksa yalnızca Auth verisiyle profil döndürülür.
     func loadUserProfile(completion: @escaping (Result<UserProfile, Error>) -> Void) {
-        guard let uid = auth.currentUser?.uid else {
+        guard let currentUser = auth.currentUser else {
             completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
             return
         }
-        
-        let emptyProfile = UserProfile(id: uid, userName: "", email: "", bio: nil, profileImageURL: nil, createdAt: Date(), updatedAt: Date())
-        completion(.success(emptyProfile))
+
+        let uid = currentUser.uid
+        let authName = currentUser.displayName ?? ""
+        let authEmail = currentUser.email ?? ""
+        let authPhotoURL = currentUser.photoURL?.absoluteString
+
+        db.collection(Constants.Firestore.usersCollection).document(uid).getDocument { snapshot, error in
+            if let error = error {
+                completion(.failure(error))
+                return
+            }
+
+            let data = snapshot?.data() ?? [:]
+
+            let userName = (data["userName"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? authName
+            let email = (data["email"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? authEmail
+            let bio = data["bio"] as? String
+            let profileImageURL = (data["profileImageURL"] as? String) ?? authPhotoURL
+            let createdAt = (data["createdAt"] as? Timestamp)?.dateValue() ?? currentUser.metadata.creationDate ?? Date()
+            let updatedAt = (data["updatedAt"] as? Timestamp)?.dateValue() ?? createdAt
+
+            let profile = UserProfile(
+                id: uid,
+                userName: userName,
+                email: email,
+                bio: bio,
+                profileImageURL: profileImageURL,
+                createdAt: createdAt,
+                updatedAt: updatedAt
+            )
+            completion(.success(profile))
+        }
     }
     
     func getBooksCount(completion: @escaping (Int) -> Void) {
@@ -164,10 +213,10 @@ class FirestoreService {
                 updatedBook.readingStatus = .read
                 updatedBook.readDate = now
                 updatedBook.currentPage = total
-                transaction.setData(self.bookData(from: updatedBook), forDocument: readRef, merge: true)
+                transaction.setData(Self.bookData(from: updatedBook), forDocument: readRef, merge: true)
                 transaction.deleteDocument(readingRef)
             } else {
-                transaction.setData(self.bookData(from: updatedBook), forDocument: readingRef, merge: true)
+                transaction.setData(Self.bookData(from: updatedBook), forDocument: readingRef, merge: true)
             }
 
             return updatedBook
@@ -209,7 +258,7 @@ class FirestoreService {
         let batch = db.batch()
         let readRef = userDoc.collection(CollectionType.read.name).document(book.firestoreId)
         let readingRef = userDoc.collection(CollectionType.currentlyReading.name).document(book.firestoreId)
-        batch.setData(bookData(from: updatedBook), forDocument: readRef, merge: true)
+        batch.setData(Self.bookData(from: updatedBook), forDocument: readRef, merge: true)
         batch.deleteDocument(readingRef)
 
         batch.commit { error in
@@ -234,8 +283,8 @@ class FirestoreService {
             return
         }
         
-        var data = bookData(from: book)
-        
+        var data = Self.bookData(from: book)
+
         if updateRating {
             if let rating {
                 data["userRating"] = rating
@@ -278,7 +327,7 @@ class FirestoreService {
             return
         }
 
-        let data = bookData(from: book)
+        let data = Self.bookData(from: book)
         // merge:true — mevcut dokümandaki (ör. kullanıcı puanı/incelemesi) alanlar,
         // yeni payload'da yer almıyorsa korunur; tam üzerine yazma yapılmaz.
         userDoc.collection(collection.name).document(book.firestoreId).setData(data, merge: true) { error in
@@ -350,7 +399,9 @@ class FirestoreService {
         return db.collection(Constants.Firestore.usersCollection).document(uid)
     }
     
-    private func bookData(from book: BookClass) -> [String: Any] {
+    // Saf dönüşüm (instance/Firebase durumundan bağımsız): birim testlerinden
+    // canlı Firestore olmadan çağrılabilsin diye `static`.
+    static func bookData(from book: BookClass) -> [String: Any] {
         var data: [String: Any] = [
             "id": book.id,
             "firestoreId": book.firestoreId,
@@ -454,9 +505,13 @@ class FirestoreService {
     }
     
     private func book(from document: DocumentSnapshot) -> BookClass? {
-        let data = document.data() ?? [:]
-        
-        let id = data["id"] as? String ?? data["firestoreId"] as? String ?? document.documentID
+        Self.book(from: document.data() ?? [:], documentID: document.documentID)
+    }
+
+    // Saf ayrıştırma (instance/Firebase durumundan bağımsız): birim testlerinden
+    // canlı Firestore olmadan çağrılabilsin diye `static` ve sözlük tabanlı.
+    static func book(from data: [String: Any], documentID: String) -> BookClass? {
+        let id = data["id"] as? String ?? data["firestoreId"] as? String ?? documentID
         let title = data["title"] as? String ?? "Bilinmiyor"
         let authors = data["authors"] as? [String] ?? []
         let description = data["description"] as? String ?? ""

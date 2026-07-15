@@ -13,11 +13,11 @@ struct BookCardView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if isCurrentlyReading {
                         Text("OKUNUYOR")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundColor(.white)
+                            .font(Theme.caption2(.bold))
+                            .foregroundColor(Theme.onAccent)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 3)
-                            .background(Theme.accentColor)
+                            .background(Theme.accentStrong)
                             .clipShape(Capsule())
                     }
 
@@ -42,6 +42,9 @@ struct BookCardView: View {
                                 .font(.caption)
                                 .foregroundColor(Theme.buttonText)
                         }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Ortalama puan")
+                        .accessibilityValue(String(format: "5 üzerinden %.1f", rating))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

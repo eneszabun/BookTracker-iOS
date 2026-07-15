@@ -170,6 +170,9 @@ struct ProfileView: View {
                     .rotationEffect(.degrees(-90))
                     .frame(width: 120, height: 120)
                     .animation(.easeInOut(duration: 0.8), value: progressValue)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Okuma hedefi ilerlemesi")
+                    .accessibilityValue("\(viewModel.booksCount) / \(readingGoal) kitap")
                 
                 profileImage
                 
@@ -228,12 +231,13 @@ struct ProfileView: View {
     private var levelBadge: some View {
         Text("Lvl \(levelNumber)")
             .font(.caption.bold())
-            .foregroundColor(.white)
+            .foregroundColor(Theme.onAccent)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(Theme.accentColor)
+            .background(Theme.accentStrong)
             .clipShape(Capsule())
-            .shadow(color: Theme.accentColor.opacity(0.3), radius: 6, x: 0, y: 3)
+            .shadow(color: Theme.accentStrong.opacity(0.3), radius: 6, x: 0, y: 3)
+            .accessibilityLabel("Seviye \(levelNumber)")
     }
     
     private var statsGrid: some View {
@@ -318,7 +322,7 @@ struct ProfileView: View {
                         .fill(iconBackground)
                         .frame(width: 42, height: 42)
                     Image(systemName: icon)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(Theme.headline(.semibold))
                         .foregroundColor(iconColor)
                 }
                 

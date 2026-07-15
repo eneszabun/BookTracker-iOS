@@ -6,11 +6,52 @@ class OpenLibraryService {
     
     // Open Library API rate limit için User-Agent header (dokümantasyon gereği)
     private let userAgent = "BookTracker-iOS/1.0 (contact@booktracker.app)"
-    
+
+    // Ağ isteği zaman aşımı ve geçici hatalarda basit yeniden deneme ayarları
+    private let requestTimeout: TimeInterval = 15
+    private let maxRetries = 2
+
     private func createRequest(url: URL) -> URLRequest {
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = requestTimeout
         return request
+    }
+
+    /// Zaman aşımı + geçici hatalarda üstel gerilemeli (exponential backoff)
+    /// yeniden deneme uygulayan veri isteği yürütücüsü. HTTP durum kodu
+    /// doğrulaması yapılmaz; çağıran taraf yanıtı kendi ihtiyacına göre işler
+    /// (ör. ISBN uç noktasındaki 404 → nil davranışı korunur).
+    private func runDataTask(_ request: URLRequest, attempt: Int = 0, completion: @escaping (Data?, URLResponse?, Error?) -> Void) {
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            guard let self = self else { return }
+
+            if Self.isTransientFailure(error: error, response: response), attempt < self.maxRetries {
+                let delay = pow(2.0, Double(attempt)) * 0.5
+                DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
+                    self.runDataTask(request, attempt: attempt + 1, completion: completion)
+                }
+                return
+            }
+
+            completion(data, response, error)
+        }.resume()
+    }
+
+    /// Yeniden denemeye değer geçici hata mı? (ağ hataları veya 408/429/5xx)
+    private static func isTransientFailure(error: Error?, response: URLResponse?) -> Bool {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .timedOut, .networkConnectionLost, .cannotConnectToHost, .notConnectedToInternet, .dnsLookupFailed:
+                return true
+            default:
+                return false
+            }
+        }
+        if let http = response as? HTTPURLResponse {
+            return http.statusCode == 408 || http.statusCode == 429 || (500...599).contains(http.statusCode)
+        }
+        return false
     }
     
     func searchBooks(query: String, offset: Int = 0, limit: Int = 40, completion: @escaping (Result<SearchResult, Error>) -> Void) {
@@ -66,23 +107,23 @@ class OpenLibraryService {
         print("[OpenLibrary] GET \(url.absoluteString)")
         
         let request = createRequest(url: url)
-        URLSession.shared.dataTask(with: request) { data, response, error in
+        runDataTask(request) { data, response, error in
             if let error = error {
                 completion(.failure(error))
                 return
             }
-            
+
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
                 let message = HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
                 completion(.failure(NSError(domain: "HTTPError", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: message])))
                 return
             }
-            
+
             guard let data = data else {
                 completion(.failure(NSError(domain: "DataError", code: -1)))
                 return
             }
-            
+
             do {
                 let decoder = JSONDecoder()
                 let response = try decoder.decode(OpenLibraryResponse.self, from: data)
@@ -138,9 +179,9 @@ class OpenLibraryService {
             } catch {
                 completion(.failure(error))
             }
-        }.resume()
+        }
     }
-    
+
     // Detay ihtiyaçları için gerektiğinde Works endpoint kullanılabilir.
     
     private static func sanitizeDescription(_ text: String) -> String {
@@ -179,12 +220,12 @@ class OpenLibraryService {
         print("[OpenLibrary] GET Author Works: \(url.absoluteString)")
         
         let request = createRequest(url: url)
-        URLSession.shared.dataTask(with: request) { data, response, error in
+        runDataTask(request) { data, response, error in
             if let error = error {
                 completion(.failure(error))
                 return
             }
-            
+
             guard let data = data else {
                 completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Veri yok"])))
                 return
@@ -224,9 +265,9 @@ class OpenLibraryService {
             } catch {
                 completion(.failure(error))
             }
-        }.resume()
+        }
     }
-    
+
     // MARK: - Madde 12: ISBN API - ISBN ile kitap çekme
     func fetchBookByISBN(isbn: String, completion: @escaping (Result<BookClass?, Error>) -> Void) {
         let cleanISBN = isbn.replacingOccurrences(of: "-", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -244,12 +285,12 @@ class OpenLibraryService {
         print("[OpenLibrary] GET ISBN: \(url.absoluteString)")
         
         let request = createRequest(url: url)
-        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+        runDataTask(request) { data, response, error in
             if let error = error {
                 completion(.failure(error))
                 return
             }
-            
+
             if let http = response as? HTTPURLResponse, http.statusCode == 404 {
                 completion(.success(nil))
                 return
@@ -292,9 +333,9 @@ class OpenLibraryService {
             } catch {
                 completion(.failure(error))
             }
-        }.resume()
+        }
     }
-    
+
     // MARK: - Benzer kitaplar için Subject bazlı arama
     func fetchBooksBySubject(subject: String, limit: Int = 8, completion: @escaping (Result<[BookClass], Error>) -> Void) {
         let cleanSubject = subject.lowercased()
@@ -315,12 +356,12 @@ class OpenLibraryService {
         print("[OpenLibrary] GET Subject: \(url.absoluteString)")
         
         let request = createRequest(url: url)
-        URLSession.shared.dataTask(with: request) { data, response, error in
+        runDataTask(request) { data, response, error in
             if let error = error {
                 completion(.failure(error))
                 return
             }
-            
+
             guard let data = data else {
                 completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Veri yok"])))
                 return
@@ -359,9 +400,9 @@ class OpenLibraryService {
             } catch {
                 completion(.failure(error))
             }
-        }.resume()
+        }
     }
-    
+
     func fetchWorkDetails(workKey: String, completion: @escaping (Result<OpenLibraryWorkDetail, Error>) -> Void) {
         let trimmed = workKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -386,12 +427,12 @@ class OpenLibraryService {
         }
         
         let request = createRequest(url: url)
-        URLSession.shared.dataTask(with: request) { data, response, error in
+        runDataTask(request) { data, response, error in
             if let error = error {
                 completion(.failure(error))
                 return
             }
-            
+
             guard let data = data else {
                 completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Veri yok"])))
                 return
@@ -404,7 +445,7 @@ class OpenLibraryService {
             } catch {
                 completion(.failure(error))
             }
-        }.resume()
+        }
     }
 }
 

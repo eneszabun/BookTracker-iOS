@@ -25,6 +25,9 @@ struct ReadingProgressBarView: View {
             }
         }
         .frame(height: height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Okuma ilerlemesi")
+        .accessibilityValue("Yüzde \(Int(clamped * 100))")
     }
 }
 

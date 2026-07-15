@@ -91,11 +91,11 @@ struct DashboardView: View {
                     
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Hoş geldin,")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(Theme.caption(.semibold))
                             .foregroundColor(Theme.textSecondary)
                             .textCase(.uppercase)
                         Text("BookTracker")
-                            .font(.system(size: 20, weight: .bold))
+                            .font(Theme.title3(.bold))
                             .foregroundColor(Theme.textPrimary)
                     }
                 }
@@ -110,13 +110,13 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Şu An Okunuyor")
-                    .font(.system(size: 22, weight: .bold))
+                    .font(Theme.title2())
                     .foregroundColor(Theme.textPrimary)
                 Spacer()
                 NavigationLink("Tümünü Gör") {
                     CurrentlyReadingView()
                 }
-                .font(.system(size: 13, weight: .semibold))
+                .font(Theme.footnote(.semibold))
                 .foregroundColor(Theme.primaryColor)
             }
             .padding(.horizontal, 4)
@@ -148,26 +148,26 @@ struct DashboardView: View {
                         
                         VStack(alignment: .leading, spacing: 10) {
                             Text(book.title)
-                                .font(.system(size: 20, weight: .bold))
+                                .font(Theme.title3(.bold))
                                 .foregroundColor(Theme.textPrimary)
                                 .lineLimit(2)
-                            
+
                             if let author = book.authors.first {
                                 Text(author)
-                                    .font(.system(size: 15, weight: .medium))
+                                    .font(Theme.subheadline(.medium))
                                     .foregroundColor(Theme.textSecondary)
                             }
-                            
+
                             VStack(alignment: .leading, spacing: 6) {
                                 let progress = progress(for: book)
                                 HStack {
                                     Text("\(Int(progress * 100))%")
-                                        .font(.system(size: 26, weight: .bold))
+                                        .font(Theme.title(.bold))
                                         .foregroundColor(Theme.textPrimary)
                                     Spacer()
                                     if let pages = book.pageCount, pages > 0 {
                                         Text("\(currentReadPages(for: book)) / \(pages) sayfa")
-                                            .font(.system(size: 12, weight: .semibold))
+                                            .font(Theme.caption(.semibold))
                                             .foregroundColor(Theme.textSecondary)
                                     }
                                 }
@@ -182,8 +182,8 @@ struct DashboardView: View {
                             }
                             
                             Text("Okumayı Gir")
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundColor(.white)
+                                .font(Theme.subheadline(.bold))
+                                .foregroundColor(Theme.onAccent)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
                                 .background(Theme.primaryColor)
@@ -200,10 +200,10 @@ struct DashboardView: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Henüz eklenmiş kitap yok")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(Theme.headline(.semibold))
                         .foregroundColor(Theme.textPrimary)
                     Text("Başlamak için kitap ara veya okunacak listene ekle.")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(Theme.subheadline(.medium))
                         .foregroundColor(Theme.textSecondary)
                 }
                 .padding()
@@ -220,7 +220,7 @@ struct DashboardView: View {
     private var statsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("İstatistikler")
-                .font(.system(size: 18, weight: .bold))
+                .font(Theme.headline(.bold))
                 .foregroundColor(Theme.textPrimary)
                 .padding(.horizontal, 4)
             
@@ -251,7 +251,7 @@ struct DashboardView: View {
         if !noteEntries.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Son Notlar")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(Theme.headline(.bold))
                     .foregroundColor(Theme.textPrimary)
                     .padding(.horizontal, 4)
 
@@ -260,21 +260,21 @@ struct DashboardView: View {
                         ForEach(noteEntries) { note in
                             VStack(alignment: .leading, spacing: 10) {
                                 Image(systemName: "text.quote")
-                                    .font(.system(size: 30, weight: .semibold))
+                                    .font(Theme.title(.semibold))
                                     .foregroundColor(Theme.primaryColor.opacity(0.6))
                                 Text(note.text)
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(Theme.subheadline(.medium))
                                     .foregroundColor(Theme.textPrimary)
                                     .lineLimit(3)
                                     .multilineTextAlignment(.leading)
 
                                 HStack {
                                     Text("Not")
-                                        .font(.system(size: 12, weight: .bold))
+                                        .font(Theme.caption(.bold))
                                         .foregroundColor(Theme.textSecondary)
                                     Spacer()
                                     Text(note.bookTitle)
-                                        .font(.system(size: 12, weight: .bold))
+                                        .font(Theme.caption(.bold))
                                         .foregroundColor(Theme.textTertiary)
                                         .lineLimit(1)
                                 }
@@ -310,15 +310,15 @@ struct DashboardView: View {
                         .fill(Theme.backgroundColor)
                         .frame(width: 38, height: 38)
                     Image(systemName: icon)
-                        .font(.system(size: 18, weight: .bold))
+                        .font(Theme.headline(.bold))
                         .foregroundColor(iconColor)
                 }
-                
+
                 Spacer()
-                
+
                 if let badge {
                     Text(badge)
-                        .font(.system(size: 11, weight: .bold))
+                        .font(Theme.caption2(.bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(Theme.primaryColor.opacity(0.14))
@@ -326,13 +326,13 @@ struct DashboardView: View {
                         .clipShape(Capsule())
                 }
             }
-            
+
             Text(title.uppercased())
-                .font(.system(size: 12, weight: .semibold))
+                .font(Theme.caption(.semibold))
                 .foregroundColor(Theme.textSecondary)
-            
+
             Text(value)
-                .font(.system(size: 26, weight: .bold))
+                .font(Theme.title(.bold))
                 .foregroundColor(Theme.textPrimary)
         }
         .padding(16)
@@ -381,7 +381,7 @@ struct DashboardView: View {
             cornerRadius: 18,
             fill: Theme.backgroundColor,
             iconColor: Theme.primaryColor,
-            iconFont: .system(size: 26, weight: .semibold)
+            iconFont: Theme.title(.semibold)
         )
     }
     

@@ -33,6 +33,12 @@ class BookViewModel: ObservableObject {
     private var totalCount: Int = 0
     private let pageSize: Int = 40
 
+    // Arama yarış durumu (race condition) koruması: her yeni arama benzersiz bir
+    // token alır; eski aramanın geç dönen sonucu yeniyi ezmesin diye completion
+    // içinde token karşılaştırılır. Callback tabanlı servislerde URLSessionTask
+    // iptali yerine bu "generation" yaklaşımı kullanılır.
+    private var currentSearchToken = UUID()
+
     /// Geçerli sonuçların hangi kaynaktan geldiği (sayfalama sadece Open Library'de destekleniyor)
     private enum SearchSource {
         case google
@@ -61,28 +67,34 @@ class BookViewModel: ObservableObject {
     func searchBooks(query: String) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         errorMessage = nil
-        
+
         // Sayfalama state'ini sıfırla
         currentQuery = trimmed
         currentOffset = 0
         totalCount = 0
-        
+
+        // Yeni arama: eski (in-flight) sonuçları geçersiz kıl
+        let token = UUID()
+        currentSearchToken = token
+        isLoadingMore = false
+
         guard !trimmed.isEmpty else {
             // Arama temizlenince sonuçları temizle
+            isLoading = false
             books = []
             return
         }
 
-        fetchSearchResults(query: trimmed)
+        fetchSearchResults(query: trimmed, token: token)
     }
-    
+
     func loadMoreResults() {
         guard !currentQuery.isEmpty,
               !isLoading,
               !isLoadingMore,
               hasMoreResults else { return }
-        
-        fetchFromOpenLibrary(query: currentQuery, offset: currentOffset + pageSize, isLoadMore: true)
+
+        fetchFromOpenLibrary(query: currentQuery, offset: currentOffset + pageSize, isLoadMore: true, token: currentSearchToken)
     }
     
     private func filteredByQuery(_ books: [BookClass], query: String) -> [BookClass] {
@@ -375,13 +387,15 @@ class BookViewModel: ObservableObject {
     // MARK: - Hibrit Arama (Google Books birincil, Open Library fallback)
 
     /// Yeni arama başlatır: önce Google Books denenir, boş/hatalı dönerse Open Library'ye düşülür
-    private func fetchSearchResults(query: String) {
+    private func fetchSearchResults(query: String, token: UUID) {
         isLoading = true
         errorMessage = nil
 
         googleBooksService.searchBooks(query: query) { [weak self] result in
             DispatchQueue.main.async {
                 guard let self = self else { return }
+                // Eski aramanın geç dönen sonucu yeniyi ezmesin
+                guard token == self.currentSearchToken else { return }
 
                 switch result {
                 case .success(let books) where !books.isEmpty:
@@ -396,13 +410,13 @@ class BookViewModel: ObservableObject {
 
                 default:
                     // Google boş/hatalı döndüyse Open Library'ye düş
-                    self.fetchFromOpenLibrary(query: query, offset: 0, isLoadMore: false)
+                    self.fetchFromOpenLibrary(query: query, offset: 0, isLoadMore: false, token: token)
                 }
             }
         }
     }
 
-    private func fetchFromOpenLibrary(query: String, offset: Int, isLoadMore: Bool) {
+    private func fetchFromOpenLibrary(query: String, offset: Int, isLoadMore: Bool, token: UUID) {
         if isLoadMore {
             isLoadingMore = true
         } else {
@@ -413,6 +427,8 @@ class BookViewModel: ObservableObject {
         openLibraryService.searchBooks(query: query, offset: offset, limit: pageSize) { [weak self] result in
             DispatchQueue.main.async {
                 guard let self = self else { return }
+                // Eski aramanın geç dönen sonucu yeniyi ezmesin
+                guard token == self.currentSearchToken else { return }
 
                 if isLoadMore {
                     self.isLoadingMore = false

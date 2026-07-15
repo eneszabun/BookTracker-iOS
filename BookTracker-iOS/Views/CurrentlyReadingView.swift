@@ -181,13 +181,13 @@ private struct CurrentlyReadingCard: View {
                 // Detaylar
                 VStack(alignment: .leading, spacing: 6) {
                     Text(book.title)
-                        .font(.system(size: 16, weight: .bold))
+                        .font(Theme.callout(.bold))
                         .foregroundColor(Theme.textPrimary)
                         .lineLimit(2)
-                    
+
                     if let author = book.authors.first {
                         Text(author)
-                            .font(.system(size: 13))
+                            .font(Theme.footnote())
                             .foregroundColor(Theme.textSecondary)
                     }
                     
@@ -201,8 +201,8 @@ private struct CurrentlyReadingCard: View {
                                 .foregroundColor(Theme.textSecondary)
                             Spacer()
                             Text("%\(Int(progress * 100))")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundColor(Theme.accentColor)
+                                .font(Theme.caption(.bold))
+                                .foregroundColor(Theme.accentStrong)
                         }
                         
                         ReadingProgressBarView(progress: progress, height: 6)
@@ -217,43 +217,44 @@ private struct CurrentlyReadingCard: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 12))
+                            .font(Theme.caption())
                         Text("Okuma Gir")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(Theme.caption(.semibold))
                     }
-                    .foregroundColor(.white)
+                    .foregroundColor(Theme.onAccent)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
-                    .background(Theme.accentColor)
+                    .background(Theme.accentStrong)
                     .cornerRadius(8)
                 }
-                
+
                 Button {
                     onMarkAsRead()
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 12))
+                            .font(Theme.caption())
                         Text("Bitirdim")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(Theme.caption(.semibold))
                     }
-                    .foregroundColor(Theme.accentColor)
+                    .foregroundColor(Theme.accentStrong)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
                     .background(Theme.accentColor.opacity(0.15))
                     .cornerRadius(8)
                 }
-                
+
                 Button {
                     onRemove()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(Theme.caption(.semibold))
                         .foregroundColor(Theme.textSecondary)
                         .padding(8)
                         .background(Theme.buttonBackground)
                         .cornerRadius(8)
                 }
+                .accessibilityLabel("Listeden çıkar")
             }
         }
         .padding(14)
