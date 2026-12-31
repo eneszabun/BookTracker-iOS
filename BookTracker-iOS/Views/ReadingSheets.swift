@@ -19,7 +19,7 @@ struct ReadingEntrySheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 14) {
                         BookCover(book: stored, width: 48)
                         VStack(alignment: .leading, spacing: 2) {
@@ -50,7 +50,8 @@ struct ReadingEntrySheet: View {
                         .accessibilityIdentifier("note-field")
                         .cardStyle()
                 }
-                .padding(20)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
             }
             // Klavye açıkken küçük ekranlarda da görünür kalır
             .safeAreaInset(edge: .bottom) {
