@@ -97,6 +97,8 @@ class GoogleBooksService {
 
         var request = URLRequest(url: url)
         request.timeoutInterval = requestTimeout
+        // API anahtarındaki iOS uygulama kısıtlaması bu başlıkla doğrulanır; URLSession kendisi eklemez
+        request.setValue(Bundle.main.bundleIdentifier, forHTTPHeaderField: "X-Ios-Bundle-Identifier")
 
         runDataTask(request, attempt: 0) { result in
             switch result {
