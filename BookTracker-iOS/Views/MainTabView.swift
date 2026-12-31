@@ -32,10 +32,12 @@ struct MainTabView: View {
                 .tag(Tab.profile)
         }
         .environmentObject(library)
-        .overlay(alignment: .top) {
+        .overlay(alignment: .bottom) {
             if let message = library.actionErrorMessage {
                 ErrorBanner(message: message) { library.actionErrorMessage = nil }
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    // Sekme çubuğunun üstünde durur; gezinme düğmelerini kapatmaz
+                    .padding(.bottom, 72)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.spring(duration: 0.35), value: library.actionErrorMessage)

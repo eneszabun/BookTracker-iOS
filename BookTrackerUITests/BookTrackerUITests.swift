@@ -158,7 +158,8 @@ final class BookTrackerUITests: XCTestCase {
 
         field.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + "200")
         capture("14-okuma-girisi")
-        scrollAndTap(app.buttons["save-entry"])
+        XCTAssertTrue(app.buttons["save-entry"].isHittable, "Kaydet klavyenin altında kalmamalı")
+        app.buttons["save-entry"].tap()
 
         assertVisible(text(containing: "200 / 391"))
     }
@@ -172,8 +173,9 @@ final class BookTrackerUITests: XCTestCase {
         field.typeText("391")
         let save = app.buttons["save-entry"]
         XCTAssertEqual(save.label, "Kaydet ve kitabı bitir")
-        scrollAndTap(save)
+        save.tap()
 
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
         openTab("Kütüphane")
         app.segmentedControls.buttons["Okundu"].tap()
         let finished = element("book-r1")
@@ -335,7 +337,8 @@ final class BookTrackerUITests: XCTestCase {
 
     func testAccessibilityAudit() throws {
         launch()
-        let audits: XCUIAccessibilityAuditType = [.contrast, .hitRegion, .sufficientElementDescription, .trait]
+        let audits: XCUIAccessibilityAuditType = [.hitRegion, .sufficientElementDescription, .trait]
+        // Karşıtlık ThemeContrastTests'te hesaplanır
         continueAfterFailure = true
         for tab in ["Bugün", "Kütüphane", "Keşfet", "Profil"] {
             openTab(tab)

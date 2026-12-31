@@ -45,9 +45,7 @@ struct BookRow: View {
             layout {
                 if let status { StatusLabel(status: status) }
                 if let rating = book.displayRating, rating > 0 {
-                    Label(rating.formatted(.number.precision(.fractionLength(0...1)).locale(Constants.locale)), systemImage: "star.fill")
-                        .foregroundStyle(Theme.star)
-                        .accessibilityLabel("Puan \(rating.formatted(.number.precision(.fractionLength(0...1)).locale(Constants.locale)))")
+                    RatingLabel(rating: rating, isWhole: book.userRating != nil)
                 }
                 if let year = book.publishedYear {
                     Text(String(year)).foregroundStyle(Theme.textSecondary)
@@ -59,6 +57,22 @@ struct BookRow: View {
             .font(.caption)
             .labelStyle(.titleAndIcon)
         }
+    }
+}
+
+struct RatingLabel: View {
+    let rating: Double
+    var isWhole = false
+    var suffix = ""
+
+    var body: some View {
+        let value = rating.formatted(.number.precision(.fractionLength(isWhole ? 0 : 1)).locale(Constants.locale))
+        HStack(spacing: 4) {
+            Image(systemName: "star.fill").foregroundStyle(Theme.star)
+            Text(value + suffix).foregroundStyle(Theme.textSecondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Puan \(value)")
     }
 }
 

@@ -101,16 +101,18 @@ struct BookDetailView: View {
                 Text(book.authorText)
                     .font(.title3)
                     .foregroundStyle(Theme.textSecondary)
-                HStack(spacing: 14) {
+                let badges = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 6))
+                    : AnyLayout(HStackLayout(spacing: 14))
+                badges {
                     if let status {
                         StatusLabel(status: status)
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("detail-status")
                     }
                     if let rating = book.averageRating ?? book.ratingsAverage, rating > 0 {
-                        Label("\(rating.formatted(.number.precision(.fractionLength(1)).locale(Constants.locale))) ortalama", systemImage: "star.fill")
+                        RatingLabel(rating: rating, suffix: " ortalama")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.star)
                     }
                 }
                 .padding(.top, 4)

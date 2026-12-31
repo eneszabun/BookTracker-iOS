@@ -13,8 +13,9 @@ enum Theme {
     static let primary = Color.dynamic(light: 0x0A5C50, dark: 0x5BE0B5)
     static let onPrimary = Color.dynamic(light: 0xFFFFFF, dark: 0x04231E)
     /// Her iki görünümde de koyu kalan öne çıkan kart zemini
+    static let heroColors = [Color(hex: 0x0D5A4E), Color(hex: 0x03302C)]
     static let hero = LinearGradient(
-        colors: [Color(hex: 0x0D5A4E), Color(hex: 0x03302C)],
+        colors: heroColors,
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
@@ -31,7 +32,7 @@ enum Theme {
     static let reading = Color.dynamic(light: 0xA65305, dark: 0xF7B15C)
     static let wantToRead = Color.dynamic(light: 0x5148B8, dark: 0xB1ABFF)
     static let read = primary
-    static let star = Color.dynamic(light: 0xD98A00, dark: 0xFFC14D)
+    static let star = Color.dynamic(light: 0xB87400, dark: 0xFFC14D)
     static let destructive = Color.dynamic(light: 0xB3261E, dark: 0xFF8A80)
 
     /// Kapağı olmayan kitapların sırt renkleri (zemin, süs)

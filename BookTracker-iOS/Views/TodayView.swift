@@ -189,7 +189,7 @@ private struct WeekCard: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
             }
-            chart
+            if stats.pagesThisWeek > 0 { chart }
         }
         .cardStyle()
         .accessibilityElement(children: .combine)
@@ -207,7 +207,7 @@ private struct WeekCard: View {
         Chart(stats.lastSevenDays) { day in
             BarMark(
                 x: .value("Gün", Self.dayName(day.date)),
-                y: .value("Sayfa", max(day.pages, 0)),
+                y: .value("Sayfa", day.pages),
                 width: .ratio(0.55)
             )
             .foregroundStyle(Theme.primary)

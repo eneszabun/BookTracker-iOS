@@ -17,8 +17,10 @@ struct ProfileView: View {
                 let stats = ReadingStats(read: library.readBooks, reading: library.currentlyReadingBooks)
                 Group {
                     Section { accountRow }
-                    Section("\(String(stats.year)) yılın") {
+                    Section {
                         YearSummary(stats: stats, goal: goal)
+                    } header: {
+                        header("\(String(stats.year)) özeti")
                     }
                     Section {
                         Stepper(value: $goal, in: 1...365) {
@@ -34,9 +36,10 @@ struct ProfileView: View {
                             ForEach(LanguagePreferenceManager.shared.availableLanguageOptions) { Text($0.label).tag($0.code2) }
                         }
                     } header: {
-                        Text("Tercihler")
+                        header("Tercihler")
                     } footer: {
                         Text("Arama sonuçlarında bu dildeki kitaplar önce gösterilir.")
+                            .foregroundStyle(Theme.textSecondary)
                     }
                     Section {
                         Button("Geri bildirim gönder", systemImage: "envelope", action: sendFeedback)
@@ -79,6 +82,13 @@ struct ProfileView: View {
         } message: {
             Text("Bütün kitapların, notların ve puanların kalıcı olarak silinir. Devam etmek için yeniden giriş yapman istenir.")
         }
+    }
+
+    private func header(_ title: String) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Theme.textSecondary)
+            .textCase(nil)
     }
 
     private var accountRow: some View {

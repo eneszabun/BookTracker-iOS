@@ -52,6 +52,7 @@
 		E3776B3D82A94C4D8E1A2E3A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4E9F53A0C7F6441F9F2DD17E /* Assets.xcassets */; };
 		E565587A91D82EC4FBD92A0F /* LibraryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AE4B6DE0031E39462177080 /* LibraryViewModel.swift */; };
 		E92B05B8CBE22AA4E8990999 /* ReadingStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F28FFF5CB072097C2D122E /* ReadingStats.swift */; };
+		EA21C80FD02D6477FF94BB75 /* ThemeContrastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60ED80882EA217840990D426 /* ThemeContrastTests.swift */; };
 		EC558173B434D97C4E4B5EB5 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54955B10A1D66F203D3B71C5 /* DiscoverView.swift */; };
 		F09A71E3BDFD1E9414045A8B /* SearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4CA317E374ED60213EDCDE5 /* SearchViewModel.swift */; };
 		F29EEB272762587A7A3EAAEB /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F52D35DFAE1F4AF17FD6FB5A /* MainTabView.swift */; };
@@ -101,6 +102,7 @@
 		4F638D08A08C4F56B3323944 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Constants.swift; sourceTree = "<group>"; };
 		54955B10A1D66F203D3B71C5 /* DiscoverView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DiscoverView.swift; path = Views/DiscoverView.swift; sourceTree = "<group>"; };
 		5748BA876802039AEC3BA2E9 /* LanguagePreferenceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Managers/LanguagePreferenceManager.swift; sourceTree = "<group>"; };
+		60ED80882EA217840990D426 /* ThemeContrastTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThemeContrastTests.swift; sourceTree = "<group>"; };
 		6A7345F594324C6C762AF0C5 /* ReadingStatsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadingStatsTests.swift; path = ReadingStatsTests.swift; sourceTree = "<group>"; };
 		750BE7D9D5E74C65AEE98366 /* BookTrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/BookTrackerApp.swift; sourceTree = "<group>"; };
 		7C0BE84497AE84F1106D70A3 /* Pods-BookTracker-iOS.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-BookTracker-iOS.release.xcconfig"; path = "Target Support Files/Pods-BookTracker-iOS/Pods-BookTracker-iOS.release.xcconfig"; sourceTree = "<group>"; };
@@ -266,6 +268,7 @@
 				C6755AE7507029F629534E34 /* ReadingEntryInputTests.swift */,
 				6A7345F594324C6C762AF0C5 /* ReadingStatsTests.swift */,
 				C4A2DB3DDFA6F7E8A0B8B3BF /* SearchViewModelTests.swift */,
+				60ED80882EA217840990D426 /* ThemeContrastTests.swift */,
 			);
 			name = BookTrackerTests;
 			path = BookTrackerTests;
@@ -513,6 +516,7 @@
 				CBD45D29E7CEF247FF33F3A8 /* ReadingEntryInputTests.swift in Sources */,
 				16AC1465BD2541827A57594C /* ReadingStatsTests.swift in Sources */,
 				040896B3BF830EFB5C30BD92 /* SearchViewModelTests.swift in Sources */,
+				EA21C80FD02D6477FF94BB75 /* ThemeContrastTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

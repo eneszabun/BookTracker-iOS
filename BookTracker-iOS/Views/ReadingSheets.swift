@@ -49,13 +49,18 @@ struct ReadingEntrySheet: View {
                         .lineLimit(2...6)
                         .accessibilityIdentifier("note-field")
                         .cardStyle()
-
-                    Button(saveTitle, action: save)
-                        .buttonStyle(FilledButtonStyle())
-                        .disabled(!canSave)
-                        .accessibilityIdentifier("save-entry")
                 }
                 .padding(20)
+            }
+            // Klavye açıkken küçük ekranlarda da görünür kalır
+            .safeAreaInset(edge: .bottom) {
+                Button(saveTitle, action: save)
+                    .buttonStyle(FilledButtonStyle())
+                    .disabled(!canSave)
+                    .accessibilityIdentifier("save-entry")
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .background(Theme.background)
             }
             .screenBackground()
             .navigationTitle("Okuma ekle")

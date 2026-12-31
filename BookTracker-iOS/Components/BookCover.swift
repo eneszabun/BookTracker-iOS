@@ -44,13 +44,9 @@ struct GeneratedCover: View {
         ZStack(alignment: .topLeading) {
             palette.base
             Circle()
-                .fill(palette.accent.opacity(0.22))
-                .frame(width: width * 1.1, height: width * 1.1)
-                .offset(x: width * 0.42, y: width * 0.72)
-            Circle()
-                .stroke(palette.accent.opacity(0.45), lineWidth: max(1, width * 0.012))
-                .frame(width: width * 0.7, height: width * 0.7)
-                .offset(x: width * 0.12, y: width * 0.98)
+                .fill(palette.accent.opacity(0.2))
+                .frame(width: width, height: width)
+                .offset(x: width * 0.5, y: width * 0.3)
             Rectangle()
                 .fill(.black.opacity(0.18))
                 .frame(width: width * 0.05)
@@ -62,10 +58,13 @@ struct GeneratedCover: View {
                     .lineLimit(5)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
-                Text(author)
-                    .font(.system(size: width * 0.085, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .lineLimit(2)
+                // Liste boyutundaki kapaklarda yazar adı okunmayacak kadar küçülür
+                if width >= 90 {
+                    Text(author)
+                        .font(.system(size: width * 0.085, weight: .medium))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                }
             }
             .padding(.leading, width * 0.13)
             .padding(.trailing, width * 0.08)
