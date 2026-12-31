@@ -38,6 +38,8 @@ jobs:
     name: Derleme, birim ve Firestore testleri
     runs-on: macos-latest
     timeout-minutes: 60
+    outputs:
+      packaged: ${{ steps.package.outcome }}
     steps:
     - uses: actions/checkout@v5
     - uses: ./.github/actions/prepare
@@ -56,7 +58,13 @@ jobs:
           COMPILATION_CACHE_ENABLE_CACHING=YES CODE_SIGN_IDENTITY=- \
           | tee xcodebuild.log | grep -E "$LOG_FILTER"
 
+    - uses: actions/cache/save@v4
+      with:
+        path: build/CompilationCache.noindex
+        key: derleme-debug-${{ hashFiles('Podfile.lock') }}-${{ github.run_id }}
+
     - name: Test derlemesini paketle
+      id: package
       run: tar -czf products.tgz -C build/Build Products
     - uses: actions/upload-artifact@v4
       with: { name: products, path: products.tgz, retention-days: 1, compression-level: 0 }
@@ -99,10 +107,16 @@ jobs:
           -destination "generic/platform=iOS" -derivedDataPath build \
           COMPILATION_CACHE_ENABLE_CACHING=YES CODE_SIGNING_ALLOWED=NO \
           | tee xcodebuild.log | grep -E "$LOG_FILTER"
+    - uses: actions/cache/save@v4
+      with:
+        path: build/CompilationCache.noindex
+        key: derleme-release-${{ hashFiles('Podfile.lock') }}-${{ github.run_id }}
 
   ui:
     name: Arayüz (${{ matrix.name }})
     needs: build
+    # Birim testi düşse de arayüz sonuçları görülsün; derleme yoksa çalışmaz
+    if: ${{ !cancelled() && needs.build.outputs.packaged == 'success' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -136,6 +150,14 @@ jobs:
     - name: Ekran görüntülerini çıkar
       if: always()
       run: python3 scripts/export-screenshots.py TestResults.xcresult screenshots
+    - name: Önizleme (geçici)
+      if: always()
+      run: |
+        for f in screenshots/*.png; do
+          sips -Z 760 -s format jpeg -s formatOptions 45 "$f" --out /tmp/p.jpg > /dev/null
+          echo "IMG|$(basename "$f")|$(base64 -i /tmp/p.jpg)"
+        done
+
     - if: always()
       uses: actions/upload-artifact@v4
       with:

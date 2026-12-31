@@ -30,7 +30,7 @@ runs:
       pod install
       xcodebuild -version
 
-  - uses: actions/cache@v4
+  - uses: actions/cache/restore@v4
     with:
       path: build/CompilationCache.noindex
       key: derleme-${{ inputs.cache-key }}-${{ hashFiles('Podfile.lock') }}-${{ github.run_id }}
