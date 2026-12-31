@@ -57,6 +57,11 @@ extension Error {
             return "Oturum hatası oluştu."
         }
         
+        // Transaction'lar çevrimdışıyken çalışmaz (14: unavailable)
+        if nsError.domain == "FIRFirestoreErrorDomain", nsError.code == 14 {
+            return "Bu işlem için internet bağlantısı gerekiyor. Lütfen bağlantınızı kontrol edip tekrar deneyin."
+        }
+
         if nsError.domain == "HTTPError" {
             return "Sunucudan yanıt alınamadı. Lütfen daha sonra tekrar deneyin."
         }

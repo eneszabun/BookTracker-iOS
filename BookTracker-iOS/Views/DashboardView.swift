@@ -124,8 +124,7 @@ struct DashboardView: View {
             if let book = featuredBook {
                 NavigationLink {
                         BookDetailView(
-                            book: book,
-                            onAddRead: { viewModel.toggleRead(book) },
+                            book: viewModel.storedVersion(of: book),
                             onAddWantToRead: { viewModel.toggleWantToRead(book) },
                             onUpdateRating: { rating in
                                 viewModel.updateReadRating(for: book, rating: rating)

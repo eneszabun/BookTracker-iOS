@@ -134,6 +134,7 @@ struct BooksView: View {
         .onAppear {
             viewModel.loadBooks()
             viewModel.loadWantToReadBooks()
+            viewModel.loadCurrentlyReadingBooks()
         }
         .tint(Theme.accentColor)
         .alert("İşlem başarısız", isPresented: Binding(get: {
@@ -151,8 +152,7 @@ struct BooksView: View {
     
     private func detailView(for book: BookClass) -> some View {
         BookDetailView(
-            book: book,
-            onAddRead: { return viewModel.toggleRead(book) },
+            book: viewModel.storedVersion(of: book),
             onAddWantToRead: { return viewModel.toggleWantToRead(book) },
             onUpdateRating: { rating in
                 viewModel.updateReadRating(for: book, rating: rating)
@@ -161,8 +161,13 @@ struct BooksView: View {
                 viewModel.updateReadReview(for: book, review: review)
             },
             isRead: viewModel.libraryBooks.contains(where: { $0.id == book.id }),
-            isWantToRead: viewModel.wantToReadBooks.contains(where: { $0.id == book.id })
+            isWantToRead: viewModel.wantToReadBooks.contains(where: { $0.id == book.id }),
+            isCurrentlyReading: viewModel.currentlyReadingBooks.contains(where: { $0.id == book.id })
         )
+        .onDisappear {
+            // Detay ekranında liste durumu değişmiş olabilir
+            viewModel.loadAllCollections(showsLoading: false)
+        }
     }
     
     private func retryLoad() {

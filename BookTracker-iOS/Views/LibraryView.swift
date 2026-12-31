@@ -134,8 +134,7 @@ struct LibraryView: View {
     private func detailView(for book: BookClass) -> some View {
         let isCurrentlyReadingBook = currentlyReadingIds.contains(book.id)
         return BookDetailView(
-            book: book,
-            onAddRead: { viewModel.toggleRead(book) },
+            book: viewModel.storedVersion(of: book),
             onAddWantToRead: { viewModel.toggleWantToRead(book) },
             onUpdateRating: { rating in
                 viewModel.updateReadRating(for: book, rating: rating)

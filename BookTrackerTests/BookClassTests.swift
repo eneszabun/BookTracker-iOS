@@ -184,4 +184,48 @@ final class BookClassTests: XCTestCase {
         let book = makeBook(pageCount: 200, currentPage: 200)
         XCTAssertEqual(book.remainingPages, 0)
     }
+
+    // MARK: - startingReading / finishingReading
+
+    func testStartingReadingClearsPreviousReadingLog() {
+        var finished = makeBook(pageCount: 100, currentPage: 100, readingEntries: [ReadingEntry(pagesRead: 100)])
+        finished.readDate = Date(timeIntervalSince1970: 1_000)
+        let start = Date(timeIntervalSince1970: 2_000)
+
+        let restarted = finished.startingReading(at: start)
+
+        XCTAssertEqual(restarted.readingStatus, .reading)
+        XCTAssertEqual(restarted.startedReadingDate, start)
+        XCTAssertEqual(restarted.currentPage, 0)
+        XCTAssertNil(restarted.readDate)
+        XCTAssertNil(restarted.readingEntries)
+        // İlk yeni giriş kitabı bitirmemeli
+        XCTAssertEqual(restarted.addingReadingEntry(ReadingEntry(pagesRead: 10)).currentPage, 10)
+    }
+
+    func testFinishingReadingKeepsEntriesOfBothReadings() {
+        let old = ReadingEntry(id: "old", pagesRead: 100, note: "ilk okuma")
+        let shared = ReadingEntry(id: "shared", pagesRead: 5)
+        let new = ReadingEntry(id: "new", pagesRead: 100)
+        let previous = makeBook(pageCount: 100, readingEntries: [old, shared])
+            .updatingUserMeta(userRating: 4, userReview: "Güzel")
+        let reading = makeBook(pageCount: 100, currentPage: 100, readingEntries: [shared, new])
+            .updatingUserMeta(userRating: 1, userReview: nil)
+
+        let finished = reading.finishingReading(at: Date(), previousRead: previous)
+
+        XCTAssertEqual(finished.readingEntries?.map { $0.id }, ["old", "shared", "new"])
+        XCTAssertEqual(finished.readingStatus, .read)
+        XCTAssertEqual(finished.userRating, 4)
+        XCTAssertEqual(finished.userReview, "Güzel")
+    }
+
+    func testFinishingReadingForFirstTimeKeepsLog() {
+        let entry = ReadingEntry(pagesRead: 40, note: "not")
+        let finished = makeBook(pageCount: 100, currentPage: 40, readingEntries: [entry])
+            .finishingReading(at: Date(), previousRead: nil)
+
+        XCTAssertEqual(finished.readingEntries, [entry])
+        XCTAssertEqual(finished.currentPage, 100)
+    }
 }

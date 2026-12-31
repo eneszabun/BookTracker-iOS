@@ -153,16 +153,6 @@ class BookViewModel: ObservableObject {
         }
     }
     
-    func toggleRead(_ book: BookClass) -> Bool {
-        if isRead(book) {
-            removeBook(book.id)
-            return false
-        } else {
-            addBook(book)
-            return true
-        }
-    }
-    
     func updateReadRating(for book: BookClass, rating: Int?) {
         updateReadMeta(for: book, rating: rating, updateRating: true, review: nil, updateReview: false)
     }
@@ -256,22 +246,20 @@ class BookViewModel: ObservableObject {
     
     // MARK: - Okuma Durumu Yazma İşlemleri
 
-    /// Kitabı "Şu an okunuyor" listesine ekler; başarılıysa okunacak listesinden düşer
-    func addToCurrentlyReading(_ book: BookClass, completion: @escaping (Bool) -> Void) {
+    /// Kitabı "Şu an okunuyor" listesine ekler ve okunacaktan düşer; güncel kaydı (varsa mevcut ilerlemesiyle) döndürür
+    func addToCurrentlyReading(_ book: BookClass, completion: @escaping (BookClass?) -> Void) {
         actionErrorMessage = nil
         firestoreService.addToCurrentlyReading(book) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
-                case .success:
-                    self?.wantToReadBooks.removeAll { $0.id == book.id }
-                    self?.firestoreService.removeBookFromWantToRead(book.id) { _ in }
-                    if self?.currentlyReadingBooks.contains(where: { $0.id == book.id }) == false {
-                        self?.currentlyReadingBooks.append(book)
-                    }
-                    completion(true)
+                case .success(let updatedBook):
+                    self?.wantToReadBooks.removeAll { $0.id == updatedBook.id }
+                    self?.currentlyReadingBooks.removeAll { $0.id == updatedBook.id }
+                    self?.currentlyReadingBooks.append(updatedBook)
+                    completion(updatedBook)
                 case .failure(let error):
                     self?.actionErrorMessage = error.userFacingMessage
-                    completion(false)
+                    completion(nil)
                 }
             }
         }
@@ -300,13 +288,8 @@ class BookViewModel: ObservableObject {
         firestoreService.markAsRead(book, readDate: readDate) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
-                case .success:
-                    self?.currentlyReadingBooks.removeAll { $0.id == book.id }
-                    self?.wantToReadBooks.removeAll { $0.id == book.id }
-                    self?.readIds.insert(book.id)
-                    if self?.libraryBooks.contains(where: { $0.id == book.id }) == false {
-                        self?.libraryBooks.append(book)
-                    }
+                case .success(let updatedBook):
+                    self?.applyFinishedLocally(updatedBook)
                     completion(true)
                 case .failure(let error):
                     self?.actionErrorMessage = error.userFacingMessage
@@ -324,11 +307,7 @@ class BookViewModel: ObservableObject {
                 switch result {
                 case .success(let updatedBook):
                     if updatedBook.readingStatus == .read {
-                        self?.currentlyReadingBooks.removeAll { $0.id == updatedBook.id }
-                        self?.readIds.insert(updatedBook.id)
-                        if self?.libraryBooks.contains(where: { $0.id == updatedBook.id }) == false {
-                            self?.libraryBooks.append(updatedBook)
-                        }
+                        self?.applyFinishedLocally(updatedBook)
                     } else if let index = self?.currentlyReadingBooks.firstIndex(where: { $0.id == updatedBook.id }) {
                         self?.currentlyReadingBooks[index] = updatedBook
                     }
@@ -341,10 +320,31 @@ class BookViewModel: ObservableObject {
         }
     }
 
-    /// Tüm koleksiyonları yükle
-    func loadAllCollections() {
-        isLoading = true
-        errorMessage = nil
+    private func applyFinishedLocally(_ book: BookClass) {
+        currentlyReadingBooks.removeAll { $0.id == book.id }
+        wantToReadBooks.removeAll { $0.id == book.id }
+        libraryBooks.removeAll { $0.id == book.id }
+        libraryBooks.append(book)
+        readIds.insert(book.id)
+    }
+
+    /// Kitabın kullanıcı listelerindeki kaydı (ilerleme, puan, yorum dahil); listelerde yoksa kitabın kendisi
+    func storedVersion(of book: BookClass) -> BookClass {
+        let readBook = libraryBooks.first { $0.id == book.id }
+        guard let readingBook = currentlyReadingBooks.first(where: { $0.id == book.id }) else {
+            return readBook ?? book
+        }
+        guard let readBook else { return readingBook }
+        return readingBook.updatingUserMeta(userRating: readBook.userRating, userReview: readBook.userReview)
+    }
+
+    /// Tüm koleksiyonları yükle. `showsLoading: false` ekrandaki listeyi (ve açık
+    /// navigasyonu) bozmadan arka planda tazeler.
+    func loadAllCollections(showsLoading: Bool = true) {
+        if showsLoading {
+            isLoading = true
+            errorMessage = nil
+        }
         
         let group = DispatchGroup()
         
@@ -380,7 +380,7 @@ class BookViewModel: ObservableObject {
         }
         
         group.notify(queue: .main) { [weak self] in
-            self?.isLoading = false
+            if showsLoading { self?.isLoading = false }
         }
     }
     
@@ -581,9 +581,9 @@ protocol BookLibraryService {
     func loadBooks(completion: @escaping (Result<[BookClass], Error>) -> Void)
     func loadWantToReadBooks(completion: @escaping (Result<[BookClass], Error>) -> Void)
     func loadCurrentlyReading(completion: @escaping (Result<[BookClass], Error>) -> Void)
-    func addToCurrentlyReading(_ book: BookClass, completion: @escaping (Result<Void, Error>) -> Void)
+    func addToCurrentlyReading(_ book: BookClass, completion: @escaping (Result<BookClass, Error>) -> Void)
     func removeFromCurrentlyReading(_ bookId: String, completion: @escaping (Result<Void, Error>) -> Void)
-    func markAsRead(_ book: BookClass, readDate: Date, completion: @escaping (Result<Void, Error>) -> Void)
+    func markAsRead(_ book: BookClass, readDate: Date, completion: @escaping (Result<BookClass, Error>) -> Void)
     func addReadingEntry(for book: BookClass, pagesRead: Int, note: String?, completion: @escaping (Result<BookClass, Error>) -> Void)
     func updateReadMeta(for book: BookClass, rating: Int?, updateRating: Bool, review: String?, updateReview: Bool, completion: @escaping (Result<Void, Error>) -> Void)
 }

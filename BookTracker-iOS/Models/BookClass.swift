@@ -127,6 +127,36 @@ extension BookClass {
         return copy
     }
     
+    /// Yeni bir okumayı sıfırdan başlatır; önceki okumanın günlüğü ve bitiş tarihi taşınmaz
+    func startingReading(at date: Date) -> BookClass {
+        var copy = self
+        copy.readingStatus = .reading
+        copy.startedReadingDate = date
+        copy.currentPage = 0
+        copy.readDate = nil
+        copy.readingEntries = nil
+        return copy
+    }
+
+    /// Okumayı bitirir. Kitap daha önce de okunduysa eski günlük girişleri korunur,
+    /// puan ve yorum için "Okundu" kaydı esas alınır.
+    func finishingReading(at date: Date, previousRead: BookClass?) -> BookClass {
+        var copy = self
+        copy.readingStatus = .read
+        copy.readDate = date
+        copy.currentPage = pageCount ?? currentPage
+
+        if let previousRead {
+            let entries = readingEntries ?? []
+            let entryIds = Set(entries.map { $0.id })
+            let olderEntries = (previousRead.readingEntries ?? []).filter { !entryIds.contains($0.id) }
+            copy.readingEntries = olderEntries + entries
+            copy.userRating = previousRead.userRating
+            copy.userReview = previousRead.userReview
+        }
+        return copy
+    }
+
     /// Okuma ilerleme yüzdesi
     var readingProgressPercentage: Double {
         guard let total = pageCount, total > 0, let current = currentPage else { return 0 }

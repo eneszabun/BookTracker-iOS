@@ -2,7 +2,6 @@ import SwiftUI
 
 struct BookDetailView: View {
     let book: BookClass
-    var onAddRead: (() -> Bool)?
     var onAddWantToRead: (() -> Bool)?
     var onUpdateRating: ((Int?) -> Void)?
     var onUpdateReview: ((String) -> Void)?
@@ -43,7 +42,6 @@ struct BookDetailView: View {
 
     init(
         book: BookClass,
-        onAddRead: (() -> Bool)? = nil,
         onAddWantToRead: (() -> Bool)? = nil,
         onUpdateRating: ((Int?) -> Void)? = nil,
         onUpdateReview: ((String) -> Void)? = nil,
@@ -53,7 +51,6 @@ struct BookDetailView: View {
         openLibraryDetail: OpenLibraryWorkDetail? = nil
     ) {
         self.book = book
-        self.onAddRead = onAddRead
         self.onAddWantToRead = onAddWantToRead
         self.onUpdateRating = onUpdateRating
         self.onUpdateReview = onUpdateReview
@@ -171,7 +168,7 @@ struct BookDetailView: View {
                             color: Theme.accentColor
                         ) {
                             if isRead {
-                                handleAddRead() // Kaldır
+                                handleRemoveRead()
                             } else {
                                 showReadDatePicker = true // Tarih seçimi aç
                             }
@@ -400,23 +397,11 @@ struct BookDetailView: View {
     
     // MARK: - Okundu/Okunacak İşlemleri
     
-    /// Okundu butonuna basıldığında çağrılır
-    private func handleAddRead() {
-        if let onAddRead {
-            // Callback varsa (ana sayfadan gelindi)
-            let newState = onAddRead()
-            isRead = newState
-        } else {
-            // Callback yoksa (öneri kitaplarından gelindi) - ViewModel üzerinden
-            if isRead {
-                viewModel.removeBook(book.id)
-                isRead = false
-            } else {
-                viewModel.addBook(book)
-                isRead = true
-                isWantToRead = false
-            }
-        }
+    /// Kitabı "Okundu" listesinden çıkarır. Üst ekranın listesi bu ekranda yapılan
+    /// değişikliklerden habersiz olabileceği için toggle yerine doğrudan silinir.
+    private func handleRemoveRead() {
+        viewModel.removeBook(book.id)
+        isRead = false
     }
 
     /// Okunacak butonuna basıldığında çağrılır
@@ -461,13 +446,12 @@ struct BookDetailView: View {
                 if success { isCurrentlyReading = false }
             }
         } else {
-            viewModel.addToCurrentlyReading(book) { success in
-                if success {
-                    isCurrentlyReading = true
-                    isWantToRead = false
-                    currentPage = 0
-                    readingEntries = []
-                }
+            viewModel.addToCurrentlyReading(book) { updatedBook in
+                guard let updatedBook else { return }
+                isCurrentlyReading = true
+                isWantToRead = false
+                currentPage = updatedBook.currentPage ?? 0
+                readingEntries = updatedBook.readingEntries ?? []
             }
         }
     }

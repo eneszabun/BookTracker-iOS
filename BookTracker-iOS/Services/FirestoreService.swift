@@ -133,12 +133,18 @@ class FirestoreService {
     
     // MARK: - Şu An Okunuyor
     
-    func addToCurrentlyReading(_ book: BookClass, completion: @escaping (Result<Void, Error>) -> Void) {
-        var bookWithStatus = book
-        bookWithStatus.readingStatus = .reading
-        bookWithStatus.startedReadingDate = Date()
-        bookWithStatus.currentPage = 0
-        add(bookWithStatus, to: .currentlyReading, completion: completion)
+    /// Kitabı "Şu an okunuyor"a ekler ve "Okunacak"tan çıkarır. Kitap zaten
+    /// okunuyorsa sunucudaki ilerleme korunur; her durumda güncel kayıt döner.
+    func addToCurrentlyReading(_ book: BookClass, completion: @escaping (Result<BookClass, Error>) -> Void) {
+        runBookTransaction(for: book, completion: completion) { transaction, refs in
+            let existing = try Self.storedBook(at: refs.reading, in: transaction)
+            transaction.deleteDocument(refs.wantToRead)
+            if let existing { return existing }
+
+            let started = book.startingReading(at: Date())
+            transaction.setData(Self.bookData(from: started), forDocument: refs.reading)
+            return started
+        }
     }
     
     func removeFromCurrentlyReading(_ bookId: String, completion: @escaping (Result<Void, Error>) -> Void) {
@@ -164,112 +170,46 @@ class FirestoreService {
         note: String? = nil,
         completion: @escaping (Result<BookClass, Error>) -> Void
     ) {
-        guard let userDoc = userDocument() else {
-            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
-            return
-        }
-        guard !book.firestoreId.isEmpty else {
-            completion(.failure(FirestoreServiceError.invalidBook))
-            return
-        }
         guard pagesRead > 0 else {
             completion(.failure(FirestoreServiceError.invalidInput("Okunan sayfa sayısı 0'dan büyük olmalı.")))
             return
         }
 
-        let readingRef = userDoc.collection(CollectionType.currentlyReading.name).document(book.firestoreId)
-        let readRef = userDoc.collection(CollectionType.read.name).document(book.firestoreId)
         let now = Date()
+        // Transaction çakışmada yeniden çalışabilir; giriş id'si sabit kalmalı
+        let entry = ReadingEntry(date: now, pagesRead: pagesRead, note: note)
 
-        db.runTransaction({ [weak self] transaction, errorPointer -> Any? in
-            guard let self = self else { return nil }
+        runBookTransaction(for: book, completion: completion) { transaction, refs in
+            // Sunucudaki güncel kayıt (başka cihazdan gelmiş olabilir) baz alınır
+            let base = try Self.storedBook(at: refs.reading, in: transaction) ?? book
+            let updatedBook = base
+                .updatingReadingProgress(status: .reading, startedReadingDate: base.startedReadingDate ?? now)
+                .addingReadingEntry(entry)
 
-            let snapshot: DocumentSnapshot
-            do {
-                snapshot = try transaction.getDocument(readingRef)
-            } catch let fetchError as NSError {
-                errorPointer?.pointee = fetchError
-                return nil
+            if let total = updatedBook.pageCount, total > 0, (updatedBook.currentPage ?? 0) >= total {
+                return try Self.moveToRead(updatedBook, readDate: now, refs: refs, transaction: transaction)
             }
 
-            // Sunucudaki güncel girişler (başka cihazdan gelmiş olabilir) baz alınır
-            let serverBook = snapshot.exists ? self.book(from: snapshot) : nil
-            var entries = serverBook?.readingEntries ?? book.readingEntries ?? []
-            entries.append(ReadingEntry(date: now, pagesRead: pagesRead, note: note))
-
-            // Tek kaynak: currentPage = tüm girişlerin toplamı
-            let newPage = entries.reduce(0) { $0 + $1.pagesRead }
-            let startedDate = serverBook?.startedReadingDate ?? book.startedReadingDate ?? now
-
-            var updatedBook = book.updatingReadingProgress(
-                status: .reading,
-                currentPage: newPage,
-                startedReadingDate: startedDate,
-                readingEntries: entries
-            )
-
-            if let total = book.pageCount, total > 0, newPage >= total {
-                // Otomatik bitirme — aynı transaction'da atomik taşıma
-                updatedBook.readingStatus = .read
-                updatedBook.readDate = now
-                updatedBook.currentPage = total
-                transaction.setData(Self.bookData(from: updatedBook), forDocument: readRef, merge: true)
-                transaction.deleteDocument(readingRef)
-            } else {
-                transaction.setData(Self.bookData(from: updatedBook), forDocument: readingRef, merge: true)
-            }
-
+            transaction.setData(Self.bookData(from: updatedBook), forDocument: refs.reading, merge: true)
             return updatedBook
-        }) { object, error in
-            if let error = error {
-                completion(.failure(error))
-                return
-            }
-            guard let updatedBook = object as? BookClass else {
-                completion(.failure(FirestoreServiceError.invalidBook))
-                return
-            }
-            completion(.success(updatedBook))
         }
     }
 
     /// Kitabı "Okundu" olarak işaretle ve okuma tarihini kaydet.
-    /// Okundu'ya ekleme ve "şu an okunuyor"dan silme tek WriteBatch içinde
-    /// atomik yapılır; silme hatası yutulmaz.
+    /// Okuma günlüğü çağıranın elindeki kopyadan değil sunucudaki kayıttan alınır;
+    /// ekrandaki kopya eskiyse yeni girişler kaybolmaz.
     func markAsRead(
         _ book: BookClass,
         readDate: Date,
-        completion: @escaping (Result<Void, Error>) -> Void
+        completion: @escaping (Result<BookClass, Error>) -> Void
     ) {
-        guard let userDoc = userDocument() else {
-            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
-            return
-        }
-        guard !book.firestoreId.isEmpty else {
-            completion(.failure(FirestoreServiceError.invalidBook))
-            return
-        }
-
-        var updatedBook = book
-        updatedBook.readingStatus = .read
-        updatedBook.readDate = readDate
-        updatedBook.currentPage = book.pageCount ?? book.currentPage
-
-        let batch = db.batch()
-        let readRef = userDoc.collection(CollectionType.read.name).document(book.firestoreId)
-        let readingRef = userDoc.collection(CollectionType.currentlyReading.name).document(book.firestoreId)
-        batch.setData(Self.bookData(from: updatedBook), forDocument: readRef, merge: true)
-        batch.deleteDocument(readingRef)
-
-        batch.commit { error in
-            if let error = error {
-                completion(.failure(error))
-            } else {
-                completion(.success(()))
-            }
+        runBookTransaction(for: book, completion: completion) { transaction, refs in
+            let base = try Self.storedBook(at: refs.reading, in: transaction) ?? book
+            return try Self.moveToRead(base, readDate: readDate, refs: refs, transaction: transaction)
         }
     }
     
+    /// Yalnızca puan/yorum yazar; okuma ilerlemesine dokunmaz.
     func updateReadMeta(
         for book: BookClass,
         rating: Int?,
@@ -283,29 +223,14 @@ class FirestoreService {
             return
         }
         
-        var data = Self.bookData(from: book)
+        let data = Self.readMetaData(
+            for: book,
+            rating: rating,
+            updateRating: updateRating,
+            review: review,
+            updateReview: updateReview
+        )
 
-        if updateRating {
-            if let rating {
-                data["userRating"] = rating
-            } else {
-                data["userRating"] = FieldValue.delete()
-            }
-        } else {
-            data.removeValue(forKey: "userRating")
-        }
-        
-        if updateReview {
-            let trimmed = review?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if trimmed.isEmpty {
-                data["userReview"] = FieldValue.delete()
-            } else {
-                data["userReview"] = trimmed
-            }
-        } else {
-            data.removeValue(forKey: "userReview")
-        }
-        
         let docRef = userDoc.collection(CollectionType.read.name).document(book.firestoreId)
         docRef.setData(data, merge: true) { error in
             if let error {
@@ -317,6 +242,76 @@ class FirestoreService {
     }
     
     // MARK: - Private helpers
+
+    private struct BookRefs {
+        let read: DocumentReference
+        let wantToRead: DocumentReference
+        let reading: DocumentReference
+    }
+
+    /// Bir kitabın üç listedeki dokümanları üzerinde atomik işlem yürütür
+    private func runBookTransaction(
+        for book: BookClass,
+        completion: @escaping (Result<BookClass, Error>) -> Void,
+        body: @escaping (Transaction, BookRefs) throws -> BookClass
+    ) {
+        guard let userDoc = userDocument() else {
+            completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
+            return
+        }
+        guard !book.firestoreId.isEmpty else {
+            completion(.failure(FirestoreServiceError.invalidBook))
+            return
+        }
+
+        let refs = BookRefs(
+            read: userDoc.collection(CollectionType.read.name).document(book.firestoreId),
+            wantToRead: userDoc.collection(CollectionType.wantToRead.name).document(book.firestoreId),
+            reading: userDoc.collection(CollectionType.currentlyReading.name).document(book.firestoreId)
+        )
+
+        db.runTransaction({ transaction, errorPointer -> Any? in
+            do {
+                return try body(transaction, refs)
+            } catch {
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
+        }) { object, error in
+            if let error = error {
+                completion(.failure(error))
+                return
+            }
+            guard let updatedBook = object as? BookClass else {
+                completion(.failure(FirestoreServiceError.invalidBook))
+                return
+            }
+            completion(.success(updatedBook))
+        }
+    }
+
+    private static func storedBook(at ref: DocumentReference, in transaction: Transaction) throws -> BookClass? {
+        let snapshot = try transaction.getDocument(ref)
+        guard snapshot.exists, let data = snapshot.data() else { return nil }
+        return book(from: data, documentID: snapshot.documentID)
+    }
+
+    /// Kitabı "Okundu"ya taşır, diğer iki listeden siler. Firestore transaction'ında
+    /// okumalar yazmalardan önce gelmeli; bu yüzden çağırmadan önce yazma yapılmamalı.
+    private static func moveToRead(
+        _ book: BookClass,
+        readDate: Date,
+        refs: BookRefs,
+        transaction: Transaction
+    ) throws -> BookClass {
+        let previousRead = try storedBook(at: refs.read, in: transaction)
+        let finished = book.finishingReading(at: readDate, previousRead: previousRead)
+        transaction.setData(bookData(from: finished), forDocument: refs.read, merge: true)
+        transaction.deleteDocument(refs.reading)
+        transaction.deleteDocument(refs.wantToRead)
+        return finished
+    }
+
     private func add(_ book: BookClass, to collection: CollectionType, completion: @escaping (Result<Void, Error>) -> Void) {
         guard let userDoc = userDocument() else {
             completion(.failure(NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"])))
@@ -504,6 +499,41 @@ class FirestoreService {
         return data
     }
     
+    /// Puan/yorum güncellemesinin payload'ı. `book` ekranda açık kalmış eski bir kopya
+    /// olabileceği için ilerleme alanları bilerek dışarıda bırakılır.
+    static func readMetaData(
+        for book: BookClass,
+        rating: Int?,
+        updateRating: Bool,
+        review: String?,
+        updateReview: Bool
+    ) -> [String: Any] {
+        var data = bookData(from: book)
+        for key in ["currentPage", "readDate", "startedReadingDate", "readingEntries", "userRating", "userReview"] {
+            data.removeValue(forKey: key)
+        }
+        data["readingStatus"] = ReadingStatus.read.rawValue
+
+        if updateRating {
+            if let rating {
+                data["userRating"] = rating
+            } else {
+                data["userRating"] = FieldValue.delete()
+            }
+        }
+
+        if updateReview {
+            let trimmed = review?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if trimmed.isEmpty {
+                data["userReview"] = FieldValue.delete()
+            } else {
+                data["userReview"] = trimmed
+            }
+        }
+
+        return data
+    }
+
     private func book(from document: DocumentSnapshot) -> BookClass? {
         Self.book(from: document.data() ?? [:], documentID: document.documentID)
     }
