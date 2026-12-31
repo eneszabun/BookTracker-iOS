@@ -1,6 +1,16 @@
 import Foundation
 
 struct Constants {
+    /// Uygulama yalnızca Türkçe; tarih ve sayılar cihaz dilinden bağımsız biçimlenir
+    static let locale = Locale(identifier: "tr_TR")
+
+    struct Preferences {
+        static let colorScheme = "appColorScheme"
+        static let readingGoal = "readingGoalBookCount"
+        static let defaultReadingGoal = 12
+    }
+
+
     struct API {
         static let googleBooksBaseURL = "https://www.googleapis.com/books/v1"
 
@@ -24,11 +34,12 @@ struct Constants {
         static let booksCollection = "books"
         static let wantToReadCollection = "wantToRead"
         static let currentlyReadingCollection = "currentlyReading"
-        static let bookshelvesCollection = "bookshelves"
     }
     
     struct UI {
-        static let cornerRadius: CGFloat = 8
-        static let shadowRadius: CGFloat = 2
+        static let cornerRadius: CGFloat = 20
+        static let controlRadius: CGFloat = 14
+        static let spacing: CGFloat = 16
+        static let coverRatio: CGFloat = 1.5
     }
 }

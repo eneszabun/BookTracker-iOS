@@ -1,44 +1,69 @@
+import AuthenticationServices
 import Foundation
 
-class UserSessionManager: ObservableObject {
-    @Published var isUserLoggedIn = false
-    @Published var currentUser: CurrentUser?
-    
-    private let authService = FirebaseAuthService.shared
-    private let authViewModel = AuthenticationViewModel()
-    
-    init() {
-        checkUserStatus()
+final class UserSessionManager: ObservableObject {
+    @Published private(set) var account: UserAccount?
+    @Published private(set) var isWorking = false
+    @Published var errorMessage: String?
+
+    private let authService: AuthService
+    private let libraryService: LibraryService
+
+    init(
+        authService: AuthService = AppServices.shared.auth,
+        libraryService: LibraryService = AppServices.shared.library
+    ) {
+        self.authService = authService
+        self.libraryService = libraryService
+        account = authService.currentAccount
     }
-    
-    func checkUserStatus() {
-        if let user = authService.getCurrentUser() {
-            isUserLoggedIn = true
-            currentUser = CurrentUser()
-        } else {
-            isUserLoggedIn = false
-        }
+
+    func signInWithGoogle() {
+        begin()
+        authService.signInWithGoogle { [weak self] in self?.finish($0) }
     }
-    
-    func signInWithGoogle(completion: @escaping (Result<Void, Error>) -> Void) {
-        authViewModel.signInWithGoogle { [weak self] result in
-            switch result {
-            case .success:
-                self?.checkUserStatus()
-                completion(.success(()))
-            case .failure(let error):
-                completion(.failure(error))
-            }
-        }
+
+    func prepareAppleRequest(_ request: ASAuthorizationAppleIDRequest) {
+        authService.prepareAppleRequest(request)
     }
-    
+
+    func signInWithApple(_ result: Result<ASAuthorization, Error>) {
+        begin()
+        authService.signInWithApple(result) { [weak self] in self?.finish($0) }
+    }
+
     func logout() {
         do {
             try authService.signOut()
-            isUserLoggedIn = false
-            currentUser = nil
+            errorMessage = nil
+            account = nil
         } catch {
-            print("Logout hatası: \(error.localizedDescription)")
+            errorMessage = "Çıkış yapılamadı. Lütfen tekrar deneyin."
+        }
+    }
+
+    func deleteAccount() {
+        begin()
+        authService.deleteAccount(
+            cleanup: { [libraryService] in libraryService.deleteAllUserData(completion: $0) },
+            completion: { [weak self] in self?.finish($0) }
+        )
+    }
+
+    private func begin() {
+        isWorking = true
+        errorMessage = nil
+    }
+
+    private func finish(_ result: Result<Void, Error>) {
+        DispatchQueue.main.async {
+            self.isWorking = false
+            switch result {
+            case .success:
+                self.account = self.authService.currentAccount
+            case .failure(let error):
+                self.errorMessage = error.isUserCancellation ? nil : error.userFacingMessage
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-class OpenLibraryService {
+final class OpenLibraryService {
     private let baseURL = "https://openlibrary.org/search.json"
     private let worksBaseURL = "https://openlibrary.org"
     
@@ -20,8 +20,7 @@ class OpenLibraryService {
 
     /// Zaman aşımı + geçici hatalarda üstel gerilemeli (exponential backoff)
     /// yeniden deneme uygulayan veri isteği yürütücüsü. HTTP durum kodu
-    /// doğrulaması yapılmaz; çağıran taraf yanıtı kendi ihtiyacına göre işler
-    /// (ör. ISBN uç noktasındaki 404 → nil davranışı korunur).
+    /// doğrulaması yapılmaz; çağıran taraf yanıtı kendi ihtiyacına göre işler.
     private func runDataTask(_ request: URLRequest, attempt: Int = 0, completion: @escaping (Data?, URLResponse?, Error?) -> Void) {
         URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             guard let self = self else { return }
@@ -98,13 +97,13 @@ class OpenLibraryService {
             items.append(URLQueryItem(name: "title", value: rawQuery))
         }
         components?.queryItems = items
+        let encodedQuery = components?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        components?.percentEncodedQuery = encodedQuery
         
         guard let url = components?.url else {
             completion(.failure(NSError(domain: "URLError", code: -1)))
             return
         }
-        
-        print("[OpenLibrary] GET \(url.absoluteString)")
         
         let request = createRequest(url: url)
         runDataTask(request) { data, response, error in
@@ -141,11 +140,11 @@ class OpenLibraryService {
                     }
                     
                     let authors = doc.author_name ?? []
-                    let language = doc.language?.first ?? "en"
+                    let language = doc.language?.first ?? ""
                     let publisher = edition?.publisher?.first ?? doc.publisher?.first
                     let publishedDate = edition?.publish_date?.first ?? doc.publish_date?.first ?? ""
                     let descriptionRaw = edition?.description?.text ?? doc.description?.text ?? ""
-                    let description = Self.sanitizeDescription(descriptionRaw)
+                    let description = BookClass.cleanedDescription(descriptionRaw)
                     
                     return BookClass(
                         id: edition?.key ?? doc.key,
@@ -157,7 +156,7 @@ class OpenLibraryService {
                         language: language,
                         publishedDate: publishedDate,
                         publisher: publisher,
-                        categories: doc.subject,
+                        categories: doc.subject.map { Array($0.prefix(20)) },
                         pageCount: doc.number_of_pages_median,
                         isbn: doc.isbn?.first,
                         industryIdentifiers: nil,
@@ -166,7 +165,8 @@ class OpenLibraryService {
                         ratingsAverage: doc.ratings_average,
                         firstPublishYear: doc.first_publish_year,
                         editionCount: doc.edition_count,
-                        authorKey: doc.author_key?.first
+                        authorKey: doc.author_key?.first,
+                        openLibraryWorkKey: doc.key
                     )
                 }
                 
@@ -182,18 +182,7 @@ class OpenLibraryService {
         }
     }
 
-    // Detay ihtiyaçları için gerektiğinde Works endpoint kullanılabilir.
-    
-    private static func sanitizeDescription(_ text: String) -> String {
-        let separator = "-----"
-        if let range = text.range(of: separator) {
-            let trimmed = text[..<range.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty { return trimmed }
-        }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-    
-    // MARK: - Madde 11: Authors API - Yazarın diğer kitapları
+    // MARK: - Authors API - Yazarın diğer kitapları
     func fetchAuthorWorks(authorKey: String, limit: Int = 8, completion: @escaping (Result<[BookClass], Error>) -> Void) {
         let trimmed = authorKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -217,8 +206,6 @@ class OpenLibraryService {
             return
         }
         
-        print("[OpenLibrary] GET Author Works: \(url.absoluteString)")
-        
         let request = createRequest(url: url)
         runDataTask(request) { data, response, error in
             if let error = error {
@@ -236,7 +223,7 @@ class OpenLibraryService {
                 let response = try decoder.decode(AuthorWorksResponse.self, from: data)
                 let books = response.entries.compactMap { entry -> BookClass? in
                     guard let title = entry.title else { return nil }
-                    let coverURL: String? = entry.covers?.first.map { "https://covers.openlibrary.org/b/id/\($0)-M.jpg" }
+                    let coverURL: String? = entry.covers?.first { $0 > 0 }.map { "https://covers.openlibrary.org/b/id/\($0)-M.jpg" }
                     let imageLinks = coverURL.map { ImageLinks(smallThumbnail: $0, thumbnail: $0) }
                     
                     return BookClass(
@@ -246,7 +233,7 @@ class OpenLibraryService {
                         description: entry.description?.text ?? "",
                         imageLinks: imageLinks,
                         averageRating: nil,
-                        language: "en",
+                        language: "",
                         publishedDate: entry.first_publish_date ?? "",
                         publisher: nil,
                         categories: entry.subjects,
@@ -268,79 +255,14 @@ class OpenLibraryService {
         }
     }
 
-    // MARK: - Madde 12: ISBN API - ISBN ile kitap çekme
-    func fetchBookByISBN(isbn: String, completion: @escaping (Result<BookClass?, Error>) -> Void) {
-        let cleanISBN = isbn.replacingOccurrences(of: "-", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanISBN.isEmpty else {
-            completion(.success(nil))
-            return
-        }
-        
-        let urlString = "\(worksBaseURL)/isbn/\(cleanISBN).json"
-        guard let url = URL(string: urlString) else {
-            completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Geçersiz URL"])))
-            return
-        }
-        
-        print("[OpenLibrary] GET ISBN: \(url.absoluteString)")
-        
-        let request = createRequest(url: url)
-        runDataTask(request) { data, response, error in
-            if let error = error {
-                completion(.failure(error))
-                return
-            }
-
-            if let http = response as? HTTPURLResponse, http.statusCode == 404 {
-                completion(.success(nil))
-                return
-            }
-            
-            guard let data = data else {
-                completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Veri yok"])))
-                return
-            }
-            
-            do {
-                let decoder = JSONDecoder()
-                let edition = try decoder.decode(ISBNEditionResponse.self, from: data)
-                
-                let coverURL: String? = edition.covers?.first.map { "https://covers.openlibrary.org/b/id/\($0)-M.jpg" }
-                let imageLinks = coverURL.map { ImageLinks(smallThumbnail: $0, thumbnail: $0) }
-                
-                let book = BookClass(
-                    id: edition.key,
-                    title: edition.title,
-                    authors: edition.authors?.compactMap { $0.key } ?? [],
-                    description: edition.description?.text ?? "",
-                    imageLinks: imageLinks,
-                    averageRating: nil,
-                    language: edition.languages?.first?.key?.replacingOccurrences(of: "/languages/", with: "") ?? "en",
-                    publishedDate: edition.publish_date ?? "",
-                    publisher: edition.publishers?.first,
-                    categories: edition.subjects,
-                    pageCount: edition.number_of_pages,
-                    isbn: cleanISBN,
-                    industryIdentifiers: nil,
-                    userRating: nil,
-                    userReview: nil,
-                    ratingsAverage: nil,
-                    firstPublishYear: nil,
-                    editionCount: nil,
-                    authorKey: nil
-                )
-                completion(.success(book))
-            } catch {
-                completion(.failure(error))
-            }
-        }
-    }
-
     // MARK: - Benzer kitaplar için Subject bazlı arama
     func fetchBooksBySubject(subject: String, limit: Int = 8, completion: @escaping (Result<[BookClass], Error>) -> Void) {
         let cleanSubject = subject.lowercased()
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: " ", with: "_")
+            .replacingOccurrences(of: "/", with: " ")
+            .split(separator: " ")
+            .joined(separator: "_")
+            .addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "_-,"))) ?? ""
         
         guard !cleanSubject.isEmpty else {
             completion(.success([]))
@@ -352,8 +274,6 @@ class OpenLibraryService {
             completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Geçersiz URL"])))
             return
         }
-        
-        print("[OpenLibrary] GET Subject: \(url.absoluteString)")
         
         let request = createRequest(url: url)
         runDataTask(request) { data, response, error in
@@ -381,7 +301,7 @@ class OpenLibraryService {
                         description: "",
                         imageLinks: imageLinks,
                         averageRating: nil,
-                        language: "en",
+                        language: "",
                         publishedDate: work.first_publish_year.map { String($0) } ?? "",
                         publisher: nil,
                         categories: [subject],
@@ -403,48 +323,58 @@ class OpenLibraryService {
         }
     }
 
-    func fetchWorkDetails(workKey: String, completion: @escaping (Result<OpenLibraryWorkDetail, Error>) -> Void) {
-        let trimmed = workKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Geçersiz work id"])))
+    /// Kitabın eser (work) detaylarını getirir. Yalnızca baskı kimliği bilinen eski
+    /// kayıtlarda önce baskıdan eserin anahtarı bulunur.
+    func fetchWorkDetails(for book: BookClass, completion: @escaping (Result<OpenLibraryWorkDetail, Error>) -> Void) {
+        if let workKey = Self.workPath(from: book.openLibraryWorkKey ?? book.id) {
+            fetchJSON(path: workKey, completion: completion)
             return
         }
-        
-        let normalizedKey: String = {
-            if trimmed.hasPrefix("/works/") {
-                return trimmed
-            } else if trimmed.hasPrefix("works/") {
-                return "/\(trimmed)"
-            } else {
-                return "/works/\(trimmed)"
+
+        let editionId = book.id.split(separator: "/").last.map(String.init) ?? ""
+        guard editionId.hasPrefix("OL"), editionId.hasSuffix("M") else {
+            completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Geçersiz kitap kimliği"])))
+            return
+        }
+        fetchJSON(path: "/books/\(editionId)") { (result: Result<OpenLibraryEditionWorks, Error>) in
+            switch result {
+            case .success(let edition):
+                guard let key = edition.works?.first?.key, let workKey = Self.workPath(from: key) else {
+                    completion(.failure(NSError(domain: "DataError", code: -1)))
+                    return
+                }
+                self.fetchJSON(path: workKey, completion: completion)
+            case .failure(let error):
+                completion(.failure(error))
             }
-        }()
-        
-        let urlString = "\(worksBaseURL)\(normalizedKey).json"
-        guard let url = URL(string: urlString) else {
+        }
+    }
+
+    /// "/works/OL1W", "works/OL1W" ve "OL1W" → "/works/OL1W"; eser anahtarı değilse nil
+    static func workPath(from key: String) -> String? {
+        guard let id = key.split(separator: "/").last, id.hasPrefix("OL"), id.hasSuffix("W") else { return nil }
+        return "/works/\(id)"
+    }
+
+    private func fetchJSON<T: Decodable>(path: String, completion: @escaping (Result<T, Error>) -> Void) {
+        guard let url = URL(string: "\(worksBaseURL)\(path).json") else {
             completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Geçersiz URL"])))
             return
         }
-        
-        let request = createRequest(url: url)
-        runDataTask(request) { data, response, error in
-            if let error = error {
+        runDataTask(createRequest(url: url)) { data, response, error in
+            if let error {
                 completion(.failure(error))
                 return
             }
-
-            guard let data = data else {
-                completion(.failure(NSError(domain: "OpenLibrary", code: -1, userInfo: [NSLocalizedDescriptionKey: "Veri yok"])))
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                completion(.failure(NSError(domain: "HTTPError", code: http.statusCode)))
                 return
             }
-            
-            do {
-                let decoder = JSONDecoder()
-                let detail = try decoder.decode(OpenLibraryWorkDetail.self, from: data)
-                completion(.success(detail))
-            } catch {
-                completion(.failure(error))
+            guard let data else {
+                completion(.failure(NSError(domain: "DataError", code: -1)))
+                return
             }
+            completion(Result { try JSONDecoder().decode(T.self, from: data) })
         }
     }
 }
@@ -513,7 +443,7 @@ private struct OpenLibraryEditionDoc: Decodable {
     let description: OpenLibraryDescription?
 }
 
-// MARK: - Author Works Response (Madde 11)
+// MARK: - Author Works Response
 private struct AuthorWorksResponse: Decodable {
     let entries: [AuthorWorkEntry]
 }
@@ -525,28 +455,6 @@ private struct AuthorWorkEntry: Decodable {
     let first_publish_date: String?
     let subjects: [String]?
     let description: OpenLibraryDescription?
-}
-
-// MARK: - ISBN Edition Response (Madde 12)
-private struct ISBNEditionResponse: Decodable {
-    let key: String
-    let title: String
-    let authors: [ISBNAuthorRef]?
-    let publishers: [String]?
-    let publish_date: String?
-    let number_of_pages: Int?
-    let covers: [Int]?
-    let languages: [ISBNLanguageRef]?
-    let subjects: [String]?
-    let description: OpenLibraryDescription?
-}
-
-private struct ISBNAuthorRef: Decodable {
-    let key: String?
-}
-
-private struct ISBNLanguageRef: Decodable {
-    let key: String?
 }
 
 // MARK: - Subject Response (Benzer kitaplar)
@@ -569,6 +477,14 @@ private struct SubjectAuthor: Decodable {
 }
 
 // MARK: - Work Detail
+private struct OpenLibraryEditionWorks: Decodable {
+    struct WorkReference: Decodable {
+        let key: String
+    }
+
+    let works: [WorkReference]?
+}
+
 struct OpenLibraryWorkDetail: Decodable {
     let key: String
     let description: DescriptionValue?

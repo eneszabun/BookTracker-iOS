@@ -34,6 +34,7 @@ final class FirestoreServiceRoundTripTests: XCTestCase {
             firstPublishYear: 2015,
             editionCount: 7,
             authorKey: "OL456A",
+            openLibraryWorkKey: "/works/OL123W",
             readingStatus: .reading,
             currentPage: 100,
             readDate: Date(timeIntervalSince1970: 1_700_000_000),
@@ -80,6 +81,7 @@ final class FirestoreServiceRoundTripTests: XCTestCase {
         XCTAssertEqual(result.firstPublishYear, original.firstPublishYear)
         XCTAssertEqual(result.editionCount, original.editionCount)
         XCTAssertEqual(result.authorKey, original.authorKey)
+        XCTAssertEqual(result.openLibraryWorkKey, original.openLibraryWorkKey)
     }
 
     func testIndustryIdentifiersPreserved() throws {
@@ -179,5 +181,29 @@ final class FirestoreServiceRoundTripTests: XCTestCase {
 
         XCTAssertNil(result.userReview)
         XCTAssertEqual(result.userRating, 3)
+    }
+
+    // MARK: - readMetaData
+
+    func testReadMetaDataDoesNotContainProgressFields() {
+        let data = FirestoreService.readMetaData(
+            for: makeFullBook(), rating: 3, updateRating: true, review: nil, updateReview: false
+        )
+
+        for key in ["currentPage", "readDate", "startedReadingDate", "readingEntries"] {
+            XCTAssertNil(data[key], "\(key) puan güncellemesinde yazılmamalı")
+        }
+        XCTAssertEqual(data["userRating"] as? Int, 3)
+        XCTAssertNil(data["userReview"], "Güncellenmeyen yorum payload'da olmamalı")
+        XCTAssertEqual(data["readingStatus"] as? String, "read")
+    }
+
+    func testReadMetaDataTrimsReviewAndLeavesRatingOut() {
+        let data = FirestoreService.readMetaData(
+            for: makeFullBook(), rating: nil, updateRating: false, review: "  Yeni yorum \n", updateReview: true
+        )
+
+        XCTAssertEqual(data["userReview"] as? String, "Yeni yorum")
+        XCTAssertNil(data["userRating"])
     }
 }

@@ -1,29 +1,28 @@
 import SwiftUI
 
 struct RootView: View {
-    @EnvironmentObject var sessionManager: UserSessionManager
-    @AppStorage("appColorScheme") private var appColorScheme: String = "system"
-    
+    @EnvironmentObject private var session: UserSessionManager
+    @AppStorage(Constants.Preferences.colorScheme) private var colorSchemeName = "system"
+
     var body: some View {
-        if sessionManager.isUserLoggedIn {
-            HomeView()
-                .preferredColorScheme(colorScheme)
-        } else {
-            AuthenticationView()
-                .preferredColorScheme(colorScheme)
+        Group {
+            if let account = session.account {
+                // Hesap değiştiğinde önceki kullanıcının listeleri bellekte kalmasın
+                MainTabView().id(account.uid)
+            } else {
+                WelcomeView()
+            }
         }
+        .environment(\.locale, Constants.locale)
+        .tint(Theme.primary)
+        .preferredColorScheme(colorScheme)
     }
-    
+
     private var colorScheme: ColorScheme? {
-        switch appColorScheme {
+        switch colorSchemeName {
         case "light": return .light
         case "dark": return .dark
         default: return nil
         }
     }
-}
-
-#Preview {
-    RootView()
-        .environmentObject(UserSessionManager())
 }

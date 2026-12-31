@@ -1,262 +1,157 @@
 import SwiftUI
 
 struct LibraryView: View {
-    @StateObject private var viewModel = BookViewModel()
-    @State private var searchText: String = ""
-    @State private var sortOption: BookSortOption = .newest
-    @State private var yearFilter: BookYearFilter = .all
-    @State private var selectedAuthor: String?
-    @State private var selectedCategory: String?
-    
-    /// Şu an okunan kitapların id'leri (kütüphanede ayrı etiketle gösterilir)
-    private var currentlyReadingIds: Set<String> {
-        Set(viewModel.currentlyReadingBooks.map { $0.id })
+    @Binding var section: BookList
+    let onDiscover: () -> Void
+
+    @EnvironmentObject private var library: LibraryViewModel
+    @State private var searchText = ""
+    @State private var filter = BookListFilter()
+    @State private var entryBook: BookClass?
+    @State private var finishingBook: BookClass?
+    @State private var removal: (book: BookClass, list: BookList)?
+
+    private var books: [BookClass] {
+        switch section {
+        case .currentlyReading: return library.currentlyReadingBooks
+        case .wantToRead: return library.wantToReadBooks
+        case .read: return library.readBooks
+        }
     }
 
-    /// Okundu listesi + şu an okunuyor listesi (aynı kitap iki yerde birden görünmesin diye tekilleştirilir)
-    private var mergedBooks: [BookClass] {
-        let readingIds = currentlyReadingIds
-        let finished = viewModel.libraryBooks.filter { !readingIds.contains($0.id) }
-        return viewModel.currentlyReadingBooks + finished
-    }
-
-    // Kütüphanedeki kitaplardan benzersiz yazarlar (en fazla 10 tane)
-    private var availableAuthors: [String] {
-        let allAuthors = mergedBooks.flatMap { $0.authors }
-        var seen = Set<String>()
-        var unique: [String] = []
-        for author in allAuthors {
-            let trimmed = author.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
-            seen.insert(trimmed)
-            unique.append(trimmed)
-            if unique.count >= 10 { break }
-        }
-        return unique
-    }
-    
-    // Kütüphanedeki kitaplardan benzersiz kategoriler (en fazla 10 tane)
-    private var availableCategories: [String] {
-        let allCategories = mergedBooks.compactMap { $0.categories }.flatMap { $0 }
-        var seen = Set<String>()
-        var unique: [String] = []
-        for category in allCategories {
-            let trimmed = category.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
-            seen.insert(trimmed)
-            unique.append(trimmed)
-            if unique.count >= 10 { break }
-        }
-        return unique
-    }
-    
-    private var displayedBooks: [BookClass] {
-        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let base = trimmed.isEmpty ? mergedBooks : mergedBooks.filter { book in
-            book.title.localizedCaseInsensitiveContains(trimmed) ||
-            book.authors.contains(where: { $0.localizedCaseInsensitiveContains(trimmed) })
-        }
-        var filtered = filterByYear(base)
-        filtered = filterByAuthor(filtered)
-        filtered = filterByCategory(filtered)
-        return sortByYear(filtered)
-    }
-    
     var body: some View {
-        NavigationView {
-            VStack {
-                SearchBar(text: $searchText)
-                    .padding(.horizontal)
-                    .padding(.top, 8)
-                
-                BookFilterBar(
-                    sortOption: $sortOption,
-                    yearFilter: $yearFilter,
-                    selectedAuthor: $selectedAuthor,
-                    selectedCategory: $selectedCategory,
-                    availableAuthors: availableAuthors,
-                    availableCategories: availableCategories
-                )
-                .padding(.horizontal)
-                .padding(.bottom, 6)
-                
-                if viewModel.isLoading {
-                    ProgressView()
-                        .tint(Theme.accentColor)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                } else if let error = viewModel.errorMessage, !error.isEmpty {
-                    ErrorStateView(
-                        title: "Kütüphane yüklenemedi",
-                        message: error,
-                        action: retryLoad
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                } else if displayedBooks.isEmpty {
-                    emptyContent 
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 12) {
-                            ForEach(displayedBooks) { book in
-                                NavigationLink(destination: detailView(for: book)) {
-                                    BookCardView(book: book, isCurrentlyReading: currentlyReadingIds.contains(book.id))
-                                }
-                            }
-                        }
-                        .padding()
-                    }
-                    .scrollDismissesKeyboard(.interactively)
-                    .background(Theme.backgroundColor)
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Constants.UI.spacing) {
+                    sectionPicker
+                    content
+                }
+                .padding(.horizontal, Constants.UI.spacing)
+                .padding(.bottom, 24)
+            }
+            .screenBackground()
+            .navigationTitle("Kütüphane")
+            .navigationDestination(for: BookClass.self) { BookDetailView(book: $0) }
+            .searchable(text: $searchText, prompt: "Kitap veya yazar")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    BookFilterMenu(filter: $filter, books: books, defaultSortTitle: "Son eklenen")
+                        .disabled(books.isEmpty)
                 }
             }
-            .navigationTitle("Kütüphanem")
-            .onAppear {
-                viewModel.loadBooks()
-                viewModel.loadWantToReadBooks()
-                viewModel.loadCurrentlyReadingBooks()
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.backgroundColor.ignoresSafeArea())
         }
-        .tint(Theme.accentColor)
-        .alert("İşlem başarısız", isPresented: Binding(get: {
-            viewModel.actionErrorMessage != nil
-        }, set: { newValue in
-            if !newValue {
-                viewModel.actionErrorMessage = nil
-            }
-        })) {
-            Button("Tamam", role: .cancel) { }
-        } message: {
-            Text(viewModel.actionErrorMessage ?? "")
-        }
-    }
-    
-    private func detailView(for book: BookClass) -> some View {
-        let isCurrentlyReadingBook = currentlyReadingIds.contains(book.id)
-        return BookDetailView(
-            book: book,
-            onAddRead: { viewModel.toggleRead(book) },
-            onAddWantToRead: { viewModel.toggleWantToRead(book) },
-            onUpdateRating: { rating in
-                viewModel.updateReadRating(for: book, rating: rating)
-            },
-            onUpdateReview: { review in
-                viewModel.updateReadReview(for: book, review: review)
-            },
-            isRead: !isCurrentlyReadingBook,
-            isWantToRead: viewModel.wantToReadBooks.contains(where: { $0.id == book.id }),
-            isCurrentlyReading: isCurrentlyReadingBook
-        )
-    }
-    
-    private var emptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "books.vertical")
-                .font(.system(size: 40))
-                .foregroundColor(Theme.accentColor)
-            Text("Kütüphanende kitap yok")
-                .foregroundColor(Theme.textSecondary)
-            Text("Keşfet sekmesinden kitap ekleyebilirsin.")
-                .font(.caption)
-                .foregroundColor(Theme.textTertiary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-    }
-    
-    private var filteredEmptyState: some View {
-        VStack(spacing: 8) {
-            Text("Filtreye uygun kitap bulunamadı")
-                .foregroundColor(Theme.textSecondary)
-            Text("Arama veya filtreleri değiştirerek tekrar deneyin.")
-                .font(.caption)
-                .foregroundColor(Theme.textTertiary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-    }
-    
-    @ViewBuilder
-    private var emptyContent: some View {
-        if mergedBooks.isEmpty {
-            emptyState
-        } else {
-            filteredEmptyState
+        .onChange(of: section) { filter.clearFilters() }
+        .sheet(item: $entryBook) { ReadingEntrySheet(book: $0) }
+        .sheet(item: $finishingBook) { FinishBookSheet(book: $0) }
+        .confirmationDialog(
+            removal.map { "“\($0.book.title)” kaldırılsın mı?" } ?? "",
+            isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),
+            titleVisibility: .visible,
+            presenting: removal
+        ) { item in
+            Button("Kaldır", role: .destructive) { library.remove(item.book, from: item.list) }
+            Button("Vazgeç", role: .cancel) {}
+        } message: { item in
+            Text(item.list.removalWarning)
         }
     }
 
-    private func retryLoad() {
-        viewModel.loadBooks()
-        viewModel.loadWantToReadBooks()
-        viewModel.loadCurrentlyReadingBooks()
+    private var sectionPicker: some View {
+        Picker("Liste", selection: $section) {
+            Text("Okunuyor").tag(BookList.currentlyReading)
+            Text("Okunacak").tag(BookList.wantToRead)
+            Text("Okundu").tag(BookList.read)
+        }
+        .pickerStyle(.segmented)
     }
-    
-    private func filterByYear(_ books: [BookClass]) -> [BookClass] {
-        let currentYear = Calendar.current.component(.year, from: Date())
-        switch yearFilter {
-        case .all:
-            return books
-        case .last5:
-            return books.filter { ($0.publishedYear ?? 0) >= currentYear - 4 }
-        case .last10:
-            return books.filter { ($0.publishedYear ?? 0) >= currentYear - 9 }
-        case .last20:
-            return books.filter { ($0.publishedYear ?? 0) >= currentYear - 19 }
+
+    @ViewBuilder
+    private var content: some View {
+        let visible = filter.apply(to: books, searchText: searchText)
+
+        if let message = library.errorMessage {
+            MessageState(title: "Kitapların yüklenemedi", message: message, systemImage: "wifi.exclamationmark", actionTitle: "Tekrar dene", action: library.reload)
+        } else if library.isLoading {
+            ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 280)
+        } else if books.isEmpty {
+            MessageState(title: section.emptyTitle, message: section.emptyMessage, systemImage: section.emptyImage, actionTitle: "Kitap bul", action: onDiscover)
+        } else if visible.isEmpty {
+            MessageState(title: "Eşleşen kitap yok", message: "Aramayı değiştir ya da filtreleri temizle.", systemImage: "line.3.horizontal.decrease", actionTitle: "Temizle") {
+                searchText = ""
+                filter.clearFilters()
+            }
+        } else {
+            LazyVStack(spacing: 10) {
+                HStack {
+                    Text("\(visible.count) kitap")
+                    Spacer()
+                    if filter.isFiltering {
+                        Button("Filtreleri temizle") { filter.clearFilters() }
+                            .fontWeight(.semibold)
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(Theme.textSecondary)
+
+                ForEach(visible) { book in
+                    NavigationLink(value: book) {
+                        BookRow(book: book, status: section == .currentlyReading ? .reading : nil)
+                            .cardStyle(padding: 12)
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { actions(for: book) }
+                    .accessibilityIdentifier("book-\(book.id)")
+                }
+            }
         }
     }
-    
-    private func filterByAuthor(_ books: [BookClass]) -> [BookClass] {
-        guard let author = selectedAuthor else { return books }
-        return books.filter { $0.authors.contains(where: { $0.localizedCaseInsensitiveContains(author) }) }
-    }
-    
-    private func filterByCategory(_ books: [BookClass]) -> [BookClass] {
-        guard let category = selectedCategory else { return books }
-        return books.filter { $0.categories?.contains(where: { $0.localizedCaseInsensitiveContains(category) }) ?? false }
-    }
-    
-    private func sortByYear(_ books: [BookClass]) -> [BookClass] {
-        switch sortOption {
-        case .newest:
-            return books.sorted(by: compareYearDescending)
-        case .oldest:
-            return books.sorted(by: compareYearAscending)
-        case .titleAZ:
-            return books.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        case .titleZA:
-            return books.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedDescending }
-        case .ratingHigh:
-            return books.sorted { ($0.userRating ?? $0.averageRating.map { Int($0) } ?? 0) > ($1.userRating ?? $1.averageRating.map { Int($0) } ?? 0) }
-        case .ratingLow:
-            return books.sorted { ($0.userRating ?? $0.averageRating.map { Int($0) } ?? 0) < ($1.userRating ?? $1.averageRating.map { Int($0) } ?? 0) }
+
+    @ViewBuilder
+    private func actions(for book: BookClass) -> some View {
+        switch section {
+        case .currentlyReading:
+            Button("Okuma ekle", systemImage: "plus") { entryBook = book }
+            Button("Bitirdim", systemImage: "checkmark") { finishingBook = book }
+        case .wantToRead:
+            Button("Okumaya başla", systemImage: "book") { library.startReading(book) }
+            Button("Okudum", systemImage: "checkmark") { finishingBook = book }
+        case .read:
+            Button("Tekrar oku", systemImage: "arrow.counterclockwise") { library.startReading(book) }
         }
-    }
-    
-    private func compareYearDescending(_ lhs: BookClass, _ rhs: BookClass) -> Bool {
-        switch (lhs.publishedYear, rhs.publishedYear) {
-        case let (l?, r?):
-            return l == r ? lhs.title < rhs.title : l > r
-        case (nil, nil):
-            return lhs.title < rhs.title
-        case (nil, _):
-            return false
-        case (_, nil):
-            return true
-        }
-    }
-    
-    private func compareYearAscending(_ lhs: BookClass, _ rhs: BookClass) -> Bool {
-        switch (lhs.publishedYear, rhs.publishedYear) {
-        case let (l?, r?):
-            return l == r ? lhs.title < rhs.title : l < r
-        case (nil, nil):
-            return lhs.title < rhs.title
-        case (nil, _):
-            return false
-        case (_, nil):
-            return true
-        }
+        Button("Listeden kaldır", systemImage: "trash", role: .destructive) { removal = (book, section) }
     }
 }
 
-#Preview {
-    LibraryView()
+extension BookList {
+    var removalWarning: String {
+        switch self {
+        case .read: return "Puanın, yorumun ve bu kitaba ait okuma günlüğün silinir."
+        case .currentlyReading: return "İlerlemen ve okuma günlüğün silinir."
+        case .wantToRead: return "Kitap okunacaklar listenden çıkar."
+        }
+    }
+
+    fileprivate var emptyTitle: String {
+        switch self {
+        case .read: return "Bitirdiğin kitaplar burada"
+        case .currentlyReading: return "Okuduğun kitap yok"
+        case .wantToRead: return "Okunacaklar listen boş"
+        }
+    }
+
+    fileprivate var emptyMessage: String {
+        switch self {
+        case .read: return "Bir kitabı bitirdiğinde puanın ve notlarınla burada saklanır."
+        case .currentlyReading: return "Bir kitaba başladığında kaldığın sayfayı buradan takip edersin."
+        case .wantToRead: return "Merak ettiğin kitapları kaydet, sıradakini seçmek kolaylaşsın."
+        }
+    }
+
+    fileprivate var emptyImage: String {
+        switch self {
+        case .read: return "checkmark.circle"
+        case .currentlyReading: return "book"
+        case .wantToRead: return "bookmark"
+        }
+    }
 }

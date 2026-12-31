@@ -1,66 +1,58 @@
 # BookTracker iOS (SwiftUI)
 
-Kitap koleksiyonunu kişiye özel yönetmek için SwiftUI ile geliştirilen iOS uygulaması. Google girişini, Google Books aramasını ve Firebase Firestore üzerinde “okundu” / “okunacak” listelerini kullanır.
+Okuduğun, okumak istediğin ve şu an okuduğun kitapları takip eden iOS uygulaması. Google veya Apple ile giriş yapılır; veriler Firebase Firestore'da kullanıcıya özel saklanır.
 
-## Genel Bakış
-- **Kimlik:** Google Sign-In ile oturum açan kullanıcıya bağlı veriler.
-- **Arama:** Google Books API üzerinden kitap arama; kapak, yazar, özet gösterimi.
-- **Koleksiyonlar:** Firestore’da `users/{uid}/books` (okundu) ve `users/{uid}/wantToRead` (okunacak) koleksiyonları.
-- **Detay:** Kitap kapakları ve özet, “daha fazla/az göster” ile kısaltılmış açıklama, durum ikonları (okundu / okunacak).
-- **Tema:** Uygulama genelinde ortak tema renkleri ve kart/arama bileşenleri.
+## Ekranlar
+- **Bugün:** Okunan kitap ve ilerlemesi, son 7 günün sayfaları, yıllık hedef, sıradaki kitaplar, son notlar.
+- **Kütüphane:** Okunuyor / Okunacak / Okundu listeleri; arama, sıralama, yıl/yazar/tür filtresi.
+- **Keşfet:** Kitap arama, son aramalar, konular.
+- **Detay:** Duruma göre işlemler, okuma günlüğü, puan ve yorum, künye, öneriler.
+- **Profil:** Yıllık özet, hedef, görünüm, arama dili, çıkış ve hesap silme.
 
-## Mimari
-- **App / Managers:** Oturum ve uygulama başlangıç kurgusu (`BookTrackerApp`, `AppDelegate`, `UserSessionManager`).
-- **Services:** 
-  - `GoogleBooksService` - Google Books API entegrasyonu
-  - `OpenLibraryService` - Open Library API entegrasyonu (arama, detay, yazar, kategori)
-  - `FirebaseAuthService` - Kimlik doğrulama
-  - `FirestoreService` - Okundu/okunacak/okunuyor CRUD
-- **ViewModels:** `BookViewModel` hibrit arama (Google Books birincil, Open Library fallback) + Firestore senkronizasyonu; `AuthenticationViewModel`, `ProfileViewModel`.
-- **Views / Components:** Ana tab yapısı (HomeView), kimlik akışı (Authentication/Login), liste ekranları (BooksView, WantToReadView), detay sayfası (BookDetailView), temel bileşenler (BookCardView, SearchBar).
-- **Utilities:** Tema, sabitler, uzantılar.
+## Mimari (MVVM)
+- **Services:** `LibraryService` (Firestore), `AuthService` (Firebase Auth), `BookSearchService` (Google Books), `BookDetailProviding` (Open Library). Hepsi `AppServices` içinde kurulur.
+- **ViewModels:** `LibraryViewModel` listelerin tek kaynağıdır ve ekranlar arasında paylaşılır; `SearchViewModel` hibrit aramayı, `BookDetailViewModel` detay ve önerileri yürütür.
+- **Models:** `BookClass`, `BookListFilter` (ortak filtre/sıralama), `ReadingStats` (istatistikler), `ReadingEntryInput` (form doğrulama).
 
-## Arama Stratejisi (Hibrit)
-Uygulama, en iyi sonuçlar için hibrit arama stratejisi kullanır (`BookViewModel` içinde):
+## Arama
+Önce Google Books denenir; sonuç yoksa veya hata olursa Open Library'ye geçilir. Kaynağın alaka sırası korunur, tercih edilen dildeki baskılar öne alınır; hiçbir sonuç dile göre elenmez.
 
-| Kullanım Alanı | API | Neden? |
-|----------------|-----|--------|
-| **Ana arama** | Google Books (birincil) | Türkçe içerik zengin, hızlı |
-| **Fallback** | Open Library | Google boş/hatalı dönerse |
-| **Yazarın diğer kitapları** | Open Library | Authors API |
-| **Benzer kitaplar** | Open Library | Subjects API |
-| **ISBN doğrulama** | Open Library | Partner API |
-| **Kitap detayı** | Open Library | Zengin metadata |
+Google Books anahtarı `Secrets.xcconfig` içinden okunur (örnek: `Secrets.example.xcconfig`). Dosya git'e girmez.
 
-Dil davranışı **yumuşak önceliklendirme** ile çalışır: sonuçlar hiçbir dile göre filtrelenmez (sıfır sonuç riski yok), yalnızca kullanıcının tercih ettiği dildeki (`LanguagePreferenceManager`) baskılar sıralamada öne alınır.
+## Kurulum
+```bash
+pod install
+open BookTracker-iOS.xcworkspace
+```
+En düşük sürüm iOS 17.6'dır. Firebase için `BookTracker-iOS/GoogleService-Info.plist` gerekir.
 
-## Veri Modeli
-`BookClass` Google Books alanlarını içerir (başlık, yazarlar, açıklama, kapak URL’leri, rating, ISBN, sayfa vb.). Firestore’da doküman id’si olarak kitap id’si kullanılır; okundu ve okunacak listeleri kullanıcıya göre ayrı koleksiyonlarda tutulur.
+## Testler
+| Test | Çalıştırma |
+|------|------------|
+| Birim | `xcodebuild test -workspace BookTracker-iOS.xcworkspace -scheme BookTracker-iOS -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:BookTrackerTests` |
+| Arayüz | Aynı komut, `-only-testing:BookTrackerUITests` |
+| Güvenlik kuralları | `cd firestore-tests && npm ci && npm test` (Java 21 gerekir) |
 
-## Özellik Notları
-- Arama sheet’i ve liste ekranları kitap kartlarına dokunarak BookDetailView’i açar; ikonlar üzerinden okundu/okunacak durumları toggle edilir.
-- Arama sonuçlarında dil/yıl/yazar filtreleri ve sıralama menüsü ile liste daraltılabilir.
-- Kapak URL’leri http → https’e yükseltilir, kapak yoksa placeholder gösterilir.
-- Açıklama metni varsayılan 3 satır; “Daha fazla/az göster” ile genişletilip daraltılabilir.
+`FirestoreIntegrationTests` yalnızca Firebase emülatörü açıkken çalışır, yoksa atlanır. Arayüz testleri uygulamayı `-UITest` argümanıyla bellek içi verilerle açar. CI bu testleri küçük/büyük ekran, açık/koyu tema, büyük yazı ve iOS 18'de çalıştırır; ekran görüntüleri `ekranlar-*` çıktılarındadır.
 
 ## Yol Haritası / TODO
 ### Sıralı hedefler
 - [X] 1) Sağlam hata akışları: Auth / Firestore / Google Books çağrılarında kullanıcıya net uyarı, tekrar deneme ve boş durum görünümleri.
-- [ ] 2) Offline destek: Firestore offline persistence + basit yerel önbellek (son aramalar / listeler) ve bağlantı durumu göstergesi.
+- [ ] 2) Offline destek: bağlantı durumu göstergesi (Firestore önbelleği ve son aramalar hazır; okuma girişi ve bitirme internet ister).
 - [ ] 3) Arama kalitesi: cihaz diline göre sonuç dili, sayfalama ve arama filtrelerinin kalıcı hale getirilmesi.
-- [ ] 4) Kitap detay zenginleştirme: yayıncı/tür/sayfa sayısı doğruluğu, tarih formatı (“Mart 2024”), açıklamada daha fazla/az göster.
+- [X] 4) Kitap detay zenginleştirme: yayıncı/tür/sayfa sayısı doğruluğu, tarih formatı (“Mart 2024”), açıklamada daha fazla/az göster.
 - [ ] 5) Koleksiyon yönetimi: listelerde gelişmiş filtreleme/sıralama ve toplu düzenleme akışları.
-- [ ] 6) Profil ve istatistikler: okunan/okunacak sayıları, okuma hedefi, basit analytics.
-- [ ] 7) Test ve raporlama: unit + UI testleri, crash/error raporlama.
+- [X] 6) Profil ve istatistikler: okunan/okunacak sayıları, okuma hedefi, basit analytics.
+- [ ] 7) Raporlama: crash/error raporlama (birim, emülatör ve arayüz testleri hazır).
 
 ### Open Library Arama Geliştirmeleri
 - [X] 8) API isteklerinde User-Agent header eklenmesi (rate limit koruma).
 - [X] 9) Sayfalama (pagination) desteği: offset/limit ile sonsuz scroll veya "Daha fazla yükle" butonu.
 - [X] 10) Kategori filtresi: arama sonuçlarında kategori bazlı filtreleme (subjects alanından).
 - [X] 11) Authors API entegrasyonu: kitap detayında "Bu yazardan diğer kitaplar" ve "Benzer Kitaplar" önerisi.
-- [X] 12) Partner API ile ISBN bazlı doğrudan kitap çekme (fetchBookByISBN fonksiyonu).
+- [ ] 12) ISBN/barkod ile doğrudan kitap ekleme (kullanılmayan `fetchBookByISBN` kaldırıldı; ISBN arama kutusuna yazılabilir).
 - [X] 13) Arama sonuçlarında ek alanlar: ratings_average, first_publish_year, edition_count.
 - [X] 14) Yazar filtresi: arama sonuçlarında yazar bazlı filtreleme ve sıralama.
 - [X] 15) Detay sayfasında büyük kapak (-L.jpg) kullanımı.
 - [ ] 16) OpenLibraryService için async/await refaktörü ve önbellek (cache) mekanizması.
-- [X] 17) Hibrit arama stratejisi: Google Books birincil, Open Library fallback, yumuşak dil önceliklendirme (BookViewModel).
+- [X] 17) Hibrit arama stratejisi: Google Books birincil, Open Library fallback, yumuşak dil önceliklendirme (SearchViewModel).

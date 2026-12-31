@@ -40,6 +40,16 @@
                ReferencedContainer = "container:BookTracker-iOS.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "23E790BB93F7232CE1A9FF9F"
+               BuildableName = "BookTrackerUITests.xctest"
+               BlueprintName = "BookTrackerUITests"
+               ReferencedContainer = "container:BookTracker-iOS.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

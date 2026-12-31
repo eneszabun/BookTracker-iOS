@@ -10,7 +10,7 @@ Bu dosya, Claude Code (ve diğer yapay zeka asistanları) için proje rehberidir
 
 **BookTracker iOS**, kişisel kitap koleksiyonunu yönetmek için geliştirilen bir SwiftUI iOS uygulamasıdır. Temel işlevler:
 
-- **Kimlik doğrulama:** Google Sign-In ile oturum açan kullanıcıya bağlı veriler.
+- **Kimlik doğrulama:** Google veya Apple ile oturum açan kullanıcıya bağlı veriler.
 - **Kitap arama:** Harici kitap API'leri üzerinden arama; kapak, yazar, açıklama, rating gösterimi.
 - **Koleksiyonlar:** Kullanıcı bazlı üç liste:
   - **Okundu** (`read` / `books`)
@@ -28,7 +28,7 @@ Bu dosya, Claude Code (ve diğer yapay zeka asistanları) için proje rehberidir
 |--------|-----------|
 | Dil | Swift |
 | UI | SwiftUI |
-| Minimum iOS | 15.0 |
+| Minimum iOS | 17.6 |
 | Mimari | MVVM (Model - ViewModel - View) |
 | Bağımlılık yönetimi | **CocoaPods** (SPM değil) |
 | Kimlik | Firebase Auth + GoogleSignIn |
@@ -46,36 +46,20 @@ Podfile bağımlılıkları: `Firebase/Core`, `Firebase/Auth`, `Firebase/Firesto
 
 ```
 BookTracker-iOS/
-├── App/            # Uygulama girişi ve yaşam döngüsü
-│   ├── BookTrackerApp.swift   # @main; UserSessionManager environment object
-│   └── AppDelegate.swift      # Firebase/GoogleSignIn kurulumu
-├── Managers/       # Oturum ve tercih yöneticileri
-│   ├── UserSessionManager.swift
-│   └── LanguagePreferenceManager.swift
-├── Models/         # Veri modelleri (Codable struct'lar)
-│   ├── BookClass.swift        # Ana kitap modeli + ReadingStatus, ReadingEntry
-│   ├── CurrentUser.swift
-│   └── UserProfile.swift
-├── Services/       # Ağ ve veri servisleri
-│   ├── GoogleBooksService.swift
-│   ├── OpenLibraryService.swift
-│   ├── FirebaseAuthService.swift
-│   └── FirestoreService.swift     # Okundu/okunacak/okunuyor CRUD (singleton: .shared)
-├── ViewModels/     # ObservableObject'ler
-│   ├── BookViewModel.swift
-│   ├── AuthenticationViewModel.swift
-│   └── ProfileViewModel.swift
-├── Views/          # Ekranlar
-│   ├── RootView.swift, HomeView.swift, AuthenticationView.swift, LoginView.swift
-│   ├── BooksView.swift, LibraryView.swift, WantToReadView.swift, CurrentlyReadingView.swift
-│   ├── DashboardView.swift, BookDetailView.swift, ProfileView.swift, SettingsView.swift
-├── Components/     # Yeniden kullanılabilir bileşenler
-│   ├── BookCardView.swift, SearchBar.swift, BookFilterBar.swift, ErrorStateView.swift
-└── Utilities/      # Yardımcılar
-    ├── Theme.swift        # Renk + tipografi (light/dark)
-    ├── Constants.swift    # API URL/anahtar, Firestore koleksiyon adları, UI sabitleri
-    └── Extensions.swift   # Color(hex:), View.cardStyle(), Error.userFacingMessage
+├── App/            # @main ve Firebase kurulumu
+├── Managers/       # UserSessionManager (oturum), LanguagePreferenceManager
+├── Models/         # BookClass, BookListFilter, ReadingStats, ReadingEntryInput
+├── Services/       # AppServices (kurulum noktası), protokoller ve gerçek servisler
+├── ViewModels/     # LibraryViewModel (ortak), SearchViewModel, BookDetailViewModel
+├── Views/          # RootView, MainTabView, Today/Library/Discover/Profile, BookDetail, ReadingSheets, Welcome
+├── Components/     # BookCover, BookRow/BookTile/BookShelf, BookFilterMenu, CommonViews
+└── Utilities/      # Theme, Constants, Extensions, DateFormatting, UITestSupport (yalnızca DEBUG)
+BookTrackerTests/       # Birim + Firestore emülatör testleri
+BookTrackerUITests/     # Simülatör arayüz testleri
+firestore-tests/        # Güvenlik kuralı testleri (Node)
 ```
+
+Yeni Swift dosyaları `project.pbxproj`'a elle/Xcode'dan eklenmelidir; klasörler otomatik eşitlenmez.
 
 ---
 
@@ -85,8 +69,8 @@ Yeni kod yazarken **mutlaka** aşağıdaki mevcut kalıplara uy:
 
 ### 4.1 MVVM
 - **View'lar** yalnızca UI + ViewModel'e bağlanır. İş mantığı ve ağ çağrısı View içinde olmaz.
-- **ViewModel'ler** `ObservableObject` olur, durumu `@Published` ile yayınlar. Örn. `BookViewModel`.
-- **Service'ler** ağ/DB erişimini kapsüller; ViewModel'ler service'leri çağırır.
+- **ViewModel'ler** `ObservableObject` olur, durumu `@Published` ile yayınlar. Örn. `LibraryViewModel`: üç listenin tek kaynağıdır, `MainTabView` oluşturur ve `environmentObject` ile paylaşır; ekranlar kendi kopyasını yaratmaz.
+- **Service'ler** ağ/DB erişimini kapsüller; ViewModel'ler service'leri protokol üzerinden (`AppServices.shared`) çağırır.
 
 ### 4.2 Asenkron ve Hata Yönetimi
 - Service'ler **completion-handler + `Result<T, Error>`** kalıbını kullanır (mevcut kod async/await değil callback tabanlı — tutarlılık için aynı kalıbı sürdür; async/await refaktörü ayrı bir TODO maddesidir).
@@ -104,14 +88,14 @@ Yeni kod yazarken **mutlaka** aşağıdaki mevcut kalıplara uy:
 
 ### 4.4 Model (`BookClass`)
 - `Identifiable`, `Codable`, `Equatable` (eşitlik `id` üzerinden).
-- Değişiklikler immutable-copy yardımcılarıyla yapılır: `updatingUserMeta`, `updatingReadingProgress`, `addingReadingEntry`.
+- Değişiklikler immutable-copy yardımcılarıyla yapılır: `updatingUserMeta`, `updatingReadingProgress`, `addingReadingEntry`, `removingReadingEntry`, `startingReading`, `finishingReading`.
 - Kapak URL'leri `displayImageURL` ile `http://` → `https://` yükseltilir (ATS uyumu). Yeni görsel gösteriminde bunu kullan.
 
 ### 4.5 Tema ve UI
-- Renk ve font için **her zaman `Theme`** kullan (ör. `Theme.primaryColor`, `Theme.textPrimary`, `Theme.headline()`). Sabit hex/renk gömme.
-- Ortak UI sabitleri `Constants.UI` (`cornerRadius`, `shadowRadius`).
+- Renk için **her zaman `Theme`** renkleri (`Theme.primary`, `Theme.textPrimary`) ve Dynamic Type ile büyüyen sistem yazı stillerini (`.headline`, `.body`) kullan. Ekranlara sabit hex/punto gömme.
+- Ortak UI sabitleri `Constants.UI` (`cornerRadius`, `controlRadius`, `spacing`).
 - Kart görünümü için `.cardStyle()` view modifier'ı mevcut.
-- Light/dark desteği için `Color.dynamic(light:dark:)` kalıbı (`Theme.swift` içinde private extension).
+- Light/dark desteği için `Color.dynamic(light:dark:)` kullanılır. Büyük yazı boyutlarında yatay düzenler `dynamicTypeSize.isAccessibilitySize` ile dikeye döner.
 
 ### 4.6 Dil / Metin
 - Kullanıcıya görünen tüm string'ler Türkçe.
@@ -143,8 +127,8 @@ xcodebuild -workspace BookTracker-iOS.xcworkspace \
   clean build
 ```
 
-- CI, `main` ve `develop` dallarına push/PR'da `macos-latest` üzerinde build alır.
-- **Test hedefi henüz yok** (unit/UI testleri TODO listesinde madde 7). Test eklerken bunu göz önünde bulundur.
+- CI (`.github/workflows/build-ios.yml`) `main`/`develop` push ve PR'larında güvenlik kurallarını, birim + Firestore emülatör testlerini, Release derlemesini ve farklı cihaz/tema/yazı boyutlarında arayüz testlerini çalıştırır.
+- Arayüz testleri `-UITest` argümanıyla bellek içi servisleri kullanır (`Utilities/UITestSupport.swift`). Yeni servis metodu eklersen `InMemoryLibraryService`'i de güncelle.
 
 ---
 
@@ -152,33 +136,22 @@ xcodebuild -workspace BookTracker-iOS.xcworkspace \
 
 - `GoogleService-Info.plist` ve tüm `*.plist` **`.gitignore`'dadır** — commit edilmez. Firebase kurulumu için bu dosya lokal olarak gereklidir.
 - `.env` / `.env.local` git'e girmez.
-- ⚠️ **Bilinen sorun:** Google Books API anahtarı şu an `Constants.swift` içinde hardcoded. Yeni sır ekleme; mümkünse bu anahtarı yapılandırma dosyasına/gizli tutulan bir kaynağa taşımayı öner (yeni sırları asla kaynak koda gömme).
+- Google Books anahtarı `Secrets.xcconfig` → Info.plist (`GoogleBooksAPIKey`) yoluyla okunur. Sırları asla kaynak koda gömme.
 - `Pods/`, `Podfile.lock`, `DerivedData/`, `build/` git'e girmez.
 
 ---
 
 ## 7. Önemli Notlar ve Bilinen Tutarsızlıklar
 
-- **Arama kaynağı:** `BookViewModel`, README'deki hibrit stratejiye uygun şekilde önce Google Books'u dener; sonuç boş/hatalıysa Open Library'ye düşer (`fetchSearchResults` → `fetchFromOpenLibrary`). Dil davranışı **yumuşak önceliklendirme**dir: hiçbir sonuç dile göre elenmez, yalnızca `LanguagePreferenceManager.shared.preferredLanguage3` ile eşleşenler `prioritizedByPreferredLanguage` içinde öne alınır. Ayrı bir `BookSearchService` katmanı yoktu/kaldırıldı — orkestrasyon doğrudan `BookViewModel` içinde yapılır.
-- **Sayfalama:** Open Library araması offset/limit ile sayfalıdır (`pageSize = 40`), `hasMoreResults` ve `loadMoreResults()` ile sonsuz scroll destekli.
-- **Detay cache:** `BookViewModel.detailCache` yalnızca Open Library `work` detayları için bellek içi geçici önbellektir.
+- **Arama kaynağı:** `SearchViewModel` önce Google Books'u dener; sonuç boş/hatalıysa Open Library'ye düşer. Hiçbir sonuç dile göre elenmez, tercih edilen dildekiler `prioritizedByPreferredLanguage` ile öne alınır.
+- **Sayfalama:** Yalnızca Open Library sonuçları sayfalıdır (`pageSize = 40`, `loadMoreIfNeeded()`).
+- **Open Library kimlikleri:** Arama sonucunun `id`'si baskıya (`/books/OL…M`) ait olabilir; detaylar `openLibraryWorkKey` üzerinden çekilir.
 
 ---
 
 ## 8. Yol Haritası (README'den özet)
 
-Tamamlanan: hata akışları, User-Agent header, sayfalama, kategori/yazar filtresi, Authors/Subjects/Partner API entegrasyonu, ek metadata alanları, büyük kapak.
-
-Bekleyen (öncelikli):
-1. Offline destek (Firestore offline persistence + yerel önbellek + bağlantı göstergesi).
-2. Arama kalitesi (cihaz diline göre sonuç, kalıcı filtreler).
-3. Kitap detay zenginleştirme (yayıncı/tür/sayfa doğruluğu, tarih formatı).
-4. Koleksiyon yönetimi (gelişmiş filtre/sıralama, toplu düzenleme).
-5. Profil ve istatistikler (okuma hedefi, basit analytics).
-6. Test ve raporlama (unit + UI test, crash/error raporlama).
-7. `OpenLibraryService` için async/await refaktörü + cache.
-
-Detaylı ve güncel liste için `README.md`'deki "Yol Haritası / TODO" bölümüne bak.
+Güncel liste için `README.md`'deki "Yol Haritası / TODO" bölümüne bak.
 
 ---
 
@@ -188,7 +161,7 @@ Detaylı ve güncel liste için `README.md`'deki "Yol Haritası / TODO" bölüm�
 - [ ] Service'lerde `Result` + completion kalıbı; ViewModel'de `DispatchQueue.main.async` ve `[weak self]`.
 - [ ] Hata mesajları `userFacingMessage` üzerinden, Türkçe.
 - [ ] `BookClass`'a alan eklersen: `CodingKeys` + `bookData(from:)` + `book(from:)` üçünü de güncelle.
-- [ ] Renk/font için `Theme`, sabitler için `Constants`.
+- [ ] Renk için `Theme`, sabitler için `Constants`.
 - [ ] Firestore dokümanlarında `firestoreId` kullan.
 - [ ] Sır gömme; `.xcworkspace` üzerinden build al.
 - [ ] Kullanıcıya görünen metin ve yorumlar Türkçe.
