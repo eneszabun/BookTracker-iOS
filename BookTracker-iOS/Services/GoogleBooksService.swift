@@ -89,7 +89,7 @@ final class GoogleBooksService {
                             description: item.volumeInfo.description ?? "",
                             imageLinks: item.volumeInfo.imageLinks,
                             averageRating: item.volumeInfo.averageRating,
-                            language: item.volumeInfo.language ?? "en",
+                            language: item.volumeInfo.language ?? "",
                             publishedDate: item.volumeInfo.publishedDate ?? "",
                             publisher: item.volumeInfo.publisher,
                             categories: item.volumeInfo.categories,
@@ -187,8 +187,13 @@ struct VolumeInfo: Decodable {
     let publisher: String?
     let categories: [String]?
     let pageCount: Int?
-    let isbn: String?
     let industryIdentifiers: [IndustryIdentifier]?
+
+    /// API ISBN'i ayrı alanda değil kimlik listesinde verir
+    var isbn: String? {
+        let identifiers = industryIdentifiers ?? []
+        return (identifiers.first { $0.type == "ISBN_13" } ?? identifiers.first { $0.type == "ISBN_10" })?.identifier
+    }
 
     var fullTitle: String {
         guard let title, !title.isEmpty else { return "Bilinmiyor" }

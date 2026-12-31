@@ -31,6 +31,7 @@
 		67F1C13292E444748D2E3553 /* FirebaseAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3FE53D4E80A4166954270BD /* FirebaseAuthService.swift */; };
 		6C1BD5FBAA34A58907FADA6B /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECEC43989922F937C0C6B11F /* TodayView.swift */; };
 		6ECF6E400DA96DB282004789 /* LibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99CC9B76ED1D0C68454A45CF /* LibraryService.swift */; };
+		7A27FC8745AD79C525319A18 /* BookAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AD40DCF24C8A78880B0BDBF /* BookAPITests.swift */; };
 		85A3429A3E729217DF2498FC /* LanguagePreferenceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5748BA876802039AEC3BA2E9 /* LanguagePreferenceManager.swift */; };
 		85B6DEBB54BF454B9192C09A /* BookClass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93418C2CDB714B8D88FEE9F5 /* BookClass.swift */; };
 		8D9D26D89D734710AD9BFB45 /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF764489F164ACF85602614 /* Extensions.swift */; };
@@ -113,6 +114,7 @@
 		8FF764489F164ACF85602614 /* Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Extensions.swift; sourceTree = "<group>"; };
 		93418C2CDB714B8D88FEE9F5 /* BookClass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/BookClass.swift; sourceTree = "<group>"; };
 		99CC9B76ED1D0C68454A45CF /* LibraryService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LibraryService.swift; path = Services/LibraryService.swift; sourceTree = "<group>"; };
+		9AD40DCF24C8A78880B0BDBF /* BookAPITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BookAPITests.swift; sourceTree = "<group>"; };
 		9AE4B6DE0031E39462177080 /* LibraryViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LibraryViewModel.swift; path = ViewModels/LibraryViewModel.swift; sourceTree = "<group>"; };
 		9EA98F3629F17ACCC15FDB2C /* Pods-BookTrackerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-BookTrackerTests.release.xcconfig"; path = "Target Support Files/Pods-BookTrackerTests/Pods-BookTrackerTests.release.xcconfig"; sourceTree = "<group>"; };
 		A84D16A2F66A42C3B12DECFE /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Theme.swift; sourceTree = "<group>"; };
@@ -269,6 +271,7 @@
 				6A7345F594324C6C762AF0C5 /* ReadingStatsTests.swift */,
 				C4A2DB3DDFA6F7E8A0B8B3BF /* SearchViewModelTests.swift */,
 				60ED80882EA217840990D426 /* ThemeContrastTests.swift */,
+				9AD40DCF24C8A78880B0BDBF /* BookAPITests.swift */,
 			);
 			name = BookTrackerTests;
 			path = BookTrackerTests;
@@ -517,6 +520,7 @@
 				16AC1465BD2541827A57594C /* ReadingStatsTests.swift in Sources */,
 				040896B3BF830EFB5C30BD92 /* SearchViewModelTests.swift in Sources */,
 				EA21C80FD02D6477FF94BB75 /* ThemeContrastTests.swift in Sources */,
+				7A27FC8745AD79C525319A18 /* BookAPITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

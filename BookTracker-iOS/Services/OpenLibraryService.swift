@@ -20,8 +20,7 @@ final class OpenLibraryService {
 
     /// Zaman aşımı + geçici hatalarda üstel gerilemeli (exponential backoff)
     /// yeniden deneme uygulayan veri isteği yürütücüsü. HTTP durum kodu
-    /// doğrulaması yapılmaz; çağıran taraf yanıtı kendi ihtiyacına göre işler
-    /// (ör. ISBN uç noktasındaki 404 → nil davranışı korunur).
+    /// doğrulaması yapılmaz; çağıran taraf yanıtı kendi ihtiyacına göre işler.
     private func runDataTask(_ request: URLRequest, attempt: Int = 0, completion: @escaping (Data?, URLResponse?, Error?) -> Void) {
         URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             guard let self = self else { return }
@@ -141,7 +140,7 @@ final class OpenLibraryService {
                     }
                     
                     let authors = doc.author_name ?? []
-                    let language = doc.language?.first ?? "en"
+                    let language = doc.language?.first ?? ""
                     let publisher = edition?.publisher?.first ?? doc.publisher?.first
                     let publishedDate = edition?.publish_date?.first ?? doc.publish_date?.first ?? ""
                     let descriptionRaw = edition?.description?.text ?? doc.description?.text ?? ""
@@ -183,7 +182,7 @@ final class OpenLibraryService {
         }
     }
 
-    // MARK: - Madde 11: Authors API - Yazarın diğer kitapları
+    // MARK: - Authors API - Yazarın diğer kitapları
     func fetchAuthorWorks(authorKey: String, limit: Int = 8, completion: @escaping (Result<[BookClass], Error>) -> Void) {
         let trimmed = authorKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -224,7 +223,7 @@ final class OpenLibraryService {
                 let response = try decoder.decode(AuthorWorksResponse.self, from: data)
                 let books = response.entries.compactMap { entry -> BookClass? in
                     guard let title = entry.title else { return nil }
-                    let coverURL: String? = entry.covers?.first.map { "https://covers.openlibrary.org/b/id/\($0)-M.jpg" }
+                    let coverURL: String? = entry.covers?.first { $0 > 0 }.map { "https://covers.openlibrary.org/b/id/\($0)-M.jpg" }
                     let imageLinks = coverURL.map { ImageLinks(smallThumbnail: $0, thumbnail: $0) }
                     
                     return BookClass(
@@ -234,7 +233,7 @@ final class OpenLibraryService {
                         description: entry.description?.text ?? "",
                         imageLinks: imageLinks,
                         averageRating: nil,
-                        language: "en",
+                        language: "",
                         publishedDate: entry.first_publish_date ?? "",
                         publisher: nil,
                         categories: entry.subjects,
@@ -302,7 +301,7 @@ final class OpenLibraryService {
                         description: "",
                         imageLinks: imageLinks,
                         averageRating: nil,
-                        language: "en",
+                        language: "",
                         publishedDate: work.first_publish_year.map { String($0) } ?? "",
                         publisher: nil,
                         categories: [subject],
@@ -444,7 +443,7 @@ private struct OpenLibraryEditionDoc: Decodable {
     let description: OpenLibraryDescription?
 }
 
-// MARK: - Author Works Response (Madde 11)
+// MARK: - Author Works Response
 private struct AuthorWorksResponse: Decodable {
     let entries: [AuthorWorkEntry]
 }
