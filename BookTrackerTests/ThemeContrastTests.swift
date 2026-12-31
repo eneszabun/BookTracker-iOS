@@ -49,6 +49,7 @@ final class ThemeContrastTests: XCTestCase {
         for (index, hero) in Theme.heroColors.enumerated() {
             pairs.append(("öne çıkan kart \(index)", Theme.onHero, hero))
             pairs.append(("öne çıkan kart ikincil \(index)", Theme.onHeroSecondary, hero))
+            pairs.append(("öne çıkan karttaki düğme \(index)", Theme.mint, hero))
         }
         assertContrast(pairs, atLeast: 4.5)
     }

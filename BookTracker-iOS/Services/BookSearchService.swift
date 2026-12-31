@@ -2,6 +2,7 @@ import Foundation
 
 /// Google Books arama servisi soyutlaması
 protocol BookSearchService {
+    func fetchBook(id: String, completion: @escaping (Result<BookClass, Error>) -> Void)
     func searchBooks(query: String, completion: @escaping (Result<[BookClass], Error>) -> Void)
     func searchBooksByAuthor(author: String, excludeBookId: String?, limit: Int, completion: @escaping (Result<[BookClass], Error>) -> Void)
     func searchBooksByCategory(category: String, excludeBookId: String?, limit: Int, completion: @escaping (Result<[BookClass], Error>) -> Void)

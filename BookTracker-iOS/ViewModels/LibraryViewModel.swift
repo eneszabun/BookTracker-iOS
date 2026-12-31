@@ -12,6 +12,9 @@ final class LibraryViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var actionErrorMessage: String?
 
+    /// Üç liste de yüklendikten sonra her değişiklikte çağrılır
+    var onChange: ((SharedLibrary) -> Void)?
+
     private let service: LibraryService
     private var observations: [LibraryObservation] = []
     private var loadedLists: Set<BookList> = []
@@ -44,7 +47,10 @@ final class LibraryViewModel: ObservableObject {
         case .success(let books):
             setBooks(books, for: list)
             loadedLists.insert(list)
-            if loadedLists.count == BookList.allCases.count { isLoading = false }
+            if loadedLists.count == BookList.allCases.count {
+                isLoading = false
+                onChange?(SharedLibrary(reading: currentlyReadingBooks, wantToRead: wantToReadBooks, read: readBooks))
+            }
         case .failure(let error):
             // Dinleme hatayla sonlanır; kullanıcı "Tekrar Dene" ile yeniden başlatır
             errorMessage = error.userFacingMessage

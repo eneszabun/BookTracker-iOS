@@ -8,13 +8,16 @@ final class UserSessionManager: ObservableObject {
 
     private let authService: AuthService
     private let libraryService: LibraryService
+    private let socialService: SocialService
 
     init(
         authService: AuthService = AppServices.shared.auth,
-        libraryService: LibraryService = AppServices.shared.library
+        libraryService: LibraryService = AppServices.shared.library,
+        socialService: SocialService = AppServices.shared.social
     ) {
         self.authService = authService
         self.libraryService = libraryService
+        self.socialService = socialService
         account = authService.currentAccount
     }
 
@@ -45,7 +48,14 @@ final class UserSessionManager: ObservableObject {
     func deleteAccount() {
         begin()
         authService.deleteAccount(
-            cleanup: { [libraryService] in libraryService.deleteAllUserData(completion: $0) },
+            cleanup: { [libraryService, socialService] completion in
+                socialService.deleteAllSocialData { result in
+                    switch result {
+                    case .success: libraryService.deleteAllUserData(completion: completion)
+                    case .failure: completion(result)
+                    }
+                }
+            },
             completion: { [weak self] in self?.finish($0) }
         )
     }

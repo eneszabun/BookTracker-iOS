@@ -40,9 +40,20 @@ final class BookDetailViewModel: ObservableObject {
                 }
             }
         } else {
+            if description.isEmpty { loadDescription() }
             loadSimilarBooks()
         }
         loadAuthorBooks()
+    }
+
+    /// Arkadaş kütüphanesinden açılan kitaplar açıklamasız gelir
+    private func loadDescription() {
+        googleBooks.fetchBook(id: book.id) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self, case .success(let fullBook) = result else { return }
+                self.description = BookClass.cleanedDescription(fullBook.description)
+            }
+        }
     }
 
     private func apply(_ detail: OpenLibraryWorkDetail) {

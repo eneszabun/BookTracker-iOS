@@ -16,6 +16,7 @@ final class SearchViewModelTests: XCTestCase {
         var googleRequests: [(query: String, respond: (Result<[BookClass], Error>) -> Void)] = []
         var openLibraryRequests: [(offset: Int, respond: (Result<SearchResult, Error>) -> Void)] = []
 
+        func fetchBook(id: String, completion: @escaping (Result<BookClass, Error>) -> Void) {}
         func searchBooks(query: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {
             googleRequests.append((query, completion))
         }

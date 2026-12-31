@@ -12,6 +12,7 @@ struct UITestConfiguration {
     let library: Library
     let search: Search
     let failsWrites: Bool
+    let hasSocialProfile: Bool
 
     static let current: UITestConfiguration? = {
         let arguments = ProcessInfo.processInfo.arguments
@@ -26,7 +27,8 @@ struct UITestConfiguration {
             isSignedIn: !arguments.contains("-UITestSignedOut"),
             library: value(after: "-UITestLibrary").flatMap(Library.init) ?? .full,
             search: value(after: "-UITestSearch").flatMap(Search.init) ?? .ok,
-            failsWrites: arguments.contains("-UITestFailWrites")
+            failsWrites: arguments.contains("-UITestFailWrites"),
+            hasSocialProfile: !arguments.contains("-UITestNoProfile")
         )
     }()
 
@@ -39,6 +41,7 @@ struct UITestConfiguration {
                 failsLoading: library == .error,
                 failsWrites: failsWrites
             ),
+            social: InMemorySocialService.sample(hasProfile: hasSocialProfile, failsWrites: failsWrites),
             googleBooks: search,
             openLibrary: search
         )
@@ -211,6 +214,155 @@ final class InMemoryLibraryService: LibraryService {
     }
 }
 
+/// `firestore.rules` ile aynı kuralları bellek içinde uygular
+final class InMemorySocialService: SocialService {
+    var currentUserId: String?
+    private(set) var profiles: [String: UserProfile]
+    private(set) var friendships: [Friendship]
+    private(set) var libraries: [String: SharedLibrary]
+    private(set) var publishCount = 0
+    var failsWrites: Bool
+    private var profileObservers: [UUID: (Result<UserProfile?, Error>) -> Void] = [:]
+    private var friendshipObservers: [UUID: (Result<[Friendship], Error>) -> Void] = [:]
+    private let deniedError = NSError(domain: "FIRFirestoreErrorDomain", code: 7)
+
+    init(
+        currentUserId: String? = "test",
+        profiles: [UserProfile] = [],
+        friendships: [Friendship] = [],
+        libraries: [String: SharedLibrary] = [:],
+        failsWrites: Bool = false
+    ) {
+        self.currentUserId = currentUserId
+        self.profiles = Dictionary(uniqueKeysWithValues: profiles.map { ($0.uid, $0) })
+        self.friendships = friendships
+        self.libraries = libraries
+        self.failsWrites = failsWrites
+    }
+
+    private var myFriendships: [Friendship] { friendships.filter { $0.members.contains(currentUserId ?? "") } }
+
+    private func notify() {
+        profileObservers.values.forEach { $0(.success(currentUserId.flatMap { profiles[$0] })) }
+        friendshipObservers.values.forEach { $0(.success(myFriendships)) }
+    }
+
+    private func write(_ completion: (Result<Void, Error>) -> Void, _ body: (String) throws -> Void) {
+        guard !failsWrites, let me = currentUserId else {
+            completion(.failure(offlineError))
+            return
+        }
+        let result = Result { try body(me) }
+        notify()
+        completion(result)
+    }
+
+    func observeProfile(onChange: @escaping (Result<UserProfile?, Error>) -> Void) -> LibraryObservation {
+        let id = UUID()
+        profileObservers[id] = onChange
+        onChange(.success(currentUserId.flatMap { profiles[$0] }))
+        return LibraryObservation { [weak self] in self?.profileObservers[id] = nil }
+    }
+
+    func observeFriendships(onChange: @escaping (Result<[Friendship], Error>) -> Void) -> LibraryObservation {
+        let id = UUID()
+        friendshipObservers[id] = onChange
+        onChange(.success(myFriendships))
+        return LibraryObservation { [weak self] in self?.friendshipObservers[id] = nil }
+    }
+
+    func saveProfile(username: String, displayName: String, photoURL: URL?, sharesLibrary: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { me in
+            if profiles.values.contains(where: { $0.username == username && $0.uid != me }) { throw SocialServiceError.usernameTaken }
+            profiles[me] = UserProfile(uid: me, username: username, displayName: displayName, photoURL: photoURL, sharesLibrary: sharesLibrary)
+            if !sharesLibrary { libraries[me] = nil }
+        }
+    }
+
+    func fetchProfile(of uid: String, completion: @escaping (Result<UserProfile?, Error>) -> Void) {
+        completion(.success(profiles[uid]))
+    }
+
+    func findProfile(username: String, completion: @escaping (Result<UserProfile?, Error>) -> Void) {
+        completion(.success(profiles.values.first { $0.username == username }))
+    }
+
+    func sendRequest(to uid: String, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { me in
+            let request = Friendship(members: [me, uid], requestedBy: me, status: .pending)
+            guard profiles[me] != nil, !friendships.contains(where: { $0.id == request.id }) else { throw deniedError }
+            friendships.append(request)
+        }
+    }
+
+    func accept(_ friendship: Friendship, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { me in
+            guard let index = friendships.firstIndex(where: { $0.id == friendship.id }),
+                  friendships[index].status == .pending, friendships[index].requestedBy != me else { throw deniedError }
+            friendships[index].status = .accepted
+        }
+    }
+
+    func remove(_ friendship: Friendship, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { me in
+            if friendships.contains(where: { $0.id == friendship.id && $0.status == .blocked && $0.blockedBy != me }) { throw deniedError }
+            friendships.removeAll { $0.id == friendship.id }
+        }
+    }
+
+    func block(_ friendship: Friendship, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { me in
+            guard let index = friendships.firstIndex(where: { $0.id == friendship.id }) else { throw deniedError }
+            friendships[index].status = .blocked
+            friendships[index].blockedBy = me
+        }
+    }
+
+    func publish(_ library: SharedLibrary, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { me in
+            guard profiles[me]?.sharesLibrary == true else { throw deniedError }
+            publishCount += 1
+            libraries[me] = library
+        }
+    }
+
+    func fetchLibrary(of uid: String, completion: @escaping (Result<SharedLibrary?, Error>) -> Void) {
+        let isFriend = myFriendships.contains { $0.members.contains(uid) && $0.status == .accepted }
+        completion(isFriend || uid == currentUserId ? .success(libraries[uid]) : .failure(deniedError))
+    }
+
+    func deleteAllSocialData(completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { me in
+            friendships.removeAll { $0.members.contains(me) }
+            profiles[me] = nil
+            libraries[me] = nil
+        }
+    }
+
+    static func sample(hasProfile: Bool, failsWrites: Bool) -> InMemorySocialService {
+        func profile(_ uid: String, _ name: String, shares: Bool = true) -> UserProfile {
+            UserProfile(uid: uid, username: Username.normalized(name.components(separatedBy: " ")[0]), displayName: name, photoURL: nil, sharesLibrary: shares)
+        }
+        let lists = SampleBooks.lists()
+        let library = SharedLibrary(
+            reading: [lists[.wantToRead]![1].startingReading(at: Date()).addingReadingEntry(ReadingEntry(pagesRead: 120))],
+            wantToRead: Array(SampleBooks.searchResults.prefix(3)),
+            read: Array(lists[.read]!.prefix(4))
+        )
+        let others = [profile("ayse", "Ayşe Demir"), profile("can", "Can Aksoy", shares: false), profile("mert", "Mert Kaya"), profile("elif", "Elif Şahin")]
+        return InMemorySocialService(
+            profiles: others + (hasProfile ? [profile("test", "Deniz Yılmaz")] : []),
+            friendships: hasProfile ? [
+                Friendship(members: ["ayse", "test"], requestedBy: "ayse", status: .accepted),
+                Friendship(members: ["can", "test"], requestedBy: "test", status: .accepted),
+                Friendship(members: ["mert", "test"], requestedBy: "mert", status: .pending)
+            ] : [],
+            libraries: ["ayse": library, "mert": library],
+            failsWrites: failsWrites
+        )
+    }
+}
+
 struct StubSearchService: BookSearchService, BookDetailProviding {
     let mode: UITestConfiguration.Search
 
@@ -222,6 +374,10 @@ struct StubSearchService: BookSearchService, BookDetailProviding {
             case .error: completion(.failure(URLError(.notConnectedToInternet)))
             }
         }
+    }
+
+    func fetchBook(id: String, completion: @escaping (Result<BookClass, Error>) -> Void) {
+        respond(SampleBooks.searchResults[0], empty: SampleBooks.searchResults[1], completion)
     }
 
     func searchBooks(query: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {

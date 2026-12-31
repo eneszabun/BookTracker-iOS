@@ -10,6 +10,12 @@ extension Error {
             || (nsError.domain == ASAuthorizationError.errorDomain && nsError.code == ASAuthorizationError.canceled.rawValue)
     }
 
+    /// Firestore güvenlik kuralları isteği reddetti
+    var isPermissionDenied: Bool {
+        let nsError = self as NSError
+        return nsError.domain == "FIRFirestoreErrorDomain" && nsError.code == 7
+    }
+
     var userFacingMessage: String {
         if let urlError = self as? URLError {
             switch urlError.code {
@@ -32,6 +38,14 @@ extension Error {
             return "Oturum hatası oluştu."
         }
         
+        if let socialError = self as? SocialServiceError, let message = socialError.errorDescription {
+            return message
+        }
+
+        if nsError.domain == ASAuthorizationError.errorDomain {
+            return "Apple ile giriş başlatılamadı. Ayarlar'da Apple hesabına giriş yaptığından emin ol. (Kod: A\(nsError.code))"
+        }
+
         if let serviceError = self as? FirestoreServiceError, let message = serviceError.errorDescription {
             return message
         }
@@ -55,8 +69,12 @@ extension Error {
                 return "Bu hesap devre dışı bırakılmış."
             case 17024: // userMismatch
                 return "Farklı bir hesap seçtin. Oturum açtığın hesapla devam et."
+            case 17006: // operationNotAllowed: sağlayıcı Firebase konsolunda kapalı
+                return "Bu giriş yöntemi henüz açılmamış. Lütfen bize bildir. (Kod: 17006)"
+            case 17012: // accountExistsWithDifferentCredential
+                return "Bu e-postayla daha önce başka bir yöntemle giriş yapmışsın. O yöntemle devam et."
             default:
-                return "Giriş yapılamadı. Lütfen tekrar deneyin."
+                return "Giriş yapılamadı. Lütfen tekrar deneyin. (Kod: \(nsError.code))"
             }
         }
 

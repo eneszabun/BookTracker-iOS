@@ -335,12 +335,82 @@ final class BookTrackerUITests: XCTestCase {
 
     // MARK: - Erişilebilirlik
 
+    // MARK: - Arkadaşlar
+
+    func testAcceptRequestAndBrowseFriendLibrary() {
+        launch()
+        openTab("Arkadaşlar")
+        assertVisible(element("accept-mert"))
+        capture("30-arkadaslar")
+        scrollAndTap(element("accept-mert"))
+        assertVisible(element("friend-mert"), "Kabul edilen kişi arkadaşlara geçmeli")
+
+        scrollAndTap(element("friend-ayse"))
+        assertVisible(element("friend-book-w2"))
+        capture("31-arkadas-kutuphanesi")
+        app.segmentedControls.buttons["Okundu"].tap()
+        scrollAndTap(element("friend-book-f1"))
+        assertVisible(text(containing: "Kitap hakkında"), "Açıklama kaynaktan tamamlanmalı")
+        capture("32-arkadas-kitabi")
+    }
+
+    func testAddFriendByUsername() {
+        launch()
+        openTab("Arkadaşlar")
+        element("add-friend").tap()
+        let field = element("friend-username")
+        assertVisible(field)
+        field.tap()
+        field.typeText("olmayan\n")
+        assertVisible(text(containing: "Bu kullanıcı adında biri yok"))
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "elif\n")
+        let send = element("send-request")
+        assertVisible(send)
+        capture("33-arkadas-ekle")
+        scrollAndTap(send)
+        assertVisible(text(containing: "İstek gönderildi"))
+        app.buttons["Kapat"].tap()
+        scrollTo(element("cancel-elif"))
+    }
+
+    func testCreateProfileRejectsTakenUsername() {
+        launch("-UITestNoProfile")
+        openTab("Arkadaşlar")
+        scrollAndTap(app.buttons["Profil oluştur"])
+        let field = element("social-username")
+        assertVisible(field)
+        field.tap()
+        field.typeText("ayse")
+        element("save-social-profile").tap()
+        scrollTo(element("social-profile-error"))
+        capture("34-arkadas-profili")
+        field.tap()
+        field.typeText("42")
+        element("save-social-profile").tap()
+        assertVisible(text(containing: "@ayse42"))
+    }
+
+    func testRemovingFriendAsksFirst() {
+        launch()
+        openTab("Arkadaşlar")
+        scrollAndTap(element("friend-can"))
+        assertVisible(text(containing: "Kütüphane kapalı"))
+        element("friend-menu").tap()
+        app.buttons["Arkadaşlıktan çıkar"].tap()
+        let confirm = app.alerts.buttons["Çıkar"]
+        assertVisible(confirm)
+        confirm.tap()
+        assertVisible(element("friend-ayse"))
+        XCTAssertTrue(element("friend-can").waitForNonExistence(timeout: 5))
+    }
+
     func testAccessibilityAudit() throws {
         launch()
         let audits: XCUIAccessibilityAuditType = [.hitRegion, .sufficientElementDescription, .trait]
         // Karşıtlık ThemeContrastTests'te hesaplanır
         continueAfterFailure = true
-        for tab in ["Bugün", "Kütüphane", "Keşfet", "Profil"] {
+        for tab in ["Bugün", "Kütüphane", "Keşfet", "Arkadaşlar", "Profil"] {
             openTab(tab)
             _ = app.navigationBars.firstMatch.waitForExistence(timeout: 5)
             try app.performAccessibilityAudit(for: audits) { issue in

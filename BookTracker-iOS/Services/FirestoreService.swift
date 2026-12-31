@@ -18,7 +18,7 @@ enum FirestoreServiceError: LocalizedError {
 
 final class FirestoreService: LibraryService {
     /// Firestore ayarları yalnızca bir kez, ilk işlemden önce yapılandırılmalı
-    private static let configuredFirestore: Firestore = {
+    static let configuredFirestore: Firestore = {
         let firestore = Firestore.firestore()
         let settings = firestore.settings
         #if DEBUG
@@ -305,13 +305,13 @@ final class FirestoreService: LibraryService {
         return finished
     }
 
-    private static let missingSessionError = NSError(
+    static let missingSessionError = NSError(
         domain: "Auth",
         code: -1,
         userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"]
     )
 
-    private static func result(from error: Error?) -> Result<Void, Error> {
+    static func result(from error: Error?) -> Result<Void, Error> {
         if let error { return .failure(error) }
         return .success(())
     }

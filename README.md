@@ -14,6 +14,14 @@ Okuduğun, okumak istediğin ve şu an okuduğun kitapları takip eden iOS uygul
 - **ViewModels:** `LibraryViewModel` listelerin tek kaynağıdır ve ekranlar arasında paylaşılır; `SearchViewModel` hibrit aramayı, `BookDetailViewModel` detay ve önerileri yürütür.
 - **Models:** `BookClass`, `BookListFilter` (ortak filtre/sıralama), `ReadingStats` (istatistikler), `ReadingEntryInput` (form doğrulama).
 
+## Arkadaşlar
+Kullanıcı adıyla istek gönderilir; kabul edilince iki taraf birbirinin Okunuyor, Okunacak ve Okundu listelerini görür. Arkadaşlar asıl kitap kayıtlarını değil, `sharedLibraries/{uid}` içindeki not ve yorum içermeyen özeti okur. Özet, listeler değiştikçe uygulama tarafından yenilenir; paylaşım kapatılınca silinir.
+
+Erişim kuralları `firestore.rules` içindedir ve değiştiğinde yayımlanmalıdır:
+```bash
+firebase deploy --only firestore:rules
+```
+
 ## Arama
 Önce Google Books denenir; sonuç yoksa veya hata olursa Open Library'ye geçilir. Kaynağın alaka sırası korunur, tercih edilen dildeki baskılar öne alınır; hiçbir sonuç dile göre elenmez.
 

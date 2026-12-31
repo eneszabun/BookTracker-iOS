@@ -80,7 +80,7 @@ struct ProfileView: View {
             Button("Hesabı sil", role: .destructive, action: session.deleteAccount)
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Bütün kitapların, notların ve puanların kalıcı olarak silinir. Devam etmek için yeniden giriş yapman istenir.")
+            Text("Bütün kitapların, notların, puanların ve arkadaşların kalıcı olarak silinir. Devam etmek için yeniden giriş yapman istenir.")
         }
     }
 
@@ -93,18 +93,7 @@ struct ProfileView: View {
 
     private var accountRow: some View {
         HStack(spacing: 14) {
-            AsyncImage(url: session.account?.photoURL) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                Text(initials)
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(Theme.onHero)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Theme.hero)
-            }
-            .frame(width: 60, height: 60)
-            .clipShape(Circle())
-            .accessibilityHidden(true)
+            Avatar(name: displayName, url: session.account?.photoURL, size: 60)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(displayName)
@@ -124,10 +113,6 @@ struct ProfileView: View {
     private var displayName: String {
         guard let name = session.account?.name, !name.isEmpty else { return "Okur" }
         return name
-    }
-
-    private var initials: String {
-        displayName.split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }.joined()
     }
 
     private var version: String {

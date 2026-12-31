@@ -52,10 +52,7 @@ final class GoogleBooksService {
             URLQueryItem(name: "orderBy", value: "relevance"),
             URLQueryItem(name: "printType", value: "books")
         ]
-        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !key.isEmpty, !key.contains("YOUR") {
-            items.append(URLQueryItem(name: "key", value: key))
-        }
+        if let keyItem { items.append(keyItem) }
         components?.queryItems = items
         // URLComponents "+" karakterini kodlamaz; sunucu onu boşluk sayar ("C++" → "C")
         let encodedQuery = components?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
@@ -63,8 +60,37 @@ final class GoogleBooksService {
         return components?.url
     }
 
+    /// Tek kitabın tam kaydı; paylaşılan kitaplarda bulunmayan açıklama için kullanılır
+    func fetchBook(id: String, completion: @escaping (Result<BookClass, Error>) -> Void) {
+        guard let encodedId = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))),
+              var components = URLComponents(string: "\(baseURL)/\(encodedId)") else {
+            completion(.failure(NSError(domain: "URLError", code: -1)))
+            return
+        }
+        if let keyItem { components.queryItems = [keyItem] }
+        fetchData(url: components.url) { result in
+            completion(result.flatMap { data in
+                Result { Self.book(from: try JSONDecoder().decode(GoogleBooksItem.self, from: data)) }
+            })
+        }
+    }
+
+    private var keyItem: URLQueryItem? {
+        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty, !key.contains("YOUR") else { return nil }
+        return URLQueryItem(name: "key", value: key)
+    }
+
     /// HTTP isteği gerçekleştir
     private func performRequest(url: URL?, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        fetchData(url: url) { result in
+            completion(result.flatMap { data in
+                Result { (try JSONDecoder().decode(GoogleBooksResponse.self, from: data).items ?? []).map(Self.book) }
+            })
+        }
+    }
+
+    private func fetchData(url: URL?, completion: @escaping (Result<Data, Error>) -> Void) {
         guard let url else {
             completion(.failure(NSError(domain: "URLError", code: -1, userInfo: nil)))
             return
@@ -74,44 +100,32 @@ final class GoogleBooksService {
         request.timeoutInterval = requestTimeout
         // API anahtarındaki iOS uygulama kısıtlaması bu başlıkla doğrulanır; URLSession kendisi eklemez
         request.setValue(Bundle.main.bundleIdentifier, forHTTPHeaderField: "X-Ios-Bundle-Identifier")
+        runDataTask(request, attempt: 0, completion: completion)
+    }
 
-        runDataTask(request, attempt: 0) { result in
-            switch result {
-            case .success(let data):
-                do {
-                    let decoder = JSONDecoder()
-                    let response = try decoder.decode(GoogleBooksResponse.self, from: data)
-                    let books = response.items?.compactMap { item -> BookClass? in
-                        return BookClass(
-                            id: item.id,
-                            title: item.volumeInfo.fullTitle,
-                            authors: item.volumeInfo.authors ?? [],
-                            description: item.volumeInfo.description ?? "",
-                            imageLinks: item.volumeInfo.imageLinks,
-                            averageRating: item.volumeInfo.averageRating,
-                            language: item.volumeInfo.language ?? "",
-                            publishedDate: item.volumeInfo.publishedDate ?? "",
-                            publisher: item.volumeInfo.publisher,
-                            categories: item.volumeInfo.categories,
-                            pageCount: item.volumeInfo.pageCount,
-                            isbn: item.volumeInfo.isbn,
-                            industryIdentifiers: item.volumeInfo.industryIdentifiers,
-                            userRating: nil,
-                            userReview: nil,
-                            ratingsAverage: nil,
-                            firstPublishYear: nil,
-                            editionCount: nil,
-                            authorKey: nil
-                        )
-                    } ?? []
-                    completion(.success(books))
-                } catch {
-                    completion(.failure(error))
-                }
-            case .failure(let error):
-                completion(.failure(error))
-            }
-        }
+    private static func book(from item: GoogleBooksItem) -> BookClass {
+        let info = item.volumeInfo
+        return BookClass(
+            id: item.id,
+            title: info.fullTitle,
+            authors: info.authors ?? [],
+            description: info.description ?? "",
+            imageLinks: info.imageLinks,
+            averageRating: info.averageRating,
+            language: info.language ?? "",
+            publishedDate: info.publishedDate ?? "",
+            publisher: info.publisher,
+            categories: info.categories,
+            pageCount: info.pageCount,
+            isbn: info.isbn,
+            industryIdentifiers: info.industryIdentifiers,
+            userRating: nil,
+            userReview: nil,
+            ratingsAverage: nil,
+            firstPublishYear: nil,
+            editionCount: nil,
+            authorKey: nil
+        )
     }
 
     /// Zaman aşımı + geçici hatalarda üstel gerilemeli (exponential backoff)

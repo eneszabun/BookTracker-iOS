@@ -165,13 +165,10 @@ final class FirebaseAuthService: AuthService {
                         completion(.success(()))
                         return
                     }
-                    // Apple, hesap silinirken uygulamaya verilen iznin de kaldırılmasını ister
-                    Auth.auth().revokeToken(withAuthorizationCode: appleAuthorizationCode) { error in
-                        if let error {
-                            completion(.failure(error))
-                        } else {
-                            completion(.success(()))
-                        }
+                    // Apple, hesap silinirken uygulamaya verilen iznin de kaldırılmasını ister. Firebase'de
+                    // Apple anahtarı tanımlı değilse bu başarısız olur; kullanıcının verisini silmesini engellemez.
+                    Auth.auth().revokeToken(withAuthorizationCode: appleAuthorizationCode) { _ in
+                        completion(.success(()))
                     }
                 }
             }

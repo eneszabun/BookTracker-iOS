@@ -101,6 +101,12 @@ final class BookAPITests: XCTestCase {
         XCTAssertEqual(StubProtocol.requests.count, 1)
     }
 
+    func testSingleBookBringsDescription() throws {
+        StubProtocol.responses[googlePath + "/abc"] = [(200, #"{"id": "abc", "volumeInfo": {"title": "Huzur", "description": "<p>Mümtaz</p>"}}"#)]
+        let book: BookClass = try wait { google.fetchBook(id: "abc", completion: $0) }
+        XCTAssertEqual(BookClass.cleanedDescription(book.description), "Mümtaz")
+    }
+
     func testAuthorSearchExcludesCurrentBook() throws {
         StubProtocol.responses[googlePath] = [(200, #"{"items": [{"id": "a", "volumeInfo": {}}, {"id": "b", "volumeInfo": {}}]}"#)]
         let books: [BookClass] = try wait {

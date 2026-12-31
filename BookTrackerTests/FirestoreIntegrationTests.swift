@@ -5,7 +5,6 @@ import XCTest
 /// Gerçek Firestore ve Auth emülatörüne karşı çalışır; güvenlik kuralları da etkindir.
 /// `FIRESTORE_EMULATOR_HOST` tanımlı değilse atlanır (CI'da her zaman tanımlıdır).
 final class FirestoreIntegrationTests: XCTestCase {
-    private static var isAuthEmulatorConfigured = false
     private let service = FirestoreService()
     private var observations: [BookList: LibraryObservation] = [:]
     private var latest: [BookList: Result<[BookClass], Error>] = [:]
@@ -16,10 +15,7 @@ final class FirestoreIntegrationTests: XCTestCase {
             ProcessInfo.processInfo.environment["FIRESTORE_EMULATOR_HOST"] != nil,
             "Firebase emülatörü çalışmıyor"
         )
-        if !Self.isAuthEmulatorConfigured {
-            Auth.auth().useEmulator(withHost: "127.0.0.1", port: 9099)
-            Self.isAuthEmulatorConfigured = true
-        }
+        AuthEmulator.configure()
         try? Auth.auth().signOut()
         let _: Void = try wait { done in
             Auth.auth().signInAnonymously { _, error in
