@@ -13,63 +13,134 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  WORKSPACE: BookTracker-iOS.xcworkspace
+  SCHEME: BookTracker-iOS
+  LOG_FILTER: "error:|warning: .*BookTracker|Test Case .*(passed|failed|skipped)|Executed|ERISILEBILIRLIK|\\*\\* "
+
 jobs:
-  test:
-    runs-on: macos-latest
-    timeout-minutes: 45
-
+  rules:
+    name: Firestore kuralları
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v5
-
-    # Gerçek GoogleService-Info.plist git'e girmez. Testler Firebase'e bağlanmaz;
-    # yalnızca FirebaseApp.configure() biçim denetiminden geçen sahte değerler yeterli.
-    - name: Sahte GoogleService-Info.plist oluştur
+    - uses: actions/checkout@v5
+    - uses: actions/setup-java@v5
+      with: { distribution: temurin, java-version: 21 }
+    - uses: actions/setup-node@v5
+      with: { node-version: 22 }
+    - working-directory: firestore-tests
       run: |
-        plist=BookTracker-iOS/GoogleService-Info.plist
-        plutil -create xml1 "$plist"
-        plutil -insert API_KEY -string "A$(printf '0%.0s' {1..38})" "$plist"
-        plutil -insert GOOGLE_APP_ID -string "1:123456789012:ios:0123456789abcdef" "$plist"
-        plutil -insert GCM_SENDER_ID -string "123456789012" "$plist"
-        plutil -insert PROJECT_ID -string "booktracker-ci" "$plist"
-        plutil -insert BUNDLE_ID -string "com.example.BookTracker-iOS" "$plist"
-        plutil -insert CLIENT_ID -string "123456789012-ci.apps.googleusercontent.com" "$plist"
-        plutil -lint "$plist"
+        npm ci
+        npm test
 
-    - name: Install pods
-      run: |
-        command -v pod || brew install cocoapods
-        pod install
+  build:
+    name: Derleme, birim ve Firestore testleri
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v5
+    - uses: ./.github/actions/prepare
+      with: { cache-key: debug }
+    - uses: actions/setup-java@v5
+      with: { distribution: temurin, java-version: 21 }
 
-    - name: Simülatör seç
-      run: |
-        xcodebuild -version
-        udid=$(xcrun simctl list devices available -j \
-          | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid // empty')
-        if [ -z "$udid" ]; then
-          echo "::error::Kullanılabilir iPhone simülatörü bulunamadı."
-          exit 1
-        fi
-        echo "SIMULATOR_ID=$udid" >> "$GITHUB_ENV"
-
-    - name: Derle ve test et
+    - name: Testler için derle
       run: |
         set -o pipefail
-        xcodebuild test \
-          -workspace BookTracker-iOS.xcworkspace \
-          -scheme BookTracker-iOS \
-          -destination "id=$SIMULATOR_ID" \
-          -derivedDataPath build \
-          -resultBundlePath TestResults.xcresult \
-          CODE_SIGNING_ALLOWED=NO \
-          | tee xcodebuild.log | grep -E "error:|warning: .*BookTracker|Test (Case|Suite)|Executed|\*\* "
+        udid=$(scripts/create-simulator.sh "iPhone 17")
+        echo "SIMULATOR_ID=$udid" >> "$GITHUB_ENV"
+        xcodebuild build-for-testing \
+          -workspace "$WORKSPACE" -scheme "$SCHEME" \
+          -destination "id=$udid" -derivedDataPath build \
+          COMPILATION_CACHE_ENABLE_CACHING=YES CODE_SIGN_IDENTITY=- \
+          | tee xcodebuild.log | grep -E "$LOG_FILTER"
 
-    - name: Hata ayrıntılarını yükle
-      if: failure()
+    - name: Test derlemesini paketle
+      run: tar -czf products.tgz -C build/Build Products
+    - uses: actions/upload-artifact@v4
+      with: { name: products, path: products.tgz, retention-days: 1, compression-level: 0 }
+
+    - name: Birim testleri ve Firestore emülatör testleri
+      env:
+        TEST_RUNNER_FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+      run: |
+        set -o pipefail
+        npm ci --prefix firestore-tests
+        cat > run-tests.sh <<'SH'
+        xcodebuild test-without-building \
+          -workspace "$WORKSPACE" -scheme "$SCHEME" -only-testing:BookTrackerTests \
+          -destination "id=$SIMULATOR_ID" -derivedDataPath build -resultBundlePath TestResults.xcresult
+        SH
+        firestore-tests/node_modules/.bin/firebase emulators:exec --project demo-booktracker --only auth,firestore "bash run-tests.sh" \
+          | tee test.log | grep -E "$LOG_FILTER"
+
+    - if: failure()
       uses: actions/upload-artifact@v4
       with:
-        name: test-results
+        name: build-results
         path: |
           TestResults.xcresult
-          xcodebuild.log
+          *.log
         retention-days: 7
+
+  release:
+    name: Yayın derlemesi
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v5
+    - uses: ./.github/actions/prepare
+      with: { cache-key: release }
+    - run: |
+        set -o pipefail
+        xcodebuild build \
+          -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release \
+          -destination "generic/platform=iOS" -derivedDataPath build \
+          COMPILATION_CACHE_ENABLE_CACHING=YES CODE_SIGNING_ALLOWED=NO \
+          | tee xcodebuild.log | grep -E "$LOG_FILTER"
+
+  ui:
+    name: Arayüz (${{ matrix.name }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { name: kucuk-acik, runner: macos-latest, device: "iPhone SE (3rd generation)", appearance: light, text: large }
+        - { name: buyuk-koyu, runner: macos-latest, device: "iPhone 17 Pro Max", appearance: dark, text: large }
+        - { name: buyuk-yazi, runner: macos-latest, device: "iPhone 17", appearance: light, text: accessibility-large }
+        - { name: ios18, runner: macos-15, device: "iPhone 16", appearance: light, text: large, os: "iOS-18" }
+    steps:
+    - uses: actions/checkout@v5
+    - uses: actions/download-artifact@v5
+      with: { name: products }
+    - name: Arayüz testleri
+      run: |
+        set -o pipefail
+        mkdir -p build/Build && tar -xzf products.tgz -C build/Build
+        if [ -n "${{ matrix.os }}" ]; then
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+        fi
+        udid=$(scripts/create-simulator.sh "${{ matrix.device }}" "${{ matrix.os }}")
+        xcrun simctl bootstatus "$udid" -b > /dev/null
+        xcrun simctl ui "$udid" appearance ${{ matrix.appearance }}
+        xcrun simctl ui "$udid" content_size ${{ matrix.text }}
+        xcodebuild test-without-building \
+          -xctestrun "$(ls build/Build/Products/*.xctestrun)" -only-testing:BookTrackerUITests \
+          -destination "id=$udid" -resultBundlePath TestResults.xcresult \
+          | tee test.log | grep -E "$LOG_FILTER"
+
+    - name: Ekran görüntülerini çıkar
+      if: always()
+      run: python3 scripts/export-screenshots.py TestResults.xcresult screenshots
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ekranlar-${{ matrix.name }}
+        path: |
+          screenshots
+          test.log
+        retention-days: 14

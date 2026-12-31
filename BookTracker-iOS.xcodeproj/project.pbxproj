@@ -7,45 +7,57 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		040896B3BF830EFB5C30BD92 /* SearchViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A2DB3DDFA6F7E8A0B8B3BF /* SearchViewModelTests.swift */; };
 		0517DB531CAD49D5B1D89070 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E40730DFFCB2498899FDCF29 /* ProfileView.swift */; };
 		0FC2B4EA7A3541B28CB80B81 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F638D08A08C4F56B3323944 /* Constants.swift */; };
-		14FAA268BDBB4C4C936B750C /* CurrentUser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E7515D09B604F2F8C75CB45 /* CurrentUser.swift */; };
-		1F11868B7DAA405688EED566 /* AuthenticationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06CA497B456140859985BBCE /* AuthenticationViewModel.swift */; };
+		16AC1465BD2541827A57594C /* ReadingStatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A7345F594324C6C762AF0C5 /* ReadingStatsTests.swift */; };
+		1BF7DA0F171415E96B16660C /* BookDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B834939DBD99AA15B6D33CB9 /* BookDetailViewModel.swift */; };
+		1D31A4D8BE0DF2E0E3C6F472 /* BookFilterMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF44363439AD1DDF6C2C0DDD /* BookFilterMenu.swift */; };
+		2BAB110F7A31663EE2838B2A /* LibraryViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA415580E246C00B9AFEBDDC /* LibraryViewModelTests.swift */; };
 		2D4AD597ACCF63FF7080B755 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DBC915201DEE3CD384E2EAEC /* Foundation.framework */; };
+		355ACD95403BCF54496C8A63 /* CommonViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B47CD1108A12B6CF37F37DC /* CommonViews.swift */; };
 		3858C6C9DE894031AF501A1E /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFA5E56672DB49FDA7D39285 /* RootView.swift */; };
+		3DA9CF15D4428CDE3FE61F56 /* AppServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C1FF3646DEF761753366CC1 /* AppServices.swift */; };
 		4350684170DE45668D2D147E /* UserSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB41CC4EC58B4CFF899E851C /* UserSessionManager.swift */; };
 		4460AA6AC17CA5C8D815B2BC /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 8873E1BAFB4D39D747577E1A /* GoogleService-Info.plist */; };
 		456587A3F0D859EED1DDB88C /* FirestoreServiceRoundTripTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8D91EC439C0D0333A3184D6 /* FirestoreServiceRoundTripTests.swift */; };
+		468437B538B872851DA2D0FE /* FirestoreIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8336F3B104AF32816C165142 /* FirestoreIntegrationTests.swift */; };
+		46995C4D4D8FDC3232B9A52A /* BookSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDC040BCE9716A08E3643C20 /* BookSearchService.swift */; };
 		4793C3C31D4B4A03A1F8F7B5 /* BookDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7C43E433D449EA9402AD2F /* BookDetailView.swift */; };
-		4FF48C55DB094B52A7D89DE7 /* BookViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7A1B0436884FCEB90E4BD3 /* BookViewModel.swift */; };
+		4C7856C4C3F81FA5663AA02E /* UITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2E3C949CFB24C03296A043 /* UITestSupport.swift */; };
 		55212362772162C0C0BF0173 /* Pods_BookTracker_iOS.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AE892F4497CDD5C5CB15B094 /* Pods_BookTracker_iOS.framework */; };
+		5A3758881A56AC6B4DE06584 /* ReadingEntryInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ADC453F3425164AB1BDAA9B /* ReadingEntryInput.swift */; };
 		5E69CE82BFCB4A789B556811 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2FACD6CF5A404384D20A56 /* AppDelegate.swift */; };
-		65CF7862BEE54F8FA46BA08C /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 758161F2CA4B48B39E4EABE7 /* LoginView.swift */; };
 		67F1C13292E444748D2E3553 /* FirebaseAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3FE53D4E80A4166954270BD /* FirebaseAuthService.swift */; };
-		6C0DB6077F0242009D563610 /* AuthenticationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65555A94422D4504A733DF03 /* AuthenticationView.swift */; };
-		73A911C243B14F5991477855 /* BookCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED32118F44BA4353BA956C79 /* BookCardView.swift */; };
-		7A0F3B2D9C1E4F7A8B6C5D4E /* BookFilterBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1D7A2B3E4F9A0B8C7D6E5F /* BookFilterBar.swift */; };
-		7F3B9E9A1C2D3E4F5A6B7C8D /* ErrorStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A1C0E1234AB56789CDEF012 /* ErrorStateView.swift */; };
+		6C1BD5FBAA34A58907FADA6B /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECEC43989922F937C0C6B11F /* TodayView.swift */; };
+		6ECF6E400DA96DB282004789 /* LibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99CC9B76ED1D0C68454A45CF /* LibraryService.swift */; };
 		85A3429A3E729217DF2498FC /* LanguagePreferenceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5748BA876802039AEC3BA2E9 /* LanguagePreferenceManager.swift */; };
 		85B6DEBB54BF454B9192C09A /* BookClass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93418C2CDB714B8D88FEE9F5 /* BookClass.swift */; };
 		8D9D26D89D734710AD9BFB45 /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF764489F164ACF85602614 /* Extensions.swift */; };
-		93EFBACCCE5D438D9147ADE8 /* SearchBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7ABF92BD02F4D7789E54123 /* SearchBar.swift */; };
 		9C6E40D34C9BB3AA8C86D7A0 /* BookClassTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A857205C0789083DA8ED62E6 /* BookClassTests.swift */; };
-		A0D74299411A4DEB9A99F806 /* ProfileViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C3A8BBF59F41AEB0379F2A /* ProfileViewModel.swift */; };
-		A1B2C3D4E5F60718293A4B5C /* ReadingComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F1E2D3C4B5A69788796A5B4 /* ReadingComponents.swift */; };
 		A30F5AFE328B473B712CD682 /* Pods_BookTrackerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B1FA6A138824406B6B8A802B /* Pods_BookTrackerTests.framework */; };
+		A7E539A6B54BCD893E29515E /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70855FAAE49081730CDE5BE /* WelcomeView.swift */; };
 		A9E942D452034D3EA4503E0C /* FirestoreService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 441C0DA2566344A88A123CE0 /* FirestoreService.swift */; };
-		C8267777BB5D406BBE67A6D8 /* WantToReadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20472F16FC8942869A6DB340 /* WantToReadView.swift */; };
-		C9D1E2F3A4B5C6D7E8F90123 /* CurrentlyReadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8E2F3A4B5C6D7E8F9012345 /* CurrentlyReadingView.swift */; };
+		B4673523A43633F348CC1FC0 /* BookTrackerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D373006EBC83BD389C1DC51 /* BookTrackerUITests.swift */; };
+		B6037D27F58BF208ED62E6EB /* DateFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = B725B538FEFB5E64FB257A01 /* DateFormatting.swift */; };
+		BF721282BCAF4EF6E7330EC1 /* BookCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFC320382D81500A23919FC5 /* BookCover.swift */; };
 		CA4BEA156D5E431E942056B2 /* GoogleBooksService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E324340C0F7142FC9DDB54AD /* GoogleBooksService.swift */; };
-		CFE61C73A0E64ADF845A24E8 /* BooksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 458C28DA0FCB4A5898088677 /* BooksView.swift */; };
+		CBD45D29E7CEF247FF33F3A8 /* ReadingEntryInputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6755AE7507029F629534E34 /* ReadingEntryInputTests.swift */; };
 		D0DDE7E4C1A8440F9B7C5A1D /* OpenLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D329CBB9F14A0A9E00E6B4 /* OpenLibraryService.swift */; };
-		D9B0E6C21F5A4E68A8B1C0AB /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6C9E1F4D8D24C4DA3E2FBBB /* DashboardView.swift */; };
+		D37CF094DB0DB4BA65E2C3B6 /* BookListFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C611F1AD9CFC7C0D6EBAA4 /* BookListFilterTests.swift */; };
+		D80A505C8B5760807D17CAB2 /* BookMetadataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1849F948650894290FB837F /* BookMetadataTests.swift */; };
+		DB6C3608D84532D2583B6B09 /* BookRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2D94593F749AE61110DB846 /* BookRow.swift */; };
+		DEBF740C93F100C40B47B2C9 /* BookListFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBFC40423FC81B17F8143621 /* BookListFilter.swift */; };
 		E055D2F2D5F141CDA63A91CC /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ED61EB78C8D408889234051 /* LibraryView.swift */; };
 		E3776B3D82A94C4D8E1A2E3A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4E9F53A0C7F6441F9F2DD17E /* Assets.xcassets */; };
-		E6E33D1DA235491FB46E35F2 /* UserProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBCE1AF9B93F42ABB6C06812 /* UserProfile.swift */; };
-		F9C0675C2D5F4597AB512E6C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 310E52E5446D487FBD5FFD20 /* HomeView.swift */; };
+		E565587A91D82EC4FBD92A0F /* LibraryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AE4B6DE0031E39462177080 /* LibraryViewModel.swift */; };
+		E92B05B8CBE22AA4E8990999 /* ReadingStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F28FFF5CB072097C2D122E /* ReadingStats.swift */; };
+		EC558173B434D97C4E4B5EB5 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54955B10A1D66F203D3B71C5 /* DiscoverView.swift */; };
+		F09A71E3BDFD1E9414045A8B /* SearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4CA317E374ED60213EDCDE5 /* SearchViewModel.swift */; };
+		F29EEB272762587A7A3EAAEB /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F52D35DFAE1F4AF17FD6FB5A /* MainTabView.swift */; };
+		F7E9819CFF34BC6B9B71F9DF /* ReadingSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40D1B474BB5B0AFD0D00B89D /* ReadingSheets.swift */; };
 		FB51E22D2B6C45EDBA912856 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84D16A2F66A42C3B12DECFE /* Theme.swift */; };
+		FCA71B33D8DCE797F854533B /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7598399F77687A375BD8C5D /* AuthService.swift */; };
 		FE8774C7C9B54E02A43FB6B5 /* BookTrackerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 750BE7D9D5E74C65AEE98366 /* BookTrackerApp.swift */; };
 /* End PBXBuildFile section */
 
@@ -57,59 +69,80 @@
 			remoteGlobalIDString = 0000000000000002000000000000000E;
 			remoteInfo = "BookTracker-iOS";
 		};
+		43C0DAE5F57C882A159BC897 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0000000000000001000000000000000E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0000000000000002000000000000000E;
+			remoteInfo = "BookTracker-iOS";
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		0000000000000006000000000000000E /* BookTracker-iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "BookTracker-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
-		06CA497B456140859985BBCE /* AuthenticationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/AuthenticationViewModel.swift; sourceTree = "<group>"; };
+		08C611F1AD9CFC7C0D6EBAA4 /* BookListFilterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookListFilterTests.swift; path = BookListFilterTests.swift; sourceTree = "<group>"; };
 		0A7C43E433D449EA9402AD2F /* BookDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/BookDetailView.swift; sourceTree = "<group>"; };
-		0F1E2D3C4B5A69788796A5B4 /* ReadingComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/ReadingComponents.swift; sourceTree = "<group>"; };
+		0D373006EBC83BD389C1DC51 /* BookTrackerUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookTrackerUITests.swift; path = BookTrackerUITests.swift; sourceTree = "<group>"; };
 		130B50E92F06D97B0036211C /* BookTracker-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "BookTracker-iOS.entitlements"; sourceTree = "<group>"; };
 		134EE3763006C02300FE0A4B /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
 		134EE3783006C0CF00FE0A4B /* Config-Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Config-Debug.xcconfig"; sourceTree = "<group>"; };
 		134EE37A3006C0D600FE0A4B /* Config-Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Config-Release.xcconfig"; sourceTree = "<group>"; };
 		145949E3417FADB215D9BCAD /* Pods-BookTrackerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-BookTrackerTests.debug.xcconfig"; path = "Target Support Files/Pods-BookTrackerTests/Pods-BookTrackerTests.debug.xcconfig"; sourceTree = "<group>"; };
-		20472F16FC8942869A6DB340 /* WantToReadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/WantToReadView.swift; sourceTree = "<group>"; };
-		2F7A1B0436884FCEB90E4BD3 /* BookViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/BookViewModel.swift; sourceTree = "<group>"; };
-		310E52E5446D487FBD5FFD20 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/HomeView.swift; sourceTree = "<group>"; };
+		24DD0D213A4F35CEFB415ED9 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		2CA88E6FC43181484C335B19 /* BookTrackerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BookTrackerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		39F28FFF5CB072097C2D122E /* ReadingStats.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadingStats.swift; path = Models/ReadingStats.swift; sourceTree = "<group>"; };
+		40D1B474BB5B0AFD0D00B89D /* ReadingSheets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadingSheets.swift; path = Views/ReadingSheets.swift; sourceTree = "<group>"; };
 		441C0DA2566344A88A123CE0 /* FirestoreService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FirestoreService.swift; sourceTree = "<group>"; };
-		458C28DA0FCB4A5898088677 /* BooksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/BooksView.swift; sourceTree = "<group>"; };
 		45BCC5B9A12D69D9049385EB /* BookTrackerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BookTrackerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4ADC453F3425164AB1BDAA9B /* ReadingEntryInput.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadingEntryInput.swift; path = Models/ReadingEntryInput.swift; sourceTree = "<group>"; };
+		4B47CD1108A12B6CF37F37DC /* CommonViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CommonViews.swift; path = Components/CommonViews.swift; sourceTree = "<group>"; };
+		4C1FF3646DEF761753366CC1 /* AppServices.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppServices.swift; path = Services/AppServices.swift; sourceTree = "<group>"; };
 		4E9F53A0C7F6441F9F2DD17E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4F638D08A08C4F56B3323944 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Constants.swift; sourceTree = "<group>"; };
+		54955B10A1D66F203D3B71C5 /* DiscoverView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DiscoverView.swift; path = Views/DiscoverView.swift; sourceTree = "<group>"; };
 		5748BA876802039AEC3BA2E9 /* LanguagePreferenceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Managers/LanguagePreferenceManager.swift; sourceTree = "<group>"; };
-		5C1D7A2B3E4F9A0B8C7D6E5F /* BookFilterBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/BookFilterBar.swift; sourceTree = "<group>"; };
-		65555A94422D4504A733DF03 /* AuthenticationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/AuthenticationView.swift; sourceTree = "<group>"; };
+		6A7345F594324C6C762AF0C5 /* ReadingStatsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadingStatsTests.swift; path = ReadingStatsTests.swift; sourceTree = "<group>"; };
 		750BE7D9D5E74C65AEE98366 /* BookTrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/BookTrackerApp.swift; sourceTree = "<group>"; };
-		758161F2CA4B48B39E4EABE7 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/LoginView.swift; sourceTree = "<group>"; };
 		7C0BE84497AE84F1106D70A3 /* Pods-BookTracker-iOS.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-BookTracker-iOS.release.xcconfig"; path = "Target Support Files/Pods-BookTracker-iOS/Pods-BookTracker-iOS.release.xcconfig"; sourceTree = "<group>"; };
 		7E2FACD6CF5A404384D20A56 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AppDelegate.swift; sourceTree = "<group>"; };
-		7E7515D09B604F2F8C75CB45 /* CurrentUser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/CurrentUser.swift; sourceTree = "<group>"; };
+		8336F3B104AF32816C165142 /* FirestoreIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FirestoreIntegrationTests.swift; path = FirestoreIntegrationTests.swift; sourceTree = "<group>"; };
 		8873E1BAFB4D39D747577E1A /* GoogleService-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "BookTracker-iOS/GoogleService-Info.plist"; sourceTree = "<group>"; };
 		8ED61EB78C8D408889234051 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/LibraryView.swift; sourceTree = "<group>"; };
 		8FF764489F164ACF85602614 /* Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Extensions.swift; sourceTree = "<group>"; };
 		93418C2CDB714B8D88FEE9F5 /* BookClass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/BookClass.swift; sourceTree = "<group>"; };
-		9A1C0E1234AB56789CDEF012 /* ErrorStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/ErrorStateView.swift; sourceTree = "<group>"; };
+		99CC9B76ED1D0C68454A45CF /* LibraryService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LibraryService.swift; path = Services/LibraryService.swift; sourceTree = "<group>"; };
+		9AE4B6DE0031E39462177080 /* LibraryViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LibraryViewModel.swift; path = ViewModels/LibraryViewModel.swift; sourceTree = "<group>"; };
 		9EA98F3629F17ACCC15FDB2C /* Pods-BookTrackerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-BookTrackerTests.release.xcconfig"; path = "Target Support Files/Pods-BookTrackerTests/Pods-BookTrackerTests.release.xcconfig"; sourceTree = "<group>"; };
 		A84D16A2F66A42C3B12DECFE /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utilities/Theme.swift; sourceTree = "<group>"; };
 		A857205C0789083DA8ED62E6 /* BookClassTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookClassTests.swift; path = BookClassTests.swift; sourceTree = "<group>"; };
 		AB41CC4EC58B4CFF899E851C /* UserSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Managers/UserSessionManager.swift; sourceTree = "<group>"; };
 		AE892F4497CDD5C5CB15B094 /* Pods_BookTracker_iOS.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_BookTracker_iOS.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		AFC320382D81500A23919FC5 /* BookCover.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookCover.swift; path = Components/BookCover.swift; sourceTree = "<group>"; };
 		B1FA6A138824406B6B8A802B /* Pods_BookTrackerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_BookTrackerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		B6C9E1F4D8D24C4DA3E2FBBB /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/DashboardView.swift; sourceTree = "<group>"; };
+		B70855FAAE49081730CDE5BE /* WelcomeView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WelcomeView.swift; path = Views/WelcomeView.swift; sourceTree = "<group>"; };
+		B725B538FEFB5E64FB257A01 /* DateFormatting.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DateFormatting.swift; path = Utilities/DateFormatting.swift; sourceTree = "<group>"; };
+		B834939DBD99AA15B6D33CB9 /* BookDetailViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookDetailViewModel.swift; path = ViewModels/BookDetailViewModel.swift; sourceTree = "<group>"; };
+		BDC040BCE9716A08E3643C20 /* BookSearchService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookSearchService.swift; path = Services/BookSearchService.swift; sourceTree = "<group>"; };
 		BFA5E56672DB49FDA7D39285 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/RootView.swift; sourceTree = "<group>"; };
 		C3FE53D4E80A4166954270BD /* FirebaseAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FirebaseAuthService.swift; sourceTree = "<group>"; };
+		C4A2DB3DDFA6F7E8A0B8B3BF /* SearchViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchViewModelTests.swift; path = SearchViewModelTests.swift; sourceTree = "<group>"; };
+		C6755AE7507029F629534E34 /* ReadingEntryInputTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadingEntryInputTests.swift; path = ReadingEntryInputTests.swift; sourceTree = "<group>"; };
+		D1849F948650894290FB837F /* BookMetadataTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookMetadataTests.swift; path = BookMetadataTests.swift; sourceTree = "<group>"; };
 		D5D329CBB9F14A0A9E00E6B4 /* OpenLibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/OpenLibraryService.swift; sourceTree = "<group>"; };
-		D8E2F3A4B5C6D7E8F9012345 /* CurrentlyReadingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/CurrentlyReadingView.swift; sourceTree = "<group>"; };
 		DBC915201DEE3CD384E2EAEC /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		E324340C0F7142FC9DDB54AD /* GoogleBooksService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/GoogleBooksService.swift; sourceTree = "<group>"; };
 		E40730DFFCB2498899FDCF29 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/ProfileView.swift; sourceTree = "<group>"; };
-		E5C3A8BBF59F41AEB0379F2A /* ProfileViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/ProfileViewModel.swift; sourceTree = "<group>"; };
-		EBCE1AF9B93F42ABB6C06812 /* UserProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/UserProfile.swift; sourceTree = "<group>"; };
-		ED32118F44BA4353BA956C79 /* BookCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/BookCardView.swift; sourceTree = "<group>"; };
+		E7598399F77687A375BD8C5D /* AuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AuthService.swift; path = Services/AuthService.swift; sourceTree = "<group>"; };
+		EBFC40423FC81B17F8143621 /* BookListFilter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookListFilter.swift; path = Models/BookListFilter.swift; sourceTree = "<group>"; };
+		ECEC43989922F937C0C6B11F /* TodayView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TodayView.swift; path = Views/TodayView.swift; sourceTree = "<group>"; };
+		F2D94593F749AE61110DB846 /* BookRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookRow.swift; path = Components/BookRow.swift; sourceTree = "<group>"; };
 		F416BDC0F73C74F64E6CE73B /* Pods-BookTracker-iOS.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-BookTracker-iOS.debug.xcconfig"; path = "Target Support Files/Pods-BookTracker-iOS/Pods-BookTracker-iOS.debug.xcconfig"; sourceTree = "<group>"; };
-		F7ABF92BD02F4D7789E54123 /* SearchBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/SearchBar.swift; sourceTree = "<group>"; };
+		F4CA317E374ED60213EDCDE5 /* SearchViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchViewModel.swift; path = ViewModels/SearchViewModel.swift; sourceTree = "<group>"; };
+		F52D35DFAE1F4AF17FD6FB5A /* MainTabView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MainTabView.swift; path = Views/MainTabView.swift; sourceTree = "<group>"; };
 		F8D91EC439C0D0333A3184D6 /* FirestoreServiceRoundTripTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FirestoreServiceRoundTripTests.swift; path = FirestoreServiceRoundTripTests.swift; sourceTree = "<group>"; };
+		FA2E3C949CFB24C03296A043 /* UITestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UITestSupport.swift; path = Utilities/UITestSupport.swift; sourceTree = "<group>"; };
+		FA415580E246C00B9AFEBDDC /* LibraryViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LibraryViewModelTests.swift; path = LibraryViewModelTests.swift; sourceTree = "<group>"; };
+		FF44363439AD1DDF6C2C0DDD /* BookFilterMenu.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookFilterMenu.swift; path = Components/BookFilterMenu.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -130,6 +163,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B4A983DE1495EA42802A548A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -145,6 +185,7 @@
 				134EE3783006C0CF00FE0A4B /* Config-Debug.xcconfig */,
 				134EE37A3006C0D600FE0A4B /* Config-Release.xcconfig */,
 				D798C38274E3EB651A24E545 /* BookTrackerTests */,
+				F1D2EB4DAA680DFF93CAB212 /* BookTrackerUITests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -152,6 +193,7 @@
 			isa = PBXGroup;
 			children = (
 				DBC915201DEE3CD384E2EAEC /* Foundation.framework */,
+				24DD0D213A4F35CEFB415ED9 /* Foundation.framework */,
 			);
 			name = iOS;
 			sourceTree = "<group>";
@@ -161,39 +203,43 @@
 			children = (
 				130B50E92F06D97B0036211C /* BookTracker-iOS.entitlements */,
 				7E2FACD6CF5A404384D20A56 /* AppDelegate.swift */,
-				65555A94422D4504A733DF03 /* AuthenticationView.swift */,
-				06CA497B456140859985BBCE /* AuthenticationViewModel.swift */,
-				ED32118F44BA4353BA956C79 /* BookCardView.swift */,
-				5C1D7A2B3E4F9A0B8C7D6E5F /* BookFilterBar.swift */,
-				9A1C0E1234AB56789CDEF012 /* ErrorStateView.swift */,
-				0F1E2D3C4B5A69788796A5B4 /* ReadingComponents.swift */,
 				0A7C43E433D449EA9402AD2F /* BookDetailView.swift */,
 				4E9F53A0C7F6441F9F2DD17E /* Assets.xcassets */,
 				93418C2CDB714B8D88FEE9F5 /* BookClass.swift */,
 				750BE7D9D5E74C65AEE98366 /* BookTrackerApp.swift */,
-				2F7A1B0436884FCEB90E4BD3 /* BookViewModel.swift */,
-				458C28DA0FCB4A5898088677 /* BooksView.swift */,
 				4F638D08A08C4F56B3323944 /* Constants.swift */,
-				7E7515D09B604F2F8C75CB45 /* CurrentUser.swift */,
 				8FF764489F164ACF85602614 /* Extensions.swift */,
 				C3FE53D4E80A4166954270BD /* FirebaseAuthService.swift */,
 				441C0DA2566344A88A123CE0 /* FirestoreService.swift */,
 				E324340C0F7142FC9DDB54AD /* GoogleBooksService.swift */,
 				D5D329CBB9F14A0A9E00E6B4 /* OpenLibraryService.swift */,
-				310E52E5446D487FBD5FFD20 /* HomeView.swift */,
-				B6C9E1F4D8D24C4DA3E2FBBB /* DashboardView.swift */,
-				758161F2CA4B48B39E4EABE7 /* LoginView.swift */,
 				E40730DFFCB2498899FDCF29 /* ProfileView.swift */,
-				E5C3A8BBF59F41AEB0379F2A /* ProfileViewModel.swift */,
 				BFA5E56672DB49FDA7D39285 /* RootView.swift */,
 				8ED61EB78C8D408889234051 /* LibraryView.swift */,
-				F7ABF92BD02F4D7789E54123 /* SearchBar.swift */,
 				A84D16A2F66A42C3B12DECFE /* Theme.swift */,
-				EBCE1AF9B93F42ABB6C06812 /* UserProfile.swift */,
 				AB41CC4EC58B4CFF899E851C /* UserSessionManager.swift */,
 				5748BA876802039AEC3BA2E9 /* LanguagePreferenceManager.swift */,
-				20472F16FC8942869A6DB340 /* WantToReadView.swift */,
-				D8E2F3A4B5C6D7E8F9012345 /* CurrentlyReadingView.swift */,
+				AFC320382D81500A23919FC5 /* BookCover.swift */,
+				FF44363439AD1DDF6C2C0DDD /* BookFilterMenu.swift */,
+				F2D94593F749AE61110DB846 /* BookRow.swift */,
+				4B47CD1108A12B6CF37F37DC /* CommonViews.swift */,
+				EBFC40423FC81B17F8143621 /* BookListFilter.swift */,
+				4ADC453F3425164AB1BDAA9B /* ReadingEntryInput.swift */,
+				39F28FFF5CB072097C2D122E /* ReadingStats.swift */,
+				4C1FF3646DEF761753366CC1 /* AppServices.swift */,
+				E7598399F77687A375BD8C5D /* AuthService.swift */,
+				BDC040BCE9716A08E3643C20 /* BookSearchService.swift */,
+				99CC9B76ED1D0C68454A45CF /* LibraryService.swift */,
+				B725B538FEFB5E64FB257A01 /* DateFormatting.swift */,
+				FA2E3C949CFB24C03296A043 /* UITestSupport.swift */,
+				B834939DBD99AA15B6D33CB9 /* BookDetailViewModel.swift */,
+				9AE4B6DE0031E39462177080 /* LibraryViewModel.swift */,
+				F4CA317E374ED60213EDCDE5 /* SearchViewModel.swift */,
+				54955B10A1D66F203D3B71C5 /* DiscoverView.swift */,
+				F52D35DFAE1F4AF17FD6FB5A /* MainTabView.swift */,
+				40D1B474BB5B0AFD0D00B89D /* ReadingSheets.swift */,
+				ECEC43989922F937C0C6B11F /* TodayView.swift */,
+				B70855FAAE49081730CDE5BE /* WelcomeView.swift */,
 			);
 			path = "BookTracker-iOS";
 			sourceTree = SOURCE_ROOT;
@@ -213,6 +259,13 @@
 			children = (
 				A857205C0789083DA8ED62E6 /* BookClassTests.swift */,
 				F8D91EC439C0D0333A3184D6 /* FirestoreServiceRoundTripTests.swift */,
+				08C611F1AD9CFC7C0D6EBAA4 /* BookListFilterTests.swift */,
+				D1849F948650894290FB837F /* BookMetadataTests.swift */,
+				8336F3B104AF32816C165142 /* FirestoreIntegrationTests.swift */,
+				FA415580E246C00B9AFEBDDC /* LibraryViewModelTests.swift */,
+				C6755AE7507029F629534E34 /* ReadingEntryInputTests.swift */,
+				6A7345F594324C6C762AF0C5 /* ReadingStatsTests.swift */,
+				C4A2DB3DDFA6F7E8A0B8B3BF /* SearchViewModelTests.swift */,
 			);
 			name = BookTrackerTests;
 			path = BookTrackerTests;
@@ -223,6 +276,7 @@
 			children = (
 				0000000000000006000000000000000E /* BookTracker-iOS.app */,
 				45BCC5B9A12D69D9049385EB /* BookTrackerTests.xctest */,
+				2CA88E6FC43181484C335B19 /* BookTrackerUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -236,6 +290,15 @@
 				145949E3417FADB215D9BCAD /* Pods-BookTrackerTests.debug.xcconfig */,
 			);
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		F1D2EB4DAA680DFF93CAB212 /* BookTrackerUITests */ = {
+			isa = PBXGroup;
+			children = (
+				0D373006EBC83BD389C1DC51 /* BookTrackerUITests.swift */,
+			);
+			name = BookTrackerUITests;
+			path = BookTrackerUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -259,6 +322,24 @@
 			productName = "BookTracker-iOS";
 			productReference = 0000000000000006000000000000000E /* BookTracker-iOS.app */;
 			productType = "com.apple.product-type.application";
+		};
+		23E790BB93F7232CE1A9FF9F /* BookTrackerUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 756CB41EE26A95E22EBEA4A7 /* Build configuration list for PBXNativeTarget "BookTrackerUITests" */;
+			buildPhases = (
+				1B419C8A4D63F5C584CD06C9 /* Sources */,
+				B4A983DE1495EA42802A548A /* Frameworks */,
+				715E8E90384ED15A2BA1FF24 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DA9C1DD1B8C2DC322A144348 /* PBXTargetDependency */,
+			);
+			name = BookTrackerUITests;
+			productName = BookTrackerUITests;
+			productReference = 2CA88E6FC43181484C335B19 /* BookTrackerUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 		89C0CF8CD17949DF0CC33D9D /* BookTrackerTests */ = {
 			isa = PBXNativeTarget;
@@ -291,15 +372,19 @@
 					0000000000000002000000000000000E = {
 						CreatedOnToolsVersion = 15.0;
 					};
+					23E790BB93F7232CE1A9FF9F = {
+						TestTargetID = 0000000000000002000000000000000E;
+					};
 				};
 			};
 			buildConfigurationList = 0000000000000004000000000000000E /* Build configuration list for PBXProject "BookTracker-iOS" */;
 			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = en;
+			developmentRegion = tr;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
 				Base,
+				tr,
 			);
 			mainGroup = 0000000000000005000000000000000E;
 			packageReferences = (
@@ -311,11 +396,19 @@
 			targets = (
 				0000000000000002000000000000000E /* BookTracker-iOS */,
 				89C0CF8CD17949DF0CC33D9D /* BookTrackerTests */,
+				23E790BB93F7232CE1A9FF9F /* BookTrackerUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		715E8E90384ED15A2BA1FF24 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		91F59D32927D8EC4327A94A0 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -399,12 +492,27 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		1B419C8A4D63F5C584CD06C9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B4673523A43633F348CC1FC0 /* BookTrackerUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		36091CD33633E952A088707F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				9C6E40D34C9BB3AA8C86D7A0 /* BookClassTests.swift in Sources */,
 				456587A3F0D859EED1DDB88C /* FirestoreServiceRoundTripTests.swift in Sources */,
+				D37CF094DB0DB4BA65E2C3B6 /* BookListFilterTests.swift in Sources */,
+				D80A505C8B5760807D17CAB2 /* BookMetadataTests.swift in Sources */,
+				468437B538B872851DA2D0FE /* FirestoreIntegrationTests.swift in Sources */,
+				2BAB110F7A31663EE2838B2A /* LibraryViewModelTests.swift in Sources */,
+				CBD45D29E7CEF247FF33F3A8 /* ReadingEntryInputTests.swift in Sources */,
+				16AC1465BD2541827A57594C /* ReadingStatsTests.swift in Sources */,
+				040896B3BF830EFB5C30BD92 /* SearchViewModelTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -413,38 +521,42 @@
 			buildActionMask = 2147483647;
 			files = (
 				5E69CE82BFCB4A789B556811 /* AppDelegate.swift in Sources */,
-				6C0DB6077F0242009D563610 /* AuthenticationView.swift in Sources */,
-				1F11868B7DAA405688EED566 /* AuthenticationViewModel.swift in Sources */,
-				73A911C243B14F5991477855 /* BookCardView.swift in Sources */,
-				7A0F3B2D9C1E4F7A8B6C5D4E /* BookFilterBar.swift in Sources */,
-				7F3B9E9A1C2D3E4F5A6B7C8D /* ErrorStateView.swift in Sources */,
-				A1B2C3D4E5F60718293A4B5C /* ReadingComponents.swift in Sources */,
 				85B6DEBB54BF454B9192C09A /* BookClass.swift in Sources */,
 				FE8774C7C9B54E02A43FB6B5 /* BookTrackerApp.swift in Sources */,
-				4FF48C55DB094B52A7D89DE7 /* BookViewModel.swift in Sources */,
-				CFE61C73A0E64ADF845A24E8 /* BooksView.swift in Sources */,
 				D0DDE7E4C1A8440F9B7C5A1D /* OpenLibraryService.swift in Sources */,
 				0FC2B4EA7A3541B28CB80B81 /* Constants.swift in Sources */,
-				14FAA268BDBB4C4C936B750C /* CurrentUser.swift in Sources */,
 				8D9D26D89D734710AD9BFB45 /* Extensions.swift in Sources */,
-				D9B0E6C21F5A4E68A8B1C0AB /* DashboardView.swift in Sources */,
 				67F1C13292E444748D2E3553 /* FirebaseAuthService.swift in Sources */,
 				E055D2F2D5F141CDA63A91CC /* LibraryView.swift in Sources */,
 				A9E942D452034D3EA4503E0C /* FirestoreService.swift in Sources */,
 				CA4BEA156D5E431E942056B2 /* GoogleBooksService.swift in Sources */,
-				F9C0675C2D5F4597AB512E6C /* HomeView.swift in Sources */,
 				4793C3C31D4B4A03A1F8F7B5 /* BookDetailView.swift in Sources */,
-				65CF7862BEE54F8FA46BA08C /* LoginView.swift in Sources */,
 				0517DB531CAD49D5B1D89070 /* ProfileView.swift in Sources */,
-				A0D74299411A4DEB9A99F806 /* ProfileViewModel.swift in Sources */,
 				3858C6C9DE894031AF501A1E /* RootView.swift in Sources */,
-				93EFBACCCE5D438D9147ADE8 /* SearchBar.swift in Sources */,
 				FB51E22D2B6C45EDBA912856 /* Theme.swift in Sources */,
-				E6E33D1DA235491FB46E35F2 /* UserProfile.swift in Sources */,
 				4350684170DE45668D2D147E /* UserSessionManager.swift in Sources */,
 				85A3429A3E729217DF2498FC /* LanguagePreferenceManager.swift in Sources */,
-				C8267777BB5D406BBE67A6D8 /* WantToReadView.swift in Sources */,
-				C9D1E2F3A4B5C6D7E8F90123 /* CurrentlyReadingView.swift in Sources */,
+				BF721282BCAF4EF6E7330EC1 /* BookCover.swift in Sources */,
+				1D31A4D8BE0DF2E0E3C6F472 /* BookFilterMenu.swift in Sources */,
+				DB6C3608D84532D2583B6B09 /* BookRow.swift in Sources */,
+				355ACD95403BCF54496C8A63 /* CommonViews.swift in Sources */,
+				DEBF740C93F100C40B47B2C9 /* BookListFilter.swift in Sources */,
+				5A3758881A56AC6B4DE06584 /* ReadingEntryInput.swift in Sources */,
+				E92B05B8CBE22AA4E8990999 /* ReadingStats.swift in Sources */,
+				3DA9CF15D4428CDE3FE61F56 /* AppServices.swift in Sources */,
+				FCA71B33D8DCE797F854533B /* AuthService.swift in Sources */,
+				46995C4D4D8FDC3232B9A52A /* BookSearchService.swift in Sources */,
+				6ECF6E400DA96DB282004789 /* LibraryService.swift in Sources */,
+				B6037D27F58BF208ED62E6EB /* DateFormatting.swift in Sources */,
+				4C7856C4C3F81FA5663AA02E /* UITestSupport.swift in Sources */,
+				1BF7DA0F171415E96B16660C /* BookDetailViewModel.swift in Sources */,
+				E565587A91D82EC4FBD92A0F /* LibraryViewModel.swift in Sources */,
+				F09A71E3BDFD1E9414045A8B /* SearchViewModel.swift in Sources */,
+				EC558173B434D97C4E4B5EB5 /* DiscoverView.swift in Sources */,
+				F29EEB272762587A7A3EAAEB /* MainTabView.swift in Sources */,
+				F7E9819CFF34BC6B9B71F9DF /* ReadingSheets.swift in Sources */,
+				6C1BD5FBAA34A58907FADA6B /* TodayView.swift in Sources */,
+				A7E539A6B54BCD893E29515E /* WelcomeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -457,6 +569,12 @@
 			target = 0000000000000002000000000000000E /* BookTracker-iOS */;
 			targetProxy = 3505B2BE858FCE06206DCB03 /* PBXContainerItemProxy */;
 		};
+		DA9C1DD1B8C2DC322A144348 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = "BookTracker-iOS";
+			target = 0000000000000002000000000000000E /* BookTracker-iOS */;
+			targetProxy = 43C0DAE5F57C882A159BC897 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -466,6 +584,7 @@
 			buildSettings = {
 				ASETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "BookTracker-iOS/BookTracker-iOS.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -494,6 +613,7 @@
 			buildSettings = {
 				ASETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "BookTracker-iOS/BookTracker-iOS.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -586,6 +706,8 @@
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
 			name = Debug;
 		};
@@ -692,6 +814,44 @@
 			};
 			name = Debug;
 		};
+		D318E0A50FA38FCA13A9BBB2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.BookTracker-iOSUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = "BookTracker-iOS";
+			};
+			name = Debug;
+		};
+		DC35AEF6CC234F56A3560707 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.BookTracker-iOSUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = "BookTracker-iOS";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -718,6 +878,15 @@
 			buildConfigurations = (
 				12C9571EDA77D14D07DC474C /* Release */,
 				90F29086768348ACEDE511A6 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		756CB41EE26A95E22EBEA4A7 /* Build configuration list for PBXNativeTarget "BookTrackerUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DC35AEF6CC234F56A3560707 /* Release */,
+				D318E0A50FA38FCA13A9BBB2 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

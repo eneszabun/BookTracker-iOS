@@ -1,0 +1,125 @@
+import SwiftUI
+
+/// Liste ve arama sonuçlarındaki kitap satırı
+struct BookRow: View {
+    let book: BookClass
+    var status: ReadingStatus?
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            BookCover(book: book, width: 60)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(book.title)
+                    .font(.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                Text(book.authorText)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                details
+                    .padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .multilineTextAlignment(.leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        if let status, status == .reading {
+            VStack(alignment: .leading, spacing: 6) {
+                if book.pageCount ?? 0 > 0 { ProgressLine(progress: book.progressFraction) }
+                Text(book.progressText)
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        } else {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                if let status { StatusLabel(status: status) }
+                if let rating = book.displayRating, rating > 0 {
+                    Label(rating.formatted(.number.precision(.fractionLength(0...1)).locale(Constants.locale)), systemImage: "star.fill")
+                        .foregroundStyle(Theme.star)
+                        .accessibilityLabel("Puan \(rating.formatted(.number.precision(.fractionLength(0...1)).locale(Constants.locale)))")
+                }
+                if let year = book.publishedYear {
+                    Text(String(year)).foregroundStyle(Theme.textSecondary)
+                }
+                if let pages = book.pageCount, pages > 0 {
+                    Text("\(pages) sayfa").foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .font(.caption)
+            .labelStyle(.titleAndIcon)
+        }
+    }
+}
+
+extension BookClass {
+    var progressFraction: Double {
+        guard let pageCount, pageCount > 0 else { return 0 }
+        return min(Double(currentPage ?? 0) / Double(pageCount), 1)
+    }
+
+    var progressText: String {
+        let page = currentPage ?? 0
+        guard let pageCount, pageCount > 0 else { return "\(page) sayfa okundu" }
+        return "\(page) / \(pageCount) sayfa · %\(Int(progressFraction * 100))"
+    }
+}
+
+/// Yatay kaydırılan küçük kapak kartı
+struct BookTile: View {
+    let book: BookClass
+    var width: CGFloat = 112
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            BookCover(book: book, width: width)
+                .padding(.bottom, 4)
+            Text(book.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+            Text(book.authorText)
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+        }
+        .multilineTextAlignment(.leading)
+        .frame(width: width, alignment: .topLeading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Başlıklı yatay kitap rafı
+struct BookShelf: View {
+    let title: String
+    let books: [BookClass]
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: title, actionTitle: actionTitle, action: action)
+                .padding(.horizontal, Constants.UI.spacing)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 16) {
+                    ForEach(books) { book in
+                        NavigationLink(value: book) { BookTile(book: book) }
+                            .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, Constants.UI.spacing)
+                .padding(.vertical, 6)
+            }
+        }
+    }
+}

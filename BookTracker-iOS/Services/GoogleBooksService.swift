@@ -1,6 +1,6 @@
 import Foundation
 
-class GoogleBooksService {
+final class GoogleBooksService {
     private let baseURL = "\(Constants.API.googleBooksBaseURL)/volumes"
     private let apiKey = Constants.API.googleBooksAPIKey
 
@@ -8,89 +8,64 @@ class GoogleBooksService {
     private let requestTimeout: TimeInterval = 15
     private let maxRetries = 2
 
-    /// API key query string
-    private var apiKeyQuery: String {
-        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if key.isEmpty || key.contains("YOUR") {
-            return ""
-        }
-        return "&key=\(key)"
-    }
-    
     func searchBooks(query: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let encodedQuery = trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        guard !encodedQuery.isEmpty else {
+        guard !trimmed.isEmpty else {
             completion(.success([]))
             return
         }
-        
-        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=40&orderBy=relevance&printType=books"
-
-        performRequest(urlString: urlString, completion: completion)
-    }
-
-    /// Benzer kitapları ara (başlık bazlı)
-    func searchSimilarBooks(title: String, excludeBookId: String?, limit: Int = 8, completion: @escaping (Result<[BookClass], Error>) -> Void) {
-        let keywords = extractKeywords(from: title)
-        guard !keywords.isEmpty else {
-            completion(.success([]))
-            return
-        }
-        
-        let encodedQuery = keywords.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=\(limit + 2)&orderBy=relevance&printType=books"
-
-        performRequest(urlString: urlString) { result in
-            switch result {
-            case .success(let books):
-                let filtered = books.filter { $0.id != excludeBookId }.prefix(limit).map { $0 }
-                completion(.success(filtered))
-            case .failure(let error):
-                completion(.failure(error))
-            }
-        }
+        performRequest(url: searchURL(query: trimmed, maxResults: 40), completion: completion)
     }
 
     /// Yazarın kitaplarını ara
-    func searchBooksByAuthor(author: String, excludeBookId: String?, limit: Int = 8, completion: @escaping (Result<[BookClass], Error>) -> Void) {
-        let trimmedAuthor = author.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedAuthor.isEmpty else {
+    func searchBooksByAuthor(author: String, excludeBookId: String?, limit: Int, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        searchField("inauthor", value: author, excludeBookId: excludeBookId, limit: limit, completion: completion)
+    }
+
+    /// Aynı kategorideki kitapları ara
+    func searchBooksByCategory(category: String, excludeBookId: String?, limit: Int, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        searchField("subject", value: category, excludeBookId: excludeBookId, limit: limit, completion: completion)
+    }
+
+    private func searchField(
+        _ field: String,
+        value: String,
+        excludeBookId: String?,
+        limit: Int,
+        completion: @escaping (Result<[BookClass], Error>) -> Void
+    ) {
+        let cleaned = value.replacingOccurrences(of: "\"", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else {
             completion(.success([]))
             return
         }
-        
-        let encodedQuery = "inauthor:\"\(trimmedAuthor)\"".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        let urlString = "\(baseURL)?q=\(encodedQuery)\(apiKeyQuery)&maxResults=\(limit + 2)&orderBy=relevance&printType=books"
-
-        performRequest(urlString: urlString) { result in
-            switch result {
-            case .success(let books):
-                let filtered = books.filter { $0.id != excludeBookId }.prefix(limit).map { $0 }
-                completion(.success(filtered))
-            case .failure(let error):
-                completion(.failure(error))
-            }
+        performRequest(url: searchURL(query: "\(field):\"\(cleaned)\"", maxResults: limit + 2)) { result in
+            completion(result.map { Array($0.filter { $0.id != excludeBookId }.prefix(limit)) })
         }
     }
 
-    /// Kitap başlığından anahtar kelimeleri çıkar
-    private func extractKeywords(from title: String) -> String {
-        let stopWords = Set(["the", "a", "an", "and", "or", "of", "in", "to", "for", "with", "on", "at", "by", "from", 
-                             "vol", "volume", "book", "part", "edition", "series",
-                             "kitap", "cilt", "bölüm", "seri", "ve", "ile", "bir", "için"])
-        
-        let words = title
-            .lowercased()
-            .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { !$0.isEmpty && $0.count > 2 && !stopWords.contains($0) }
-        
-        return words.prefix(3).joined(separator: " ")
+    func searchURL(query: String, maxResults: Int) -> URL? {
+        var components = URLComponents(string: baseURL)
+        var items = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "maxResults", value: String(maxResults)),
+            URLQueryItem(name: "orderBy", value: "relevance"),
+            URLQueryItem(name: "printType", value: "books")
+        ]
+        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !key.isEmpty, !key.contains("YOUR") {
+            items.append(URLQueryItem(name: "key", value: key))
+        }
+        components?.queryItems = items
+        // URLComponents "+" karakterini kodlamaz; sunucu onu boşluk sayar ("C++" → "C")
+        let encodedQuery = components?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        components?.percentEncodedQuery = encodedQuery
+        return components?.url
     }
-    
+
     /// HTTP isteği gerçekleştir
-    private func performRequest(urlString: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {
-        guard let url = URL(string: urlString) else {
+    private func performRequest(url: URL?, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        guard let url else {
             completion(.failure(NSError(domain: "URLError", code: -1, userInfo: nil)))
             return
         }
@@ -109,7 +84,7 @@ class GoogleBooksService {
                     let books = response.items?.compactMap { item -> BookClass? in
                         return BookClass(
                             id: item.id,
-                            title: item.volumeInfo.title ?? "Bilinmiyor",
+                            title: item.volumeInfo.fullTitle,
                             authors: item.volumeInfo.authors ?? [],
                             description: item.volumeInfo.description ?? "",
                             imageLinks: item.volumeInfo.imageLinks,
@@ -202,6 +177,7 @@ struct GoogleBooksItem: Decodable {
 
 struct VolumeInfo: Decodable {
     let title: String?
+    let subtitle: String?
     let authors: [String]?
     let description: String?
     let imageLinks: ImageLinks?
@@ -213,4 +189,10 @@ struct VolumeInfo: Decodable {
     let pageCount: Int?
     let isbn: String?
     let industryIdentifiers: [IndustryIdentifier]?
+
+    var fullTitle: String {
+        guard let title, !title.isEmpty else { return "Bilinmiyor" }
+        guard let subtitle, !subtitle.isEmpty else { return title }
+        return "\(title): \(subtitle)"
+    }
 }

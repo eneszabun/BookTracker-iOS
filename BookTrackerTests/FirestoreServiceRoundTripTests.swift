@@ -34,6 +34,7 @@ final class FirestoreServiceRoundTripTests: XCTestCase {
             firstPublishYear: 2015,
             editionCount: 7,
             authorKey: "OL456A",
+            openLibraryWorkKey: "/works/OL123W",
             readingStatus: .reading,
             currentPage: 100,
             readDate: Date(timeIntervalSince1970: 1_700_000_000),
@@ -80,6 +81,7 @@ final class FirestoreServiceRoundTripTests: XCTestCase {
         XCTAssertEqual(result.firstPublishYear, original.firstPublishYear)
         XCTAssertEqual(result.editionCount, original.editionCount)
         XCTAssertEqual(result.authorKey, original.authorKey)
+        XCTAssertEqual(result.openLibraryWorkKey, original.openLibraryWorkKey)
     }
 
     func testIndustryIdentifiersPreserved() throws {

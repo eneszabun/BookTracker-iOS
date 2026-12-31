@@ -1,0 +1,37 @@
+name: Hazırlık
+description: Sahte Firebase yapılandırması, pod'lar ve derleme önbelleği
+inputs:
+  cache-key:
+    description: Derleme önbelleğinin adı
+    required: true
+
+runs:
+  using: composite
+  steps:
+  # Gerçek GoogleService-Info.plist git'e girmez. Testler gerçek Firebase'e bağlanmaz;
+  # FirebaseApp.configure() biçim denetiminden geçen sahte değerler yeterli.
+  - name: Sahte GoogleService-Info.plist oluştur
+    shell: bash
+    run: |
+      plist=BookTracker-iOS/GoogleService-Info.plist
+      plutil -create xml1 "$plist"
+      plutil -insert API_KEY -string "A$(printf '0%.0s' {1..38})" "$plist"
+      plutil -insert GOOGLE_APP_ID -string "1:123456789012:ios:0123456789abcdef" "$plist"
+      plutil -insert GCM_SENDER_ID -string "123456789012" "$plist"
+      plutil -insert PROJECT_ID -string "demo-booktracker" "$plist"
+      plutil -insert BUNDLE_ID -string "com.example.BookTracker-iOS" "$plist"
+      plutil -insert CLIENT_ID -string "123456789012-ci.apps.googleusercontent.com" "$plist"
+      plutil -lint "$plist"
+
+  - name: Pod'ları kur
+    shell: bash
+    run: |
+      command -v pod || brew install cocoapods
+      pod install
+      xcodebuild -version
+
+  - uses: actions/cache@v4
+    with:
+      path: build/CompilationCache.noindex
+      key: derleme-${{ inputs.cache-key }}-${{ hashFiles('Podfile.lock') }}-${{ github.run_id }}
+      restore-keys: derleme-${{ inputs.cache-key }}-

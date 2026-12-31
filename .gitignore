@@ -58,3 +58,7 @@ skills-lock.json
 *.ipa
 *.app/
 .firebase/
+
+firestore-tests/node_modules/
+firebase-debug.log
+firestore-debug.log

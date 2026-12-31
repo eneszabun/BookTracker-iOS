@@ -1,420 +1,229 @@
+import Charts
 import SwiftUI
 
 struct ProfileView: View {
-    @EnvironmentObject var sessionManager: UserSessionManager
-    @StateObject private var viewModel = ProfileViewModel()
+    @EnvironmentObject private var session: UserSessionManager
+    @EnvironmentObject private var library: LibraryViewModel
     @Environment(\.openURL) private var openURL
-
-    @AppStorage("appColorScheme") private var appColorScheme: String = "system"
-    @AppStorage("readingGoalBookCount") private var readingGoal: Int = 12
-    @State private var selectedLanguage = LanguagePreferenceManager.shared.preferredLanguage2
-    @State private var showLanguageDialog = false
-    @State private var showThemeDialog = false
-    @State private var showGoalEditor = false
-    @State private var goalInputText: String = ""
-    private let languageManager = LanguagePreferenceManager.shared
+    @AppStorage(Constants.Preferences.colorScheme) private var colorSchemeName = "system"
+    @AppStorage(Constants.Preferences.readingGoal) private var goal = Constants.Preferences.defaultReadingGoal
+    @State private var searchLanguage = LanguagePreferenceManager.shared.preferredLanguage2
+    @State private var isConfirmingLogout = false
+    @State private var isConfirmingDeletion = false
 
     var body: some View {
-        NavigationView {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    if viewModel.isLoading {
-                        ProgressView()
-                            .tint(Theme.accentColor)
+        NavigationStack {
+            List {
+                let stats = ReadingStats(read: library.readBooks, reading: library.currentlyReadingBooks)
+                Group {
+                    Section { accountRow }
+                    Section("\(String(stats.year)) yılın") {
+                        YearSummary(stats: stats, goal: goal)
                     }
-                    
-                    if let error = viewModel.errorMessage, !error.isEmpty {
-                        ErrorStateView(
-                            title: "Profil yüklenemedi",
-                            message: error,
-                            action: retryLoad
-                        )
+                    Section {
+                        Stepper(value: $goal, in: 1...365) {
+                            LabeledContent("Yıllık hedef", value: "\(goal) kitap")
+                        }
+                        .accessibilityIdentifier("goal-stepper")
+                        Picker("Görünüm", selection: $colorSchemeName) {
+                            Text("Sistem").tag("system")
+                            Text("Açık").tag("light")
+                            Text("Koyu").tag("dark")
+                        }
+                        Picker("Aramada öncelikli dil", selection: $searchLanguage) {
+                            ForEach(LanguagePreferenceManager.shared.availableLanguageOptions) { Text($0.label).tag($0.code2) }
+                        }
+                    } header: {
+                        Text("Tercihler")
+                    } footer: {
+                        Text("Arama sonuçlarında bu dildeki kitaplar önce gösterilir.")
                     }
-                    profileHeader
-                    statsGrid
-                    
-                    sectionCard(title: "Görünüm") {
-                        SettingRow(
-                            icon: "moon.fill",
-                            iconBackground: Color(red: 0.39, green: 0.38, blue: 0.98).opacity(0.16),
-                            iconColor: Color(red: 0.39, green: 0.38, blue: 0.98),
-                            title: "Karanlık Mod",
-                            subtitle: themeSubtitle
-                        ) {
-                            Toggle("", isOn: themeToggleBinding)
-                                .labelsHidden()
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            showThemeDialog = true
-                        }
-                        
-                        Divider().background(Theme.buttonBorder)
-                        
-                        SettingRow(
-                            icon: "globe",
-                            iconBackground: Color(red: 0.23, green: 0.51, blue: 0.96).opacity(0.16),
-                            iconColor: Color(red: 0.23, green: 0.51, blue: 0.96),
-                            title: "Dil",
-                            subtitle: "Uygulama dili"
-                        ) {
-                            HStack(spacing: 6) {
-                                Text(languageLabel)
-                                    .foregroundColor(Theme.textSecondary)
-                                    .font(.subheadline)
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundColor(Theme.textSecondary)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            showLanguageDialog = true
+                    Section {
+                        Button("Geri bildirim gönder", systemImage: "envelope", action: sendFeedback)
+                        LabeledContent("Sürüm", value: version)
+                    }
+                    Section {
+                        Button("Çıkış yap") { isConfirmingLogout = true }
+                            .accessibilityIdentifier("logout")
+                        Button("Hesabı sil", role: .destructive) { isConfirmingDeletion = true }
+                            .foregroundStyle(Theme.destructive)
+                            .accessibilityIdentifier("delete-account")
+                    } footer: {
+                        if let message = session.errorMessage {
+                            Text(message).foregroundStyle(Theme.destructive)
                         }
                     }
-                    
-                    sectionCard(title: "Hakkında") {
-                        SettingRow(
-                            icon: "info.circle",
-                            iconBackground: Color.gray.opacity(0.12),
-                            iconColor: .gray,
-                            title: "Uygulama Sürümü"
-                        ) {
-                            Text(appVersionText)
-                                .font(.subheadline)
-                                .foregroundColor(Theme.textSecondary)
-                        }
-                        
-                        Divider().background(Theme.buttonBorder)
-                        
-                        SettingRow(
-                            icon: "envelope.fill",
-                            iconBackground: Color.gray.opacity(0.12),
-                            iconColor: .gray,
-                            title: "Bize Ulaşın"
-                        ) {
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundColor(Theme.textSecondary)
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture { contactSupport() }
-                    }
-
-                    logoutButton
-                    
-                    VStack(spacing: 4) {
-                        Text("BookTracker iOS \(appVersionText)")
-                        Text("Designed for Readers")
-                    }
-                    .font(.caption)
-                    .foregroundColor(Theme.textSecondary.opacity(0.9))
-                    .multilineTextAlignment(.center)
-                    .padding(.bottom, 16)
                 }
-                .padding(.horizontal)
-                .padding(.top, 12)
+                .listRowBackground(Theme.card)
             }
-            .navigationTitle("Profil ve Ayarlar")
-            .navigationBarTitleDisplayMode(.inline)
-            .background(Theme.backgroundColor.ignoresSafeArea())
-        }
-        .tint(Theme.accentColor)
-        .onAppear {
-            viewModel.loadProfile()
-            selectedLanguage = languageManager.preferredLanguage2
-        }
-        .confirmationDialog("Dil seç", isPresented: $showLanguageDialog) {
-            ForEach(languageManager.availableLanguageOptions) { option in
-                Button(option.label) {
-                    selectedLanguage = option.code2
-                }
+            .scrollContentBackground(.hidden)
+            .screenBackground()
+            .navigationTitle("Profil")
+            .disabled(session.isWorking)
+            .overlay {
+                if session.isWorking { ProgressView().controlSize(.large) }
             }
-        } message: {
-            Text("Uygulama dili")
         }
-        .onChange(of: selectedLanguage) { newValue in
-            languageManager.preferredLanguage2 = newValue
+        .onChange(of: searchLanguage) { _, newValue in
+            LanguagePreferenceManager.shared.preferredLanguage2 = newValue
         }
-        .confirmationDialog("Tema seç", isPresented: $showThemeDialog) {
-            Button("Sistem") { appColorScheme = "system" }
-            Button("Açık") { appColorScheme = "light" }
-            Button("Koyu") { appColorScheme = "dark" }
+        .confirmationDialog("Çıkış yapılsın mı?", isPresented: $isConfirmingLogout, titleVisibility: .visible) {
+            Button("Çıkış yap", role: .destructive, action: session.logout)
+            Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Tema seç")
+            Text("Kitapların hesabında saklı kalır.")
         }
-        .alert("Okuma Hedefi", isPresented: $showGoalEditor) {
-            TextField("Kitap sayısı", text: $goalInputText)
-                .keyboardType(.numberPad)
-            Button("Kaydet") {
-                if let value = Int(goalInputText), value > 0 {
-                    readingGoal = value
-                }
-            }
-            Button("İptal", role: .cancel) { }
+        .alert("Hesabın silinsin mi?", isPresented: $isConfirmingDeletion) {
+            Button("Hesabı sil", role: .destructive, action: session.deleteAccount)
+            Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Bu yıl kaç kitap okumayı hedefliyorsun?")
+            Text("Bütün kitapların, notların ve puanların kalıcı olarak silinir. Devam etmek için yeniden giriş yapman istenir.")
         }
     }
-    
-    private var profileHeader: some View {
-        VStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .stroke(Theme.buttonBorder.opacity(0.6), lineWidth: 5)
-                    .frame(width: 120, height: 120)
-                
-                Circle()
-                    .trim(from: 0, to: progressValue)
-                    .stroke(Theme.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 120, height: 120)
-                    .animation(.easeInOut(duration: 0.8), value: progressValue)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Okuma hedefi ilerlemesi")
-                    .accessibilityValue("\(viewModel.booksCount) / \(readingGoal) kitap")
-                
-                profileImage
-                
-                levelBadge
-                    .offset(x: 42, y: 42)
+
+    private var accountRow: some View {
+        HStack(spacing: 14) {
+            AsyncImage(url: session.account?.photoURL) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                Text(initials)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(Theme.onHero)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.hero)
             }
-            
-            VStack(spacing: 4) {
-                Text(viewModel.userName.isEmpty ? "Okur" : viewModel.userName)
+            .frame(width: 60, height: 60)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(displayName)
                     .font(.title3.weight(.bold))
-                    .foregroundColor(Theme.textPrimary)
-                
-                Text(viewModel.email)
-                    .font(.subheadline)
-                    .foregroundColor(Theme.textSecondary)
+                    .foregroundStyle(Theme.textPrimary)
+                if let email = session.account?.email, !email.isEmpty {
+                    Text(email)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.textSecondary)
+                }
             }
+            .accessibilityElement(children: .combine)
         }
-        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
     }
 
-    private func retryLoad() {
-        viewModel.loadProfile()
-    }
-    
-    private var profileImage: some View {
-        Group {
-            if let imageURL = viewModel.profileImageURL {
-                AsyncImage(url: imageURL) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    placeholderAvatar
-                }
-            } else {
-                placeholderAvatar
-            }
-        }
-        .frame(width: 104, height: 104)
-        .clipShape(Circle())
-        .overlay(
-            Circle()
-                .stroke(Theme.cardBackground, lineWidth: 3)
-        )
-    }
-    
-    private var placeholderAvatar: some View {
-        ZStack {
-            Theme.buttonBackground
-            Image(systemName: "person.fill")
-                .font(.title2)
-                .foregroundColor(Theme.textSecondary)
-        }
-    }
-    
-    private var levelBadge: some View {
-        Text("Lvl \(levelNumber)")
-            .font(.caption.bold())
-            .foregroundColor(Theme.onAccent)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Theme.accentStrong)
-            .clipShape(Capsule())
-            .shadow(color: Theme.accentStrong.opacity(0.3), radius: 6, x: 0, y: 3)
-            .accessibilityLabel("Seviye \(levelNumber)")
-    }
-    
-    private var statsGrid: some View {
-        HStack(spacing: 12) {
-            statCard(
-                title: "Kitap (\(currentYear))",
-                value: "\(viewModel.booksCount)",
-                icon: "book.fill"
-            )
-            
-            statCard(
-                title: "Hedef İlerleme",
-                value: goalProgressText,
-                icon: "chart.pie.fill"
-            )
-            .onTapGesture {
-                goalInputText = String(readingGoal)
-                showGoalEditor = true
-            }
-        }
-    }
-    
-    private func statCard(title: String, value: String, icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(title)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundColor(Theme.textSecondary)
-                Spacer()
-                Image(systemName: icon)
-                    .foregroundColor(Theme.accentColor)
-                    .font(.subheadline)
-            }
-            Text(value)
-                .font(.title3.weight(.bold))
-                .foregroundColor(Theme.textPrimary)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.cardBackground)
-        .cornerRadius(16)
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(Theme.buttonBorder, lineWidth: 1)
-        )
-        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 6)
-    }
-    
-    private func sectionCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title.uppercased())
-                .font(.caption.weight(.bold))
-                .foregroundColor(Theme.textSecondary)
-                .padding(.horizontal, 4)
-                .padding(.bottom, 8)
-            
-            VStack(spacing: 0) {
-                content()
-            }
-            .background(Theme.cardBackground)
-            .cornerRadius(18)
-            .overlay(
-                RoundedRectangle(cornerRadius: 18)
-                    .stroke(Theme.buttonBorder, lineWidth: 1)
-            )
-            .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 4)
-        }
-    }
-    
-    private struct SettingRow<Trailing: View>: View {
-        let icon: String
-        let iconBackground: Color
-        let iconColor: Color
-        let title: String
-        var subtitle: String?
-        @ViewBuilder var trailing: () -> Trailing
-        
-        var body: some View {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(iconBackground)
-                        .frame(width: 42, height: 42)
-                    Image(systemName: icon)
-                        .font(Theme.headline(.semibold))
-                        .foregroundColor(iconColor)
-                }
-                
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(Theme.textPrimary)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.caption)
-                            .foregroundColor(Theme.textSecondary)
-                    }
-                }
-                
-                Spacer()
-                trailing()
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-        }
-    }
-    
-    private var logoutButton: some View {
-        Button {
-            sessionManager.logout()
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "arrowshape.turn.up.left.fill")
-                Text("Çıkış Yap")
-                    .fontWeight(.semibold)
-            }
-            .foregroundColor(.red)
-            .frame(maxWidth: .infinity)
-            .padding()
-            .background(Color.red.opacity(0.08))
-            .cornerRadius(14)
-        }
-        .padding(.top, 4)
-    }
-    
-    private var goalProgressText: String {
-        "\(viewModel.booksCount)/\(readingGoal)"
+    private var displayName: String {
+        guard let name = session.account?.name, !name.isEmpty else { return "Okur" }
+        return name
     }
 
-    private var progressValue: CGFloat {
-        guard readingGoal > 0 else { return 0 }
-        let ratio = Double(viewModel.booksCount) / Double(readingGoal)
-        return max(0.02, min(1.0, ratio))
-    }
-    
-    private var levelNumber: Int {
-        max(1, (viewModel.booksCount / 5) + 1)
-    }
-    
-    private var appVersionText: String {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-        return build.isEmpty ? "v\(version)" : "v\(version) (\(build))"
-    }
-    
-    private var currentYear: Int {
-        Calendar.current.component(.year, from: Date())
+    private var initials: String {
+        displayName.split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }.joined()
     }
 
-    private func contactSupport() {
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+    }
+
+    private func sendFeedback() {
         guard let url = URL(string: "mailto:destek@booktracker.app?subject=BookTracker%20Geri%20Bildirim") else { return }
         openURL(url)
     }
-
-    private var themeSubtitle: String {
-        switch appColorScheme {
-        case "light": return "Açık tema"
-        case "dark": return "Koyu tema"
-        default: return "Sistem temasını kullan"
-        }
-    }
-    
-    private var languageLabel: String {
-        LanguagePreferenceManager.displayName(for: selectedLanguage)
-    }
-    
-    private var themeToggleBinding: Binding<Bool> {
-        Binding(
-            get: { appColorScheme == "dark" },
-            set: { newValue in
-                appColorScheme = newValue ? "dark" : "light"
-            }
-        )
-    }
 }
 
-#Preview {
-    ProfileView()
-        .environmentObject(UserSessionManager())
+private struct YearSummary: View {
+    let stats: ReadingStats
+    let goal: Int
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+            : AnyLayout(HStackLayout(spacing: 20))
+
+        VStack(alignment: .leading, spacing: 20) {
+            layout {
+                ring
+                VStack(alignment: .leading, spacing: 10) {
+                    figure("\(stats.totalBooks)", "toplam kitap")
+                    figure(stats.totalPages.formatted(.number.locale(Constants.locale)), "sayfa kaydettin")
+                    figure("\(stats.streak)", "günlük seri")
+                }
+            }
+            if !stats.booksThisYear.isEmpty {
+                monthChart
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private var ring: some View {
+        ZStack {
+            Circle().stroke(Theme.fill, lineWidth: 12)
+            Circle()
+                .trim(from: 0, to: min(Double(stats.booksThisYear.count) / Double(max(goal, 1)), 1))
+                .stroke(Theme.primary, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 0) {
+                Text("\(stats.booksThisYear.count)")
+                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .foregroundStyle(Theme.textPrimary)
+                Text("/ \(goal) kitap")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        }
+        .frame(width: 128, height: 128)
+        .padding(6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Bu yıl \(goal) kitaplık hedefin \(stats.booksThisYear.count) kitabı tamamlandı")
+    }
+
+    private func figure(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(Theme.textPrimary)
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var monthChart: some View {
+        Chart(stats.booksByMonth) { month in
+            BarMark(
+                x: .value("Ay", String(BookClass.monthNames[month.month - 1].prefix(3))),
+                y: .value("Kitap", month.count),
+                width: .ratio(0.6)
+            )
+            .foregroundStyle(Theme.primary)
+            .cornerRadius(4)
+            .annotation(position: .top, spacing: 3) {
+                if month.count > 0 {
+                    Text("\(month.count)")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+        }
+        .chartYScale(domain: 0...Double(max(stats.booksByMonth.map { $0.count }.max() ?? 0, 2)) * 1.25)
+        .chartYAxis(.hidden)
+        .chartXAxis {
+            AxisMarks { _ in
+                AxisValueLabel().font(.caption2).foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .frame(height: 110)
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Aylara göre bitirilen kitaplar")
+        .accessibilityValue(
+            stats.booksByMonth.filter { $0.count > 0 }
+                .map { "\(BookClass.monthNames[$0.month - 1]) \($0.count)" }
+                .joined(separator: ", ")
+        )
+    }
 }

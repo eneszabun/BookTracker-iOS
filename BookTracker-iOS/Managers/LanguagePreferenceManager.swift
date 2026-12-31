@@ -61,18 +61,15 @@ final class LanguagePreferenceManager {
     }
     
     static func displayName(for code: String) -> String {
-        let locale = Locale.current
+        let locale = Locale(identifier: "tr_TR")
         let name = locale.localizedString(forLanguageCode: code) ?? code
-        let formatted = name.capitalized(with: locale)
-        return "\(formatted) (\(code.lowercased()))"
+        return name.capitalized(with: locale)
     }
     
+    /// Uygulama yalnızca Türkçe olduğu için `Locale.current` hep Türkçe döner; cihaz tercihi okunur
     static func systemLanguageCode() -> String {
-        if #available(iOS 16.0, *) {
-            return Locale.current.language.languageCode?.identifier ?? Locale.current.languageCode ?? "en"
-        } else {
-            return Locale.current.languageCode ?? "en"
-        }
+        let code = Locale.preferredLanguages.first?.split(separator: "-").first.map(String.init)
+        return code?.lowercased() ?? "tr"
     }
     
     private static let languageMap: [String: String] = [

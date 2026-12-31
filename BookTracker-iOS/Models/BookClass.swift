@@ -22,10 +22,10 @@ struct ReadingEntry: Codable, Identifiable, Equatable {
     }
 }
 
-struct BookClass: Identifiable, Codable, Equatable {
+struct BookClass: Identifiable, Codable, Hashable {
     let id: String
     let title: String
-    let authors: [String]
+    var authors: [String]
     let description: String
     let imageLinks: ImageLinks?
     let averageRating: Double?
@@ -33,7 +33,7 @@ struct BookClass: Identifiable, Codable, Equatable {
     let publishedDate: String
     let publisher: String?
     let categories: [String]?
-    let pageCount: Int?
+    var pageCount: Int?
     let isbn: String?
     let industryIdentifiers: [IndustryIdentifier]?
     var userRating: Int?
@@ -46,6 +46,9 @@ struct BookClass: Identifiable, Codable, Equatable {
     
     // Madde 11: Yazar key (Authors API için)
     let authorKey: String?
+    
+    /// Open Library sonuçlarında `id` baskıya ait olabilir; detaylar eser (work) üzerinden çekilir
+    var openLibraryWorkKey: String? = nil
     
     // Okuma İlerlemesi Alanları
     var readingStatus: ReadingStatus?
@@ -74,6 +77,7 @@ struct BookClass: Identifiable, Codable, Equatable {
         case firstPublishYear
         case editionCount
         case authorKey
+        case openLibraryWorkKey
         case readingStatus
         case currentPage
         case readDate
@@ -86,6 +90,10 @@ extension BookClass {
     static func == (lhs: BookClass, rhs: BookClass) -> Bool {
         lhs.id == rhs.id
     }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
 }
 
 extension BookClass {
@@ -96,6 +104,12 @@ extension BookClass {
         return copy
     }
     
+    func withAuthors(_ authors: [String]) -> BookClass {
+        var copy = self
+        copy.authors = authors
+        return copy
+    }
+
     /// Okuma ilerlemesi güncelleme
     func updatingReadingProgress(
         status: ReadingStatus? = nil,
@@ -127,6 +141,15 @@ extension BookClass {
         return copy
     }
     
+    /// Hatalı girilen bir günlük kaydını siler; ilerleme kalan girişlerden yeniden hesaplanır
+    func removingReadingEntry(id entryId: String) -> BookClass {
+        var copy = self
+        let entries = (readingEntries ?? []).filter { $0.id != entryId }
+        copy.readingEntries = entries
+        copy.currentPage = entries.reduce(0) { $0 + $1.pagesRead }
+        return copy
+    }
+
     /// Yeni bir okumayı sıfırdan başlatır; önceki okumanın günlüğü ve bitiş tarihi taşınmaz
     func startingReading(at date: Date) -> BookClass {
         var copy = self
@@ -187,37 +210,86 @@ struct IndustryIdentifier: Codable {
 
 extension BookClass {
     var displayImageURL: URL? {
-        // Google Books bazen http döner, ATS için https'e yükselt
-        if let thumbnail = imageLinks?.thumbnail {
-            return URL(string: thumbnail.replacingOccurrences(of: "http://", with: "https://"))
-        }
-        if let smallThumbnail = imageLinks?.smallThumbnail {
-            return URL(string: smallThumbnail.replacingOccurrences(of: "http://", with: "https://"))
-        }
-        return nil
+        guard let raw = imageLinks?.thumbnail ?? imageLinks?.smallThumbnail else { return nil }
+        // Google Books bazen http döner, ATS için https'e yükselt; kıvrık köşe efektini kaldır
+        let cleaned = raw
+            .replacingOccurrences(of: "http://", with: "https://")
+            .replacingOccurrences(of: "&edge=curl", with: "")
+        return URL(string: cleaned)
     }
-    
+
+    /// Detay ekranı için büyük kapak. Google'ın `zoom=2/3` boyutları pek çok kitapta
+    /// "görsel yok" resmi döndürdüğünden yalnızca Open Library kapakları büyütülür.
+    var largeImageURL: URL? {
+        guard let url = displayImageURL else { return nil }
+        guard url.host == "covers.openlibrary.org" else { return url }
+        let large = url.absoluteString
+            .replacingOccurrences(of: "-S.jpg", with: "-L.jpg")
+            .replacingOccurrences(of: "-M.jpg", with: "-L.jpg")
+        return URL(string: large)
+    }
+
     var publishedYear: Int? {
-        let trimmed = publishedDate.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        return Int(trimmed.prefix(4))
+        let pattern = "(?<![0-9])(1[0-9]{3}|20[0-9]{2})(?![0-9])"
+        if let range = publishedDate.range(of: pattern, options: .regularExpression) {
+            return Int(publishedDate[range])
+        }
+        return firstPublishYear
     }
-    
-    var publishedYearText: String? {
-        guard let year = publishedYear else { return nil }
-        return String(year)
+
+    /// "2024-03-10" ve "2024-03" → "Mart 2024"; yalnızca yıl biliniyorsa yıl; tanınmayan biçim olduğu gibi
+    var publishedDateText: String? {
+        let raw = publishedDate.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return firstPublishYear.map { String($0) } }
+
+        let parts = raw.split(separator: "-").map(String.init)
+        guard parts.count >= 2, parts[0].count == 4, Int(parts[0]) != nil,
+              let month = Int(parts[1]), (1...12).contains(month) else { return raw }
+        return "\(Self.monthNames[month - 1]) \(parts[0])"
     }
-    
+
+    static let monthNames = [
+        "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+        "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
+    ]
+
+    var authorText: String {
+        let names = authors
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return names.isEmpty ? "Bilinmeyen yazar" : names.joined(separator: ", ")
+    }
+
+    /// Open Library açıklamalarındaki kaynakça ekini ve HTML etiketlerini temizler
+    static func cleanedDescription(_ text: String) -> String {
+        var result = text
+        if let range = result.range(of: "-----") {
+            let head = result[..<range.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !head.isEmpty { result = head }
+        }
+        result = result
+            .replacingOccurrences(of: "<br\\s*/?>|</p>", with: "\n", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: "</?[a-zA-Z][^>]*>", with: "", options: .regularExpression)
+        for (entity, character) in [("&quot;", "\""), ("&#39;", "'"), ("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")] {
+            result = result.replacingOccurrences(of: entity, with: character)
+        }
+        return result.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// Firestore doküman id'si olarak kullanılacak güvenli sürüm ("/" gibi ayrıştırıcı karakterler temizlenir)
     var firestoreId: String {
         id.replacingOccurrences(of: "/", with: "_")
     }
-    
-    var workKey: String? {
-        guard id.contains("OL") else { return nil }
-        if id.hasPrefix("/works/") || id.hasPrefix("works/") {
-            return id
-        }
-        return "/works/\(id)"
+
+    /// Google Books kimlikleri de "OL" harflerini içerebilir; bu yüzden biçimin tamamına bakılır
+    var isFromOpenLibrary: Bool {
+        id.range(of: "^/?((works|books)/)?OL[0-9]+[WM]$", options: .regularExpression) != nil
+    }
+
+    /// Kapağı olmayan kitaplar için her açılışta aynı kalan renk sırası
+    func paletteIndex(count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        let sum = title.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFFFF }
+        return sum % count
     }
 }
