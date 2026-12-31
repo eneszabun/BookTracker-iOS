@@ -32,7 +32,9 @@ final class BookTrackerUITests: XCTestCase {
     }
 
     private func assertVisible(_ element: XCUIElement, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) görünmedi. \(message)", file: file, line: line)
+        let isVisible = element.waitForExistence(timeout: 10)
+        if !isVisible { capture("hata-\(line)") }
+        XCTAssertTrue(isVisible, "\(element) görünmedi. \(message)", file: file, line: line)
     }
 
     /// Küçük ekranda veya büyük yazıda aşağıda kalan öğeye kaydırıp dokunur
@@ -333,8 +335,6 @@ final class BookTrackerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Okumaya başla"].exists, "Başarısız işlem durumu değiştirmemeli")
     }
 
-    // MARK: - Erişilebilirlik
-
     // MARK: - Arkadaşlar
 
     func testAcceptRequestAndBrowseFriendLibrary() {
@@ -363,7 +363,8 @@ final class BookTrackerUITests: XCTestCase {
         field.tap()
         field.typeText("olmayan\n")
         assertVisible(text(containing: "Bu kullanıcı adında biri yok"))
-        field.tap()
+        // İmleç metnin sonuna gelsin
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "elif\n")
         let send = element("send-request")
         assertVisible(send)

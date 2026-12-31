@@ -48,7 +48,8 @@ struct FriendsView: View {
         } else if social.isLoading {
             ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 280)
         } else if let profile = social.profile {
-            LazyVStack(alignment: .leading, spacing: 10) {
+            // Kişi bölüm değiştirince aynı kimlikle taşınır; LazyVStack bu durumda satırı çizmeyebiliyor
+            VStack(alignment: .leading, spacing: 10) {
                 ownCard(profile)
                 if !social.incoming.isEmpty {
                     title("Gelen istekler")

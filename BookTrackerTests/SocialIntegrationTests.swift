@@ -13,7 +13,7 @@ final class SocialIntegrationTests: XCTestCase {
         AuthEmulator.configure()
     }
 
-    private func wait<T>(_ operation: (@escaping (Result<T, Error>) -> Void) -> Void) throws -> T {
+    private func wait<T>(line: UInt = #line, _ operation: (@escaping (Result<T, Error>) -> Void) -> Void) throws -> T {
         let finished = expectation(description: "işlem")
         var outcome: Result<T, Error>?
         operation {
@@ -21,6 +21,9 @@ final class SocialIntegrationTests: XCTestCase {
             finished.fulfill()
         }
         wait(for: [finished], timeout: 40)
+        if case .failure(let error)? = outcome {
+            print("Executed satır \(line):", "\(error)".replacingOccurrences(of: "\n", with: " ").prefix(500))
+        }
         return try XCTUnwrap(outcome).get()
     }
 
