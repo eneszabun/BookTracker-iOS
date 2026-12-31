@@ -85,6 +85,13 @@ final class SocialTests: XCTestCase {
         XCTAssertEqual(ayse.searchState, .found(profile("mert")))
         XCTAssertEqual(ayse.relation(to: "mert"), .none)
 
+        ayse.search("mert")
+        ayse.searchTextChanged(to: "mert")
+        drain()
+        XCTAssertEqual(ayse.searchState, .found(profile("mert")), "Geç gelen bildirim aramayı silmemeli")
+        ayse.searchTextChanged(to: "mer")
+        XCTAssertEqual(ayse.searchState, .idle)
+
         ayse.sendRequest(to: "mert")
         drain()
         XCTAssertEqual(ayse.relation(to: "mert"), .requested)

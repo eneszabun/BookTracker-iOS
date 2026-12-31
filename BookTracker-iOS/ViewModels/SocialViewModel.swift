@@ -51,6 +51,7 @@ final class SocialViewModel: ObservableObject {
     private var publishedLibrary: SharedLibrary?
     private var pendingPublish: DispatchWorkItem?
     private var searchToken = UUID()
+    private var searchedText: String?
 
     init(service: SocialService = AppServices.shared.social, publishDelay: TimeInterval = 1.5) {
         self.service = service
@@ -196,6 +197,7 @@ final class SocialViewModel: ObservableObject {
         let username = Username.normalized(text)
         let token = UUID()
         searchToken = token
+        searchedText = text
         guard Username.isValid(username) else {
             searchState = .failed(SocialServiceError.invalidUsername.userFacingMessage)
             return
@@ -217,8 +219,14 @@ final class SocialViewModel: ObservableObject {
         }
     }
 
+    /// Metin değişikliği bildirimi aramadan sonra gelebilir; aranan metnin kendisi sonucu silmez
+    func searchTextChanged(to text: String) {
+        if text != searchedText { resetSearch() }
+    }
+
     func resetSearch() {
         searchToken = UUID()
+        searchedText = nil
         searchState = .idle
     }
 

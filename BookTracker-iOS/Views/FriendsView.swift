@@ -217,7 +217,7 @@ private struct AddFriendSheet: View {
                         .submitLabel(.search)
                         .focused($isFocused)
                         .onSubmit(search)
-                        .onChange(of: username) { social.resetSearch() }
+                        .onChange(of: username) { social.searchTextChanged(to: username) }
                         .accessibilityIdentifier("friend-username")
                         .cardStyle()
                     Button("Ara", action: search)
