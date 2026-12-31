@@ -2,62 +2,74 @@ name: Build iOS App
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop, main-356pv9 ]
   pull_request:
     branches: [ main, develop ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  test:
     runs-on: macos-latest
-    
+    timeout-minutes: 45
+
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
-    
-    - name: Setup Ruby
-      uses: ruby/setup-ruby@v1
-      with:
-        ruby-version: '3.0'
-        bundler-cache: true
-    
-    - name: Install CocoaPods
-      run: |
-        gem install cocoapods
-        pod repo update
+      uses: actions/checkout@v5
 
-    # GoogleService-Info.plist git'e girmez (.gitignore); Firebase kurulumu için
-    # build sırasında gerekli. Base64 içeriği GitHub'a repository secret olarak
-    # eklenmeli: Settings > Secrets and variables > Actions > GOOGLE_SERVICE_INFO_PLIST_BASE64
-    # (lokalde üretmek için: base64 -i BookTracker-iOS/GoogleService-Info.plist | pbcopy)
-    - name: GoogleService-Info.plist oluştur
-      env:
-        GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+    # Gerçek GoogleService-Info.plist git'e girmez. Testler Firebase'e bağlanmaz;
+    # yalnızca FirebaseApp.configure() biçim denetiminden geçen sahte değerler yeterli.
+    - name: Sahte GoogleService-Info.plist oluştur
       run: |
-        if [ -z "$GOOGLE_SERVICE_INFO_PLIST_BASE64" ]; then
-          echo "::error::GOOGLE_SERVICE_INFO_PLIST_BASE64 secret'ı tanımlı değil; build çalışamaz."
-          exit 1
-        fi
-        echo "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 --decode > BookTracker-iOS/GoogleService-Info.plist
+        plist=BookTracker-iOS/GoogleService-Info.plist
+        plutil -create xml1 "$plist"
+        plutil -insert API_KEY -string "A$(printf '0%.0s' {1..38})" "$plist"
+        plutil -insert GOOGLE_APP_ID -string "1:123456789012:ios:0123456789abcdef" "$plist"
+        plutil -insert GCM_SENDER_ID -string "123456789012" "$plist"
+        plutil -insert PROJECT_ID -string "booktracker-ci" "$plist"
+        plutil -insert BUNDLE_ID -string "com.example.BookTracker-iOS" "$plist"
+        plutil -insert CLIENT_ID -string "123456789012-ci.apps.googleusercontent.com" "$plist"
+        plutil -lint "$plist"
 
     - name: Install pods
-      run: pod install
-
-    - name: Select Xcode version
-      run: sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
-
-    - name: Build iOS App
       run: |
-        xcodebuild -workspace BookTracker-iOS.xcworkspace \
-          -scheme BookTracker-iOS \
-          -configuration Release \
-          -derivedDataPath build \
-          -arch arm64 \
-          clean build
+        command -v pod || brew install cocoapods
+        pod install
 
-    - name: Upload build artifacts
-      if: success()
+    - name: Simülatör seç
+      run: |
+        xcodebuild -version
+        udid=$(xcrun simctl list devices available -j \
+          | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid // empty')
+        if [ -z "$udid" ]; then
+          echo "::error::Kullanılabilir iPhone simülatörü bulunamadı."
+          exit 1
+        fi
+        echo "SIMULATOR_ID=$udid" >> "$GITHUB_ENV"
+
+    - name: Derle ve test et
+      run: |
+        set -o pipefail
+        xcodebuild test \
+          -workspace BookTracker-iOS.xcworkspace \
+          -scheme BookTracker-iOS \
+          -destination "id=$SIMULATOR_ID" \
+          -derivedDataPath build \
+          -resultBundlePath TestResults.xcresult \
+          CODE_SIGNING_ALLOWED=NO \
+          | tee xcodebuild.log | grep -E "error:|warning: .*BookTracker|Test (Case|Suite)|Executed|\*\* "
+
+    - name: Hata ayrıntılarını yükle
+      if: failure()
       uses: actions/upload-artifact@v4
       with:
-        name: BookTracker-iOS-Build
-        path: build/
-        retention-days: 30
+        name: test-results
+        path: |
+          TestResults.xcresult
+          xcodebuild.log
+        retention-days: 7
