@@ -5,6 +5,7 @@ struct MainTabView: View {
 
     @StateObject private var library = LibraryViewModel()
     @StateObject private var social = SocialViewModel()
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var tab: Tab = .today
     @State private var librarySection: BookList = .currentlyReading
 
@@ -39,15 +40,15 @@ struct MainTabView: View {
         }
         .environmentObject(library)
         .environmentObject(social)
-        .overlay(alignment: .bottom) {
+        .overlay(alignment: typeSize.isAccessibilitySize ? .top : .bottom) {
             if let message = library.actionErrorMessage ?? social.actionErrorMessage {
                 ErrorBanner(message: message) {
                     library.actionErrorMessage = nil
                     social.actionErrorMessage = nil
                 }
-                    // Sekme çubuğunun üstünde durur; gezinme düğmelerini kapatmaz
-                    .padding(.bottom, 72)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    // Gezinme düğmelerini kapatmaz; büyük yazıda uzayınca işlem düğmelerini örtmesin diye üstte durur
+                    .padding(typeSize.isAccessibilitySize ? .top : .bottom, typeSize.isAccessibilitySize ? 52 : 72)
+                    .transition(.move(edge: typeSize.isAccessibilitySize ? .top : .bottom).combined(with: .opacity))
             }
         }
         .animation(.spring(duration: 0.35), value: library.actionErrorMessage ?? social.actionErrorMessage)

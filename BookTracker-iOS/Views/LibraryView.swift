@@ -35,7 +35,7 @@ struct LibraryView: View {
             .searchable(text: $searchText, prompt: "Kitap veya yazar")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    BookFilterMenu(filter: $filter, books: books, defaultSortTitle: "Son eklenen")
+                    BookFilterMenu(filter: $filter, books: books, defaultSortTitle: section.defaultSortTitle)
                         .disabled(books.isEmpty)
                 }
             }
@@ -131,10 +131,19 @@ extension BookList {
         }
     }
 
+    /// `LibraryViewModel`'in listeleri verdiği sıra
+    fileprivate var defaultSortTitle: String {
+        switch self {
+        case .read: return "Son bitirilen"
+        case .currentlyReading: return "Son okunan"
+        case .wantToRead: return "Varsayılan (başlık)"
+        }
+    }
+
     fileprivate var emptyTitle: String {
         switch self {
         case .read: return "Bitirdiğin kitaplar burada"
-        case .currentlyReading: return "Okuduğun kitap yok"
+        case .currentlyReading: return "Şu an okuduğun kitap yok"
         case .wantToRead: return "Okunacaklar listen boş"
         }
     }

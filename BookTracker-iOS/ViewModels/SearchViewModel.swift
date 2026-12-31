@@ -10,13 +10,18 @@ final class SearchViewModel: ObservableObject {
     @Published private(set) var completedQuery = ""
     @Published private(set) var recentSearches: [String]
 
+    @Published private(set) var loadMoreFailed = false
+
     static let minimumQueryLength = 2
+
+    /// Son aramalar kişiseldir; aynı cihazdaki hesaplar birbirininkini görmez
+    static func recentsKey(uid: String) -> String { "recent_searches_\(uid)" }
 
     private let googleBooks: BookSearchService
     private let openLibrary: BookDetailProviding
     private let defaults: UserDefaults
     private let debounceInterval: TimeInterval
-    private let recentsKey = "recent_searches"
+    private let recentsKey: String
 
     private var currentQuery = ""
     private var currentOffset = 0
@@ -32,12 +37,16 @@ final class SearchViewModel: ObservableObject {
         googleBooks: BookSearchService = AppServices.shared.googleBooks,
         openLibrary: BookDetailProviding = AppServices.shared.openLibrary,
         defaults: UserDefaults = .standard,
+        uid: String = AppServices.shared.auth.currentAccount?.uid ?? "",
         debounceInterval: TimeInterval = 0.6
     ) {
         self.googleBooks = googleBooks
         self.openLibrary = openLibrary
         self.defaults = defaults
         self.debounceInterval = debounceInterval
+        recentsKey = Self.recentsKey(uid: uid)
+        // Eski sürümün hesaplar arasında ortak kaydı; kime ait olduğu bilinmiyor
+        defaults.removeObject(forKey: "recent_searches")
         recentSearches = defaults.stringArray(forKey: recentsKey) ?? []
     }
 
@@ -79,6 +88,7 @@ final class SearchViewModel: ObservableObject {
 
     func loadMoreIfNeeded() {
         guard !isLoading, !isLoadingMore, hasMoreResults else { return }
+        loadMoreFailed = false
         fetchFromOpenLibrary(offset: currentOffset + pageSize, isLoadMore: true, token: currentSearchToken)
     }
 
@@ -90,6 +100,7 @@ final class SearchViewModel: ObservableObject {
         errorMessage = nil
         isLoading = false
         isLoadingMore = false
+        loadMoreFailed = false
         isPaginated = false
     }
 
@@ -101,6 +112,7 @@ final class SearchViewModel: ObservableObject {
         totalCount = 0
         isPaginated = false
         isLoadingMore = false
+        loadMoreFailed = false
         isLoading = true
         errorMessage = nil
 
@@ -137,8 +149,11 @@ final class SearchViewModel: ObservableObject {
                     let incoming = Self.prioritizedByPreferredLanguage(page.books)
                     self.books = ((isLoadMore ? self.books : []) + incoming).uniqued()
                 case .failure(let error):
-                    // Sonraki sayfa yüklenemezse eldeki sonuçlar korunur; kaydırınca yeniden denenir
-                    guard !isLoadMore else { return }
+                    // Sonraki sayfa yüklenemezse eldeki sonuçlar korunur
+                    guard !isLoadMore else {
+                        self.loadMoreFailed = true
+                        return
+                    }
                     self.books = []
                     self.errorMessage = error.userFacingMessage
                 }

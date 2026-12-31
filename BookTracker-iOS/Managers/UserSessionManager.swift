@@ -41,11 +41,12 @@ final class UserSessionManager: ObservableObject {
             errorMessage = nil
             account = nil
         } catch {
-            errorMessage = "Çıkış yapılamadı. Lütfen tekrar deneyin."
+            errorMessage = "Çıkış yapılamadı. Tekrar dene."
         }
     }
 
     func deleteAccount() {
+        let uid = account?.uid
         begin()
         authService.deleteAccount(
             cleanup: { [libraryService, socialService] completion in
@@ -56,7 +57,12 @@ final class UserSessionManager: ObservableObject {
                     }
                 }
             },
-            completion: { [weak self] in self?.finish($0) }
+            completion: { [weak self] result in
+                if case .success = result, let uid {
+                    UserDefaults.standard.removeObject(forKey: SearchViewModel.recentsKey(uid: uid))
+                }
+                self?.finish(result)
+            }
         )
     }
 

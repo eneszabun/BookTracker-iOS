@@ -22,7 +22,7 @@ struct UITestConfiguration {
             guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
             return arguments[index + 1]
         }
-        UserDefaults.standard.removeObject(forKey: "recent_searches")
+        UserDefaults.standard.removeObject(forKey: SearchViewModel.recentsKey(uid: "test"))
         return UITestConfiguration(
             isSignedIn: !arguments.contains("-UITestSignedOut"),
             library: value(after: "-UITestLibrary").flatMap(Library.init) ?? .full,

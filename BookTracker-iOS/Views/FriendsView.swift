@@ -16,6 +16,7 @@ struct FriendsView: View {
             .screenBackground()
             .navigationTitle("Arkadaşlar")
             .navigationDestination(for: SocialViewModel.Person.self) { FriendLibraryView(person: $0) }
+            .navigationDestination(for: FriendBook.self) { BookDetailView(book: $0.shared.book, friend: $0) }
             .navigationDestination(for: BookClass.self) { BookDetailView(book: $0) }
             .toolbar {
                 if social.profile != nil {

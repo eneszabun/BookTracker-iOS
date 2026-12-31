@@ -20,11 +20,11 @@ extension Error {
         if let urlError = self as? URLError {
             switch urlError.code {
             case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
-                return "İnternet bağlantısı yok. Lütfen bağlantınızı kontrol edip tekrar deneyin."
+                return "İnternet bağlantısı yok. Bağlantını kontrol edip tekrar dene."
             case .timedOut:
-                return "Bağlantı zaman aşımına uğradı. Lütfen tekrar deneyin."
+                return "Bağlantı zaman aşımına uğradı. Tekrar dene."
             case .cannotFindHost, .cannotConnectToHost:
-                return "Sunucuya bağlanılamadı. Daha sonra tekrar deneyin."
+                return "Sunucuya bağlanılamadı. Daha sonra tekrar dene."
             default:
                 break
             }
@@ -53,18 +53,18 @@ extension Error {
         if nsError.domain == "FIRFirestoreErrorDomain" {
             switch nsError.code {
             case 4, 14: // deadlineExceeded, unavailable: transaction'lar çevrimdışıyken çalışmaz
-                return "Bu işlem için internet bağlantısı gerekiyor. Lütfen bağlantınızı kontrol edip tekrar deneyin."
+                return "Bu işlem için internet bağlantısı gerekiyor. Bağlantını kontrol edip tekrar dene."
             case 7, 16: // permissionDenied, unauthenticated
                 return "Verilerine erişilemedi. Çıkış yapıp yeniden giriş yapmayı dene."
             default:
-                return "Kaydedilemedi. Lütfen tekrar deneyin."
+                return "Kaydedilemedi. Tekrar dene."
             }
         }
 
         if nsError.domain == "FIRAuthErrorDomain" {
             switch nsError.code {
             case 17020: // networkError
-                return "İnternet bağlantısı yok. Lütfen bağlantınızı kontrol edip tekrar deneyin."
+                return "İnternet bağlantısı yok. Bağlantını kontrol edip tekrar dene."
             case 17005: // userDisabled
                 return "Bu hesap devre dışı bırakılmış."
             case 17024: // userMismatch
@@ -74,16 +74,16 @@ extension Error {
             case 17012: // accountExistsWithDifferentCredential
                 return "Bu e-postayla daha önce başka bir yöntemle giriş yapmışsın. O yöntemle devam et."
             default:
-                return "Giriş yapılamadı. Lütfen tekrar deneyin. (Kod: \(nsError.code))"
+                return "Giriş yapılamadı. Tekrar dene. (Kod: \(nsError.code))"
             }
         }
 
         if nsError.domain == "HTTPError" {
-            return "Sunucudan yanıt alınamadı. Lütfen daha sonra tekrar deneyin."
+            return "Sunucudan yanıt alınamadı. Daha sonra tekrar dene."
         }
         
         if nsError.domain == "DataError" {
-            return "Veri işlenemedi. Lütfen tekrar deneyin."
+            return "Veri işlenemedi. Tekrar dene."
         }
         
         if nsError.domain == "OpenLibrary" {
@@ -94,10 +94,10 @@ extension Error {
         }
         
         if self is DecodingError {
-            return "Veri işlenemedi. Lütfen tekrar deneyin."
+            return "Veri işlenemedi. Tekrar dene."
         }
 
         // Ham sistem mesajları İngilizce ve teknik olduğundan gösterilmez
-        return "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin."
+        return "Beklenmeyen bir hata oluştu. Tekrar dene."
     }
 }

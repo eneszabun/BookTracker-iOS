@@ -104,8 +104,8 @@ struct FriendLibraryView: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
                 ForEach(books) { shared in
-                    NavigationLink(value: shared.book) {
-                        BookRow(book: shared.friendsCopy, status: section == .currentlyReading ? .reading : nil)
+                    NavigationLink(value: FriendBook(friendName: person.name, list: section, shared: shared)) {
+                        BookRow(book: shared.friendsCopy, status: section == .currentlyReading ? .reading : nil, ratingOwner: "Puanı")
                             .cardStyle(padding: 12)
                     }
                     .buttonStyle(.plain)

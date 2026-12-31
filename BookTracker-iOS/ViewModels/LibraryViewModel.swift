@@ -11,6 +11,8 @@ final class LibraryViewModel: ObservableObject {
     @Published private(set) var busyBookIds: Set<String> = []
     @Published var errorMessage: String?
     @Published var actionErrorMessage: String?
+    /// Kaydedilemeyen yorumlar; yorum ekranı yeniden açılınca metin geri gelir
+    @Published var unsavedReviews: [String: String] = [:]
 
     /// Üç liste de yüklendikten sonra her değişiklikte çağrılır
     var onChange: ((SharedLibrary) -> Void)?
@@ -140,6 +142,11 @@ final class LibraryViewModel: ObservableObject {
     }
 
     func updatePageCount(for book: BookClass, pageCount: Int) {
+        let currentPage = storedVersion(of: book).currentPage ?? 0
+        guard pageCount <= 0 || pageCount >= currentPage else {
+            actionErrorMessage = "Zaten \(currentPage). sayfadasın; toplam sayfa bundan az olamaz."
+            return
+        }
         actionErrorMessage = nil
         service.updatePageCount(for: book.id, pageCount: pageCount) { [weak self] result in
             self?.reportFailure(of: result)
@@ -155,8 +162,13 @@ final class LibraryViewModel: ObservableObject {
 
     func updateReview(for book: BookClass, review: String) {
         actionErrorMessage = nil
+        unsavedReviews[book.id] = nil
         service.updateReadMeta(for: book, rating: nil, updateRating: false, review: review, updateReview: true) { [weak self] result in
-            self?.reportFailure(of: result)
+            guard case .failure = result else { return }
+            DispatchQueue.main.async {
+                self?.unsavedReviews[book.id] = review
+                self?.actionErrorMessage = "Yorumun kaydedilemedi, yazdığın metin duruyor."
+            }
         }
     }
 

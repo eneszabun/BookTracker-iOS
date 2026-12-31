@@ -60,7 +60,7 @@ struct Friendship: Hashable, Identifiable {
 }
 
 /// Arkadaşların gördüğü kitap. Okuma notları ve yorumlar bilerek yer almaz.
-struct SharedBook: Codable, Equatable, Identifiable {
+struct SharedBook: Codable, Hashable, Identifiable {
     let id: String
     let title: String
     let authors: [String]
@@ -111,6 +111,21 @@ struct SharedBook: Codable, Equatable, Identifiable {
         copy.currentPage = currentPage
         copy.userRating = rating
         return copy
+    }
+}
+
+/// Arkadaşın kütüphanesinden açılan kitap ve arkadaşın ondaki durumu
+struct FriendBook: Hashable {
+    let friendName: String
+    let list: BookList
+    let shared: SharedBook
+
+    var summary: String {
+        switch list {
+        case .currentlyReading: return "Okuyor · \(shared.friendsCopy.progressText)"
+        case .wantToRead: return "Okumak istiyor"
+        case .read: return "Okudu" + (shared.rating.map { " · Puanı \($0)" } ?? "")
+        }
     }
 }
 

@@ -96,7 +96,7 @@ final class BookAPITests: XCTestCase {
     func testGoogleKeyErrorIsReportedWithoutRetry() {
         StubProtocol.responses[googlePath] = [(403, #"{"error": {"code": 403}}"#)]
         XCTAssertThrowsError(try wait { google.searchBooks(query: "a", completion: $0) } as [BookClass]) { error in
-            XCTAssertEqual(error.userFacingMessage, "Sunucudan yanıt alınamadı. Lütfen daha sonra tekrar deneyin.")
+            XCTAssertEqual(error.userFacingMessage, "Sunucudan yanıt alınamadı. Daha sonra tekrar dene.")
         }
         XCTAssertEqual(StubProtocol.requests.count, 1)
     }

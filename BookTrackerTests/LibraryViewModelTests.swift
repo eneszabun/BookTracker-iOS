@@ -173,6 +173,36 @@ final class LibraryViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.storedVersion(of: book).readingProgressPercentage, 25)
     }
 
+    func testPageCountCannotDropBelowProgress() {
+        let viewModel = makeViewModel(InMemoryLibraryService())
+        let book = makeBook(pageCount: 200)
+        viewModel.startReading(book)
+        settle()
+        viewModel.addReadingEntry(for: book, pagesRead: 142, note: nil)
+        settle()
+
+        viewModel.updatePageCount(for: book, pageCount: 100)
+        settle()
+        XCTAssertEqual(viewModel.storedVersion(of: book).pageCount, 200)
+        XCTAssertNotNil(viewModel.actionErrorMessage)
+
+        viewModel.updatePageCount(for: book, pageCount: 142)
+        settle()
+        XCTAssertEqual(viewModel.storedVersion(of: book).pageCount, 142)
+        XCTAssertNil(viewModel.actionErrorMessage)
+    }
+
+    func testRejectedReviewTextIsKept() {
+        let finished = makeBook().finishingReading(at: Date(), previousRead: nil)
+        let viewModel = makeViewModel(InMemoryLibraryService(lists: [.read: [finished]], failsWrites: true))
+
+        viewModel.updateReview(for: finished, review: "Uzun yorum")
+        settle()
+
+        XCTAssertEqual(viewModel.unsavedReviews[finished.id], "Uzun yorum")
+        XCTAssertNotNil(viewModel.actionErrorMessage)
+    }
+
     func testObservationStopsWhenViewModelIsReleased() {
         let service = InMemoryLibraryService()
         weak var released: LibraryViewModel?

@@ -11,6 +11,8 @@ enum Theme {
 
     // MARK: - Marka
     static let primary = Color.dynamic(light: 0x0A5C50, dark: 0x8AD9BF)
+    /// Takvimde seçili günün zemini; sistem üstüne hep beyaz yazar
+    static let calendarSelection = Color.dynamic(light: 0x0A5C50, dark: 0x2A8069)
     static let onPrimary = Color.dynamic(light: 0xFFFFFF, dark: 0x06251E)
     /// Her iki görünümde de koyu kalan öne çıkan kart zemini
     static let heroColors = [Color.dynamic(light: 0x0D5A4E, dark: 0x1F4A42), Color.dynamic(light: 0x03302C, dark: 0x143530)]

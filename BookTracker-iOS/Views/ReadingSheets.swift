@@ -45,10 +45,17 @@ struct ReadingEntrySheet: View {
                         hint
                     }
 
-                    TextField("Not ekle (isteğe bağlı)", text: $note, axis: .vertical)
-                        .lineLimit(2...6)
-                        .accessibilityIdentifier("note-field")
-                        .cardStyle()
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Not (isteğe bağlı)")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.textSecondary)
+                            .accessibilityHidden(true)
+                        TextField("", text: $note, axis: .vertical)
+                            .lineLimit(2...6)
+                            .accessibilityLabel("Not (isteğe bağlı)")
+                            .accessibilityIdentifier("note-field")
+                            .cardStyle()
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 10)
@@ -66,9 +73,7 @@ struct ReadingEntrySheet: View {
             .screenBackground()
             .navigationTitle("Okuma ekle")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
-            }
+            .discardGuard(hasChanges: !trimmedNote.isEmpty)
         }
         .presentationDetents([.large])
         .onAppear { isPageFocused = true }
@@ -104,10 +109,11 @@ struct ReadingEntrySheet: View {
         return !library.isBusy(book.id)
     }
 
+    private var trimmedNote: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private func save() {
         guard case .valid(let pages, _) = validation else { return }
-        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        library.addReadingEntry(for: stored, pagesRead: pages, note: trimmed.isEmpty ? nil : trimmed) { updated in
+        library.addReadingEntry(for: stored, pagesRead: pages, note: trimmedNote.isEmpty ? nil : trimmedNote) { updated in
             if updated != nil { dismiss() }
         }
     }
@@ -129,6 +135,7 @@ struct FinishBookSheet: View {
                         .font(.headline)
                     DatePicker("Bitiş tarihi", selection: $date, in: ...Date(), displayedComponents: .date)
                         .datePickerStyle(.graphical)
+                        .tint(Theme.calendarSelection)
                         .cardStyle(padding: 8)
                     if let message = library.actionErrorMessage {
                         Text(message).font(.subheadline).foregroundStyle(Theme.destructive)
@@ -163,9 +170,10 @@ struct ReviewSheet: View {
     @State private var text: String
     @FocusState private var isFocused: Bool
 
-    init(book: BookClass) {
+    /// `draft`: kaydedilemeyen önceki deneme
+    init(book: BookClass, draft: String?) {
         self.book = book
-        _text = State(initialValue: book.userReview ?? "")
+        _text = State(initialValue: draft ?? book.userReview ?? "")
     }
 
     var body: some View {
@@ -182,15 +190,50 @@ struct ReviewSheet: View {
                 .navigationTitle("Yorumun")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Kaydet") {
+                            // Çevrimdışıyken yanıt bağlantı gelene dek dönmez; beklemek ekranı kilitlerdi
                             library.updateReview(for: book, review: text)
                             dismiss()
                         }
                     }
                 }
+                .discardGuard(hasChanges: text != book.userReview ?? "") { library.unsavedReviews[book.id] = nil }
         }
         .onAppear { isFocused = true }
+    }
+}
+
+private struct DiscardGuard: ViewModifier {
+    let hasChanges: Bool
+    let onDiscard: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var isConfirming = false
+
+    func body(content: Content) -> some View {
+        content
+            .interactiveDismissDisabled(hasChanges)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Vazgeç") {
+                        if hasChanges { isConfirming = true } else { dismiss() }
+                    }
+                }
+            }
+            .alert("Yazdıkların silinsin mi?", isPresented: $isConfirming) {
+                Button("Sil", role: .destructive) {
+                    onDiscard()
+                    dismiss()
+                }
+                Button("Yazmaya devam et", role: .cancel) {}
+            }
+    }
+}
+
+private extension View {
+    /// "Vazgeç" düğmesini ekler; yazılan metin varken ekranın sorulmadan kapanmasını önler
+    func discardGuard(hasChanges: Bool, onDiscard: @escaping () -> Void = {}) -> some View {
+        modifier(DiscardGuard(hasChanges: hasChanges, onDiscard: onDiscard))
     }
 }

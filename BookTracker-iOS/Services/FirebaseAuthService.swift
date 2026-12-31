@@ -39,7 +39,7 @@ final class FirebaseAuthService: AuthService {
             return
         }
         guard let presenter = Self.topViewController else {
-            completion(.failure(Self.error("Giriş ekranı açılamadı. Lütfen tekrar deneyin.")))
+            completion(.failure(Self.error("Giriş ekranı açılamadı. Tekrar dene.")))
             return
         }
 
@@ -86,7 +86,7 @@ final class FirebaseAuthService: AuthService {
               let nonce = currentNonce,
               let tokenData = appleID.identityToken,
               let token = String(data: tokenData, encoding: .utf8) else {
-            throw Self.error("Apple giriş bilgileri doğrulanamadı. Lütfen tekrar deneyin.")
+            throw Self.error("Apple giriş bilgileri doğrulanamadı. Tekrar dene.")
         }
         currentNonce = nil
         return OAuthProvider.appleCredential(withIDToken: token, rawNonce: nonce, fullName: appleID.fullName)

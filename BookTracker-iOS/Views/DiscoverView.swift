@@ -63,7 +63,17 @@ struct DiscoverView: View {
                     library.addToWantToRead(book)
                 }
             }
-            if search.hasMoreResults {
+            if search.loadMoreFailed {
+                VStack(spacing: 4) {
+                    Text("Diğer sonuçlar yüklenemedi.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.textSecondary)
+                    Button("Tekrar dene", action: search.loadMoreIfNeeded)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                }
+                .frame(maxWidth: .infinity)
+            } else if search.hasMoreResults {
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 60)
                     .onAppear(perform: search.loadMoreIfNeeded)

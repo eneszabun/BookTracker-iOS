@@ -166,6 +166,46 @@ final class BookTrackerUITests: XCTestCase {
         assertVisible(text(containing: "200 / 391"))
     }
 
+    func testCancellingWrittenNoteAsksFirst() {
+        launch()
+        element("add-entry").tap()
+        let note = app.descendants(matching: .any).matching(identifier: "note-field").firstMatch
+        assertVisible(note)
+        // Büyük yazıda not alanı Kaydet düğmesinin altında başlar
+        app.textFields["page-field"].swipeUp()
+        note.tap()
+        note.typeText("Unutma")
+        app.navigationBars.buttons["Vazgeç"].tap()
+        assertVisible(app.alerts.firstMatch)
+        capture("26-taslak-uyarisi")
+        app.alerts.buttons["Yazmaya devam et"].tap()
+        XCTAssertEqual(note.value as? String, "Unutma")
+
+        app.navigationBars.buttons["Vazgeç"].tap()
+        app.alerts.buttons["Sil"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+    }
+
+    func testRejectedReviewCanBeReopened() {
+        launch("-UITestFailWrites")
+        openTab("Kütüphane")
+        app.segmentedControls.buttons["Okundu"].tap()
+        assertVisible(element("book-f1"))
+        element("book-f1").tap()
+        scrollAndTap(app.buttons["Yorum yaz"])
+        let review = app.textViews["review-field"]
+        assertVisible(review)
+        review.typeText("Harika")
+        capture("27-yorum")
+        app.navigationBars.buttons["Kaydet"].tap()
+        assertVisible(element("error-banner"))
+        capture("28-yorum-kaydedilemedi")
+        app.buttons["Uyarıyı kapat"].tap()
+        scrollAndTap(app.buttons["Kaydedilmeyen yorumu aç"])
+        assertVisible(review)
+        XCTAssertEqual(review.value as? String, "Harika")
+    }
+
     func testFinishingBookThroughLastPageThenRateAndReview() {
         launch()
         element("add-entry").tap()
@@ -205,9 +245,11 @@ final class BookTrackerUITests: XCTestCase {
         assertVisible(element("detail-progress"))
         capture("15-detay-okunuyor")
 
-        scrollAndTap(app.buttons["27 sayfalık girişi sil"])
+        scrollAndTap(app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "27 sayfalık girişi sil")).firstMatch)
         let confirm = app.buttons["Girişi sil"].firstMatch
         assertVisible(confirm)
+        assertVisible(text(containing: "notun da silinir"))
+        capture("25-giris-silme")
         confirm.tap()
         assertVisible(text(containing: "115 / 391"))
     }
@@ -307,7 +349,7 @@ final class BookTrackerUITests: XCTestCase {
         assertVisible(find)
         capture("21-bugun-bos")
         openTab("Kütüphane")
-        assertVisible(text(containing: "Okuduğun kitap yok"))
+        assertVisible(text(containing: "Şu an okuduğun kitap yok"))
         capture("22-kutuphane-bos")
         openTab("Bugün")
         scrollAndTap(find)
@@ -351,6 +393,7 @@ final class BookTrackerUITests: XCTestCase {
         app.segmentedControls.buttons["Okundu"].tap()
         scrollAndTap(element("friend-book-f1"))
         assertVisible(text(containing: "Kitap hakkında"), "Açıklama kaynaktan tamamlanmalı")
+        assertVisible(element("friend-context"), "Arkadaşın durumu kendi durumundan ayrılmalı")
         capture("32-arkadas-kitabi")
     }
 

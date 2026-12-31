@@ -39,8 +39,8 @@ final class SearchViewModelTests: XCTestCase {
         )
     }
 
-    private func makeViewModel(_ search: ManualSearch, debounce: TimeInterval = 0) -> SearchViewModel {
-        SearchViewModel(googleBooks: search, openLibrary: search, defaults: defaults, debounceInterval: debounce)
+    private func makeViewModel(_ search: ManualSearch, debounce: TimeInterval = 0, uid: String = "deniz") -> SearchViewModel {
+        SearchViewModel(googleBooks: search, openLibrary: search, defaults: defaults, uid: uid, debounceInterval: debounce)
     }
 
     private func settle(_ interval: TimeInterval = 0.02) {
@@ -129,6 +129,13 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.books.count, 1)
         XCTAssertNil(viewModel.errorMessage)
         XCTAssertTrue(viewModel.hasMoreResults)
+        XCTAssertTrue(viewModel.loadMoreFailed, "Kullanıcı hatayı görüp yeniden deneyebilmeli")
+
+        viewModel.loadMoreIfNeeded()
+        XCTAssertFalse(viewModel.loadMoreFailed)
+        search.openLibraryRequests[2].respond(.success(SearchResult(books: [makeBook("2")], totalCount: 60, offset: 40)))
+        settle()
+        XCTAssertEqual(viewModel.books.map { $0.id }, ["1", "2"])
     }
 
     func testErrorThenRetry() {
@@ -153,6 +160,16 @@ final class SearchViewModelTests: XCTestCase {
         let books = [makeBook("en1", language: "en"), makeBook("tr1"), makeBook("en2", language: "eng"), makeBook("tr2", language: "tur")]
         let sorted = SearchViewModel.prioritizedByPreferredLanguage(books, preferred: "tur")
         XCTAssertEqual(sorted.map { $0.id }, ["tr1", "tr2", "en1", "en2"])
+    }
+
+    func testRecentSearchesAreSeparatePerAccount() {
+        let search = ManualSearch()
+        defaults.set(["eski ortak arama"], forKey: "recent_searches")
+        makeViewModel(search, uid: "deniz").submit("dune")
+
+        XCTAssertTrue(makeViewModel(search, uid: "ayse").recentSearches.isEmpty)
+        XCTAssertEqual(makeViewModel(search, uid: "deniz").recentSearches, ["dune"])
+        XCTAssertNil(defaults.object(forKey: "recent_searches"))
     }
 
     func testRecentSearchesAreUniqueLimitedAndPersisted() {
