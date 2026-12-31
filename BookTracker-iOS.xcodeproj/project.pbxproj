@@ -13,6 +13,7 @@
 		16AC1465BD2541827A57594C /* ReadingStatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A7345F594324C6C762AF0C5 /* ReadingStatsTests.swift */; };
 		1BF7DA0F171415E96B16660C /* BookDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B834939DBD99AA15B6D33CB9 /* BookDetailViewModel.swift */; };
 		1D31A4D8BE0DF2E0E3C6F472 /* BookFilterMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF44363439AD1DDF6C2C0DDD /* BookFilterMenu.swift */; };
+		26D9BDB72AC2790A90A12202 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 14DBD965B4733ECCEAED9B82 /* PrivacyInfo.xcprivacy */; };
 		2BAB110F7A31663EE2838B2A /* LibraryViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA415580E246C00B9AFEBDDC /* LibraryViewModelTests.swift */; };
 		2D4AD597ACCF63FF7080B755 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DBC915201DEE3CD384E2EAEC /* Foundation.framework */; };
 		355ACD95403BCF54496C8A63 /* CommonViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B47CD1108A12B6CF37F37DC /* CommonViews.swift */; };
@@ -90,6 +91,7 @@
 		134EE3783006C0CF00FE0A4B /* Config-Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Config-Debug.xcconfig"; sourceTree = "<group>"; };
 		134EE37A3006C0D600FE0A4B /* Config-Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Config-Release.xcconfig"; sourceTree = "<group>"; };
 		145949E3417FADB215D9BCAD /* Pods-BookTrackerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-BookTrackerTests.debug.xcconfig"; path = "Target Support Files/Pods-BookTrackerTests/Pods-BookTrackerTests.debug.xcconfig"; sourceTree = "<group>"; };
+		14DBD965B4733ECCEAED9B82 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		24DD0D213A4F35CEFB415ED9 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		2CA88E6FC43181484C335B19 /* BookTrackerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BookTrackerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		39F28FFF5CB072097C2D122E /* ReadingStats.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadingStats.swift; path = Models/ReadingStats.swift; sourceTree = "<group>"; };
@@ -244,6 +246,7 @@
 				40D1B474BB5B0AFD0D00B89D /* ReadingSheets.swift */,
 				ECEC43989922F937C0C6B11F /* TodayView.swift */,
 				B70855FAAE49081730CDE5BE /* WelcomeView.swift */,
+				14DBD965B4733ECCEAED9B82 /* PrivacyInfo.xcprivacy */,
 			);
 			path = "BookTracker-iOS";
 			sourceTree = SOURCE_ROOT;
@@ -428,6 +431,7 @@
 			files = (
 				E3776B3D82A94C4D8E1A2E3A /* Assets.xcassets in Resources */,
 				4460AA6AC17CA5C8D815B2BC /* GoogleService-Info.plist in Resources */,
+				26D9BDB72AC2790A90A12202 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -602,7 +606,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				MACOSX_DEPLOYMENT_TARGET = 11.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.example.BookTracker-iOS";
+				PRODUCT_BUNDLE_IDENTIFIER = com.eneszabun.booktracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
@@ -631,7 +635,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				MACOSX_DEPLOYMENT_TARGET = 11.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.example.BookTracker-iOS";
+				PRODUCT_BUNDLE_IDENTIFIER = com.eneszabun.booktracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
@@ -789,7 +793,7 @@
 				DEVELOPMENT_TEAM = FJKCQ5MNZ8;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.BookTrackerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eneszabun.booktracker.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -811,7 +815,7 @@
 				DEVELOPMENT_TEAM = FJKCQ5MNZ8;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.BookTrackerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eneszabun.booktracker.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -833,7 +837,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.example.BookTracker-iOSUITests";
+				PRODUCT_BUNDLE_IDENTIFIER = com.eneszabun.booktracker.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -852,7 +856,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.example.BookTracker-iOSUITests";
+				PRODUCT_BUNDLE_IDENTIFIER = com.eneszabun.booktracker.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;

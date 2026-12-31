@@ -16,6 +16,8 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundleDisplayName</key>
 	<string>BookTracker</string>
 	<key>CFBundleDevelopmentRegion</key>
@@ -43,7 +45,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.example.BookTracker-iOS</string>
+			<string>com.eneszabun.booktracker</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.googleusercontent.apps.914422767704-q9hjo1r31gm1ie36gsue7qb0ulpaerv4</string>

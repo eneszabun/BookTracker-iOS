@@ -19,7 +19,7 @@ runs:
       plutil -insert GOOGLE_APP_ID -string "1:123456789012:ios:0123456789abcdef" "$plist"
       plutil -insert GCM_SENDER_ID -string "123456789012" "$plist"
       plutil -insert PROJECT_ID -string "demo-booktracker" "$plist"
-      plutil -insert BUNDLE_ID -string "com.example.BookTracker-iOS" "$plist"
+      plutil -insert BUNDLE_ID -string "com.eneszabun.booktracker" "$plist"
       plutil -insert CLIENT_ID -string "123456789012-ci.apps.googleusercontent.com" "$plist"
       plutil -lint "$plist"
 

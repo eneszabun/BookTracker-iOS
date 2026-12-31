@@ -26,6 +26,12 @@ open BookTracker-iOS.xcworkspace
 ```
 En düşük sürüm iOS 17.6'dır. Firebase için `BookTracker-iOS/GoogleService-Info.plist` gerekir.
 
+## TestFlight
+Firebase ve API anahtarı ayarlarını denetle, sonra Xcode'da **Any iOS Device** hedefiyle Product > Archive > Distribute App:
+```bash
+python3 scripts/prepare-testflight.py
+```
+
 ## Testler
 | Test | Çalıştırma |
 |------|------------|
