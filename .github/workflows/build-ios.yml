@@ -2,7 +2,7 @@ name: Build iOS App
 
 on:
   push:
-    branches: [ main, develop, main-356pv9 ]
+    branches: [ main, develop ]
   pull_request:
     branches: [ main, develop ]
 
@@ -150,14 +150,6 @@ jobs:
     - name: Ekran görüntülerini çıkar
       if: always()
       run: python3 scripts/export-screenshots.py TestResults.xcresult screenshots
-    - name: Önizleme (geçici)
-      if: always()
-      run: |
-        for f in screenshots/*.png; do
-          sips -Z 760 -s format jpeg -s formatOptions 45 "$f" --out /tmp/p.jpg > /dev/null
-          echo "IMG|$(basename "$f")|$(base64 -i /tmp/p.jpg)"
-        done
-
     - if: always()
       uses: actions/upload-artifact@v4
       with:

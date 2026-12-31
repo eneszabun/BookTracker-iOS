@@ -406,6 +406,8 @@ final class BookTrackerUITests: XCTestCase {
         XCTAssertTrue(element("friend-can").waitForNonExistence(timeout: 5))
     }
 
+    // MARK: - Erişilebilirlik
+
     func testAccessibilityAudit() throws {
         launch()
         let audits: XCUIAccessibilityAuditType = [.hitRegion, .sufficientElementDescription, .trait]
