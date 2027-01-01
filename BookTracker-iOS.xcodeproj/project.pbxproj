@@ -28,6 +28,7 @@
 		456587A3F0D859EED1DDB88C /* FirestoreServiceRoundTripTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8D91EC439C0D0333A3184D6 /* FirestoreServiceRoundTripTests.swift */; };
 		468437B538B872851DA2D0FE /* FirestoreIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8336F3B104AF32816C165142 /* FirestoreIntegrationTests.swift */; };
 		46995C4D4D8FDC3232B9A52A /* BookSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDC040BCE9716A08E3643C20 /* BookSearchService.swift */; };
+		B00CED170000000000000005 /* CoverImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CED170000000000000006 /* CoverImageLoader.swift */; };
 		4793C3C31D4B4A03A1F8F7B5 /* BookDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7C43E433D449EA9402AD2F /* BookDetailView.swift */; };
 		4C7856C4C3F81FA5663AA02E /* UITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2E3C949CFB24C03296A043 /* UITestSupport.swift */; };
 		55212362772162C0C0BF0173 /* Pods_BookTracker_iOS.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AE892F4497CDD5C5CB15B094 /* Pods_BookTracker_iOS.framework */; };
@@ -59,6 +60,7 @@
 		DAB853B622F19EA91B61FCB4 /* FriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6EE3484DE0697B64A5B5EA3 /* FriendsView.swift */; };
 		DB6C3608D84532D2583B6B09 /* BookRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2D94593F749AE61110DB846 /* BookRow.swift */; };
 		DEBF740C93F100C40B47B2C9 /* BookListFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBFC40423FC81B17F8143621 /* BookListFilter.swift */; };
+		B00CED170000000000000001 /* BookEditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CED170000000000000002 /* BookEditions.swift */; };
 		DF82709459274EF7EB8890BF /* Social.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F3FC613B0287B2BF7E075AC /* Social.swift */; };
 		E055D2F2D5F141CDA63A91CC /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ED61EB78C8D408889234051 /* LibraryView.swift */; };
 		E3776B3D82A94C4D8E1A2E3A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4E9F53A0C7F6441F9F2DD17E /* Assets.xcassets */; };
@@ -69,6 +71,7 @@
 		F09A71E3BDFD1E9414045A8B /* SearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4CA317E374ED60213EDCDE5 /* SearchViewModel.swift */; };
 		F29EEB272762587A7A3EAAEB /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F52D35DFAE1F4AF17FD6FB5A /* MainTabView.swift */; };
 		F7E9819CFF34BC6B9B71F9DF /* ReadingSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40D1B474BB5B0AFD0D00B89D /* ReadingSheets.swift */; };
+		B00CED170000000000000003 /* CoverPickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CED170000000000000004 /* CoverPickerSheet.swift */; };
 		FB51E22D2B6C45EDBA912856 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84D16A2F66A42C3B12DECFE /* Theme.swift */; };
 		FCA71B33D8DCE797F854533B /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7598399F77687A375BD8C5D /* AuthService.swift */; };
 		FE8774C7C9B54E02A43FB6B5 /* BookTrackerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 750BE7D9D5E74C65AEE98366 /* BookTrackerApp.swift */; };
@@ -109,6 +112,7 @@
 		2CA88E6FC43181484C335B19 /* BookTrackerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BookTrackerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		39F28FFF5CB072097C2D122E /* ReadingStats.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadingStats.swift; path = Models/ReadingStats.swift; sourceTree = "<group>"; };
 		40D1B474BB5B0AFD0D00B89D /* ReadingSheets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadingSheets.swift; path = Views/ReadingSheets.swift; sourceTree = "<group>"; };
+		B00CED170000000000000004 /* CoverPickerSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CoverPickerSheet.swift; path = Views/CoverPickerSheet.swift; sourceTree = "<group>"; };
 		441C0DA2566344A88A123CE0 /* FirestoreService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FirestoreService.swift; sourceTree = "<group>"; };
 		45BCC5B9A12D69D9049385EB /* BookTrackerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BookTrackerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4ADC453F3425164AB1BDAA9B /* ReadingEntryInput.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadingEntryInput.swift; path = Models/ReadingEntryInput.swift; sourceTree = "<group>"; };
@@ -147,6 +151,7 @@
 		B725B538FEFB5E64FB257A01 /* DateFormatting.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DateFormatting.swift; path = Utilities/DateFormatting.swift; sourceTree = "<group>"; };
 		B834939DBD99AA15B6D33CB9 /* BookDetailViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookDetailViewModel.swift; path = ViewModels/BookDetailViewModel.swift; sourceTree = "<group>"; };
 		BDC040BCE9716A08E3643C20 /* BookSearchService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookSearchService.swift; path = Services/BookSearchService.swift; sourceTree = "<group>"; };
+		B00CED170000000000000006 /* CoverImageLoader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CoverImageLoader.swift; path = Services/CoverImageLoader.swift; sourceTree = "<group>"; };
 		BFA5E56672DB49FDA7D39285 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/RootView.swift; sourceTree = "<group>"; };
 		C3FE53D4E80A4166954270BD /* FirebaseAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/FirebaseAuthService.swift; sourceTree = "<group>"; };
 		C4A2DB3DDFA6F7E8A0B8B3BF /* SearchViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchViewModelTests.swift; path = SearchViewModelTests.swift; sourceTree = "<group>"; };
@@ -159,6 +164,7 @@
 		E40730DFFCB2498899FDCF29 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/ProfileView.swift; sourceTree = "<group>"; };
 		E7598399F77687A375BD8C5D /* AuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AuthService.swift; path = Services/AuthService.swift; sourceTree = "<group>"; };
 		EBFC40423FC81B17F8143621 /* BookListFilter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookListFilter.swift; path = Models/BookListFilter.swift; sourceTree = "<group>"; };
+		B00CED170000000000000002 /* BookEditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookEditions.swift; path = Models/BookEditions.swift; sourceTree = "<group>"; };
 		ECEC43989922F937C0C6B11F /* TodayView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TodayView.swift; path = Views/TodayView.swift; sourceTree = "<group>"; };
 		F2D94593F749AE61110DB846 /* BookRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BookRow.swift; path = Components/BookRow.swift; sourceTree = "<group>"; };
 		F416BDC0F73C74F64E6CE73B /* Pods-BookTracker-iOS.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-BookTracker-iOS.debug.xcconfig"; path = "Target Support Files/Pods-BookTracker-iOS/Pods-BookTracker-iOS.debug.xcconfig"; sourceTree = "<group>"; };
@@ -250,11 +256,13 @@
 				F2D94593F749AE61110DB846 /* BookRow.swift */,
 				4B47CD1108A12B6CF37F37DC /* CommonViews.swift */,
 				EBFC40423FC81B17F8143621 /* BookListFilter.swift */,
+				B00CED170000000000000002 /* BookEditions.swift */,
 				4ADC453F3425164AB1BDAA9B /* ReadingEntryInput.swift */,
 				39F28FFF5CB072097C2D122E /* ReadingStats.swift */,
 				4C1FF3646DEF761753366CC1 /* AppServices.swift */,
 				E7598399F77687A375BD8C5D /* AuthService.swift */,
 				BDC040BCE9716A08E3643C20 /* BookSearchService.swift */,
+				B00CED170000000000000006 /* CoverImageLoader.swift */,
 				99CC9B76ED1D0C68454A45CF /* LibraryService.swift */,
 				B725B538FEFB5E64FB257A01 /* DateFormatting.swift */,
 				FA2E3C949CFB24C03296A043 /* UITestSupport.swift */,
@@ -264,6 +272,7 @@
 				54955B10A1D66F203D3B71C5 /* DiscoverView.swift */,
 				F52D35DFAE1F4AF17FD6FB5A /* MainTabView.swift */,
 				40D1B474BB5B0AFD0D00B89D /* ReadingSheets.swift */,
+				B00CED170000000000000004 /* CoverPickerSheet.swift */,
 				ECEC43989922F937C0C6B11F /* TodayView.swift */,
 				B70855FAAE49081730CDE5BE /* WelcomeView.swift */,
 				14DBD965B4733ECCEAED9B82 /* PrivacyInfo.xcprivacy */,
@@ -585,11 +594,13 @@
 				DB6C3608D84532D2583B6B09 /* BookRow.swift in Sources */,
 				355ACD95403BCF54496C8A63 /* CommonViews.swift in Sources */,
 				DEBF740C93F100C40B47B2C9 /* BookListFilter.swift in Sources */,
+				B00CED170000000000000001 /* BookEditions.swift in Sources */,
 				5A3758881A56AC6B4DE06584 /* ReadingEntryInput.swift in Sources */,
 				E92B05B8CBE22AA4E8990999 /* ReadingStats.swift in Sources */,
 				3DA9CF15D4428CDE3FE61F56 /* AppServices.swift in Sources */,
 				FCA71B33D8DCE797F854533B /* AuthService.swift in Sources */,
 				46995C4D4D8FDC3232B9A52A /* BookSearchService.swift in Sources */,
+				B00CED170000000000000005 /* CoverImageLoader.swift in Sources */,
 				6ECF6E400DA96DB282004789 /* LibraryService.swift in Sources */,
 				B6037D27F58BF208ED62E6EB /* DateFormatting.swift in Sources */,
 				4C7856C4C3F81FA5663AA02E /* UITestSupport.swift in Sources */,
@@ -599,6 +610,7 @@
 				EC558173B434D97C4E4B5EB5 /* DiscoverView.swift in Sources */,
 				F29EEB272762587A7A3EAAEB /* MainTabView.swift in Sources */,
 				F7E9819CFF34BC6B9B71F9DF /* ReadingSheets.swift in Sources */,
+				B00CED170000000000000003 /* CoverPickerSheet.swift in Sources */,
 				6C1BD5FBAA34A58907FADA6B /* TodayView.swift in Sources */,
 				A7E539A6B54BCD893E29515E /* WelcomeView.swift in Sources */,
 				DF82709459274EF7EB8890BF /* Social.swift in Sources */,

@@ -17,6 +17,50 @@ final class GoogleBooksService {
         performRequest(url: searchURL(query: trimmed, maxResults: 40), completion: completion)
     }
 
+    /// Google `langRestrict`i yalnızca ipucu sayar; düz sorguda Türkçe kitaplar geriye düşer.
+    /// Başlık ve yazar ayrı ayrı arandığında öne çıkarlar.
+    func searchBooks(query: String, inLanguage code: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        let cleaned = query.replacingOccurrences(of: "\"", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else {
+            completion(.success([]))
+            return
+        }
+        let title = code == "tr" ? Self.turkishSpelling(of: cleaned) : cleaned
+        var byTitle: Result<[BookClass], Error> = .success([])
+        var byAuthor = byTitle
+        let group = DispatchGroup()
+        group.enter()
+        performRequest(url: searchURL(query: "intitle:\(title)", maxResults: 40, language: code)) {
+            byTitle = $0
+            group.leave()
+        }
+        group.enter()
+        performRequest(url: searchURL(query: "inauthor:\"\(cleaned)\"", maxResults: 40, language: code)) {
+            byAuthor = $0
+            group.leave()
+        }
+        group.notify(queue: .main) {
+            if case .failure(let error) = byTitle, case .failure = byAuthor {
+                completion(.failure(error))
+            } else {
+                completion(.success(((try? byTitle.get()) ?? []) + ((try? byAuthor.get()) ?? [])))
+            }
+        }
+    }
+
+    /// "Veronica" → "Veronika": Türkçe baskılarda kalın "c" çoğunlukla "k" yazılır
+    static func turkishSpelling(of query: String) -> String {
+        query
+            .replacingOccurrences(of: "c(?=[aoulrt])", with: "k", options: .regularExpression)
+            .replacingOccurrences(of: "C(?=[aoulrtAOULRT])", with: "K", options: .regularExpression)
+    }
+
+    func searchEditions(of book: BookClass, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        func quoted(_ text: String) -> String { "\"\(text.replacingOccurrences(of: "\"", with: ""))\"" }
+        let query = "intitle:\(quoted(book.mainTitle))" + (book.authorSurname.map { " inauthor:\(quoted($0))" } ?? "")
+        performRequest(url: searchURL(query: query, maxResults: 40), completion: completion)
+    }
+
     /// Yazarın kitaplarını ara
     func searchBooksByAuthor(author: String, excludeBookId: String?, limit: Int, completion: @escaping (Result<[BookClass], Error>) -> Void) {
         searchField("inauthor", value: author, excludeBookId: excludeBookId, limit: limit, completion: completion)
@@ -44,7 +88,7 @@ final class GoogleBooksService {
         }
     }
 
-    func searchURL(query: String, maxResults: Int) -> URL? {
+    func searchURL(query: String, maxResults: Int, language: String? = nil) -> URL? {
         var components = URLComponents(string: baseURL)
         var items = [
             URLQueryItem(name: "q", value: query),
@@ -52,6 +96,7 @@ final class GoogleBooksService {
             URLQueryItem(name: "orderBy", value: "relevance"),
             URLQueryItem(name: "printType", value: "books")
         ]
+        if let language { items.append(URLQueryItem(name: "langRestrict", value: language)) }
         if let keyItem { items.append(keyItem) }
         components?.queryItems = items
         // URLComponents "+" karakterini kodlamaz; sunucu onu boşluk sayar ("C++" → "C")

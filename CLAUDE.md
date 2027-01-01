@@ -144,7 +144,9 @@ xcodebuild -workspace BookTracker-iOS.xcworkspace \
 
 ## 7. Önemli Notlar ve Bilinen Tutarsızlıklar
 
-- **Arama kaynağı:** `SearchViewModel` önce Google Books'u dener; sonuç boş/hatalıysa Open Library'ye düşer. Hiçbir sonuç dile göre elenmez, tercih edilen dildekiler `prioritizedByPreferredLanguage` ile öne alınır.
+- **Arama kaynağı:** `SearchViewModel` önce Google Books'u dener; sonuç boş/hatalıysa Open Library'ye düşer. Google `langRestrict`i kesin uygulamaz; tercih edilen dilde 3'ten az eser gelirse o dilde başlık ve yazar ayrıca aranır. Diğer dillerdeki sonuçlar elenmez, `otherLanguageBooks` içinde düğmeyle açılır.
+- **Baskılar:** Aynı eserin baskıları `BookClass.mergingEditions` (`Models/BookEditions.swift`) ile tek sonuçta toplanır; `otherEditions` Firestore'a yazılmaz. Kapak seçimi kitabın bulunduğu her listede `imageLinks`'i değiştirir.
+- **Kapaklar:** `AsyncImage` yerine `CoverImageLoader` (disk önbelleği, yeniden deneme) kullanılır; Open Library kapakları 2-3 saniyede gelir. Temsili kapak yalnızca kapak yoksa ya da inmezse gösterilir. Seçim ekranı yalnızca inmiş kapakları sunar, `looksLikeCover` taranmış iç sayfaları eler.
 - **Sayfalama:** Yalnızca Open Library sonuçları sayfalıdır (`pageSize = 40`, `loadMoreIfNeeded()`).
 - **Open Library kimlikleri:** Arama sonucunun `id`'si baskıya (`/books/OL…M`) ait olabilir; detaylar `openLibraryWorkKey` üzerinden çekilir.
 

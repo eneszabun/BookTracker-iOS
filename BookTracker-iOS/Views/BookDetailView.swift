@@ -15,6 +15,9 @@ struct BookDetailView: View {
     @State private var pageCountText = ""
     @State private var listToRemoveFrom: BookList?
     @State private var isDescriptionExpanded = false
+    @State private var isPickingCover = false
+    /// Henüz listelerde olmayan kitap için seçilen kapak; kitap eklenince onunla kaydedilir
+    @State private var chosenCover: ImageLinks?
 
     init(book: BookClass, friend: FriendBook? = nil) {
         self.book = book
@@ -22,7 +25,11 @@ struct BookDetailView: View {
         _detail = StateObject(wrappedValue: BookDetailViewModel(book: book))
     }
 
-    private var stored: BookClass { library.storedVersion(of: book) }
+    private var stored: BookClass {
+        var version = library.storedVersion(of: book)
+        if status == nil, let chosenCover { version.imageLinks = chosenCover }
+        return version
+    }
     private var status: ReadingStatus? { library.status(of: book.id) }
 
     var body: some View {
@@ -69,6 +76,12 @@ struct BookDetailView: View {
         .sheet(isPresented: $isAddingEntry) { ReadingEntrySheet(book: stored) }
         .sheet(isPresented: $isFinishing) { FinishBookSheet(book: stored) }
         .sheet(isPresented: $isReviewing) { ReviewSheet(book: stored, draft: library.unsavedReviews[book.id]) }
+        .sheet(isPresented: $isPickingCover) {
+            CoverPickerSheet(detail: detail, current: stored.displayImageURL, onSelect: setCover)
+        }
+        .onChange(of: detail.suggestedCover?.thumbnail) {
+            if stored.displayImageURL == nil, let cover = detail.suggestedCover { setCover(cover) }
+        }
         .alert("Kaç sayfa?", isPresented: $isEditingPageCount) {
             TextField("Sayfa sayısı", text: $pageCountText).keyboardType(.numberPad)
             Button("Kaydet") {
@@ -91,11 +104,19 @@ struct BookDetailView: View {
         }
     }
 
+    private func setCover(_ links: ImageLinks) {
+        if status == nil {
+            chosenCover = links
+        } else {
+            library.updateCover(for: stored, imageLinks: links)
+        }
+    }
+
     // MARK: - Üst bölüm
 
     private var header: some View {
         VStack(spacing: 18) {
-            BookCover(book: book, url: detail.coverURL, width: 168)
+            BookCover(book: stored, url: stored.largeImageURL ?? detail.coverURL, width: 168)
                 .padding(.top, 12)
             VStack(spacing: 6) {
                 Text(book.title)
@@ -194,6 +215,7 @@ struct BookDetailView: View {
 
     private var moreMenu: some View {
         Menu {
+            Button("Kapağı değiştir", systemImage: "photo.on.rectangle") { isPickingCover = true }
             if status == nil {
                 Button("Okudum", systemImage: "checkmark") { isFinishing = true }
             }
@@ -257,6 +279,11 @@ struct BookDetailView: View {
         let isCollapsible = detail.description.count > 220
         return VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: "Kitap hakkında")
+            if let note = detail.descriptionLanguageNote {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
+            }
             Text(detail.description)
                 .font(.body)
                 .foregroundStyle(Theme.textPrimary)

@@ -301,16 +301,48 @@ final class BookTrackerUITests: XCTestCase {
     func testSearchAddAndOpenDetail() {
         launch()
         search("sabahattin ali")
-        let add = app.buttons["add-s1"]
+        let add = app.buttons["add-s1b"]
         assertVisible(add)
         capture("17-arama-sonuclari")
         add.tap()
         XCTAssertTrue(add.waitForNonExistence(timeout: 5), "Eklenen kitabın düğmesi duruma dönmeli")
 
-        element("result-s1").tap()
+        element("result-s1b").tap()
         assertVisible(element("detail-title"))
         capture("18-detay-yeni")
         assertVisible(app.buttons["Okudum"], "Okunacak listesindeki kitap işlemleri görünmeli")
+    }
+
+    func testEditionsAreMergedAndCoverCanBeChanged() {
+        launch()
+        search("madonna")
+        // Kapağı olan baskı temsil eder; diğerleri ayrı satır olmaz
+        assertVisible(element("result-s1b"))
+        XCTAssertFalse(element("result-s1").exists)
+        XCTAssertFalse(element("result-s1c").exists)
+        XCTAssertFalse(element("result-s1en").exists)
+        element("result-s1b").tap()
+
+        assertVisible(element("detail-title"))
+        app.buttons["Okunacaklara ekle"].tap()
+        assertVisible(app.buttons["Okudum"])
+        element("more-menu").tap()
+        app.buttons["Kapağı değiştir"].tap()
+        assertVisible(element("cover-1"))
+        XCTAssertTrue(element("cover-0").isSelected)
+        capture("21-kapak-sec")
+        element("cover-1").tap()
+        XCTAssertTrue(element("cover-1").waitForNonExistence(timeout: 5))
+        element("more-menu").tap()
+        app.buttons["Kapağı değiştir"].tap()
+        assertVisible(element("cover-1"))
+        XCTAssertTrue(element("cover-1").isSelected, "Seçilen kapak kaydedilmeli")
+        app.buttons["Vazgeç"].tap()
+
+        app.navigationBars.buttons.firstMatch.tap()
+        scrollAndTap(element("show-other-languages"))
+        scrollTo(element("result-s1en"))
+        capture("22-diger-diller")
     }
 
     func testEmptyAndFailedSearch() {

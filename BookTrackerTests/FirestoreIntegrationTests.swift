@@ -121,6 +121,14 @@ final class FirestoreIntegrationTests: XCTestCase {
         }
     }
 
+    func testCoverUpdate() throws {
+        let book = makeBook(pageCount: 100)
+        let _: Void = try wait { service.add(book, to: .wantToRead, completion: $0) }
+        let links = ImageLinks(smallThumbnail: nil, thumbnail: "https://kapak.invalid/1.jpg")
+        let _: Void = try wait { service.updateCover(for: book.id, in: [.wantToRead], imageLinks: links, completion: $0) }
+        waitForBooks(in: .wantToRead, "Kapak kaydedilmeli") { $0.first?.imageLinks?.thumbnail == links.thumbnail }
+    }
+
     func testPageCountUpdateAndRemoval() throws {
         let book = makeBook(pageCount: nil)
         _ = try wait { service.startReading(book, completion: $0) }

@@ -3,6 +3,8 @@ import Foundation
 /// Hibrit kitap araması: Google Books birincil, sonuç yoksa veya hata varsa Open Library
 final class SearchViewModel: ObservableObject {
     @Published private(set) var books: [BookClass] = []
+    /// Tercih edilen dilde sonuç varken geride tutulanlar
+    @Published private(set) var otherLanguageBooks: [BookClass] = []
     @Published private(set) var isLoading = false
     @Published private(set) var isLoadingMore = false
     @Published private(set) var errorMessage: String?
@@ -13,6 +15,8 @@ final class SearchViewModel: ObservableObject {
     @Published private(set) var loadMoreFailed = false
 
     static let minimumQueryLength = 2
+    /// Tercih edilen dilde bundan az kitap gelirse o dilde ayrıca aranır
+    private static let minimumPreferredCount = 3
 
     /// Son aramalar kişiseldir; aynı cihazdaki hesaplar birbirininkini görmez
     static func recentsKey(uid: String) -> String { "recent_searches_\(uid)" }
@@ -21,10 +25,11 @@ final class SearchViewModel: ObservableObject {
     private let openLibrary: BookDetailProviding
     private let defaults: UserDefaults
     private let debounceInterval: TimeInterval
+    private let preferredLanguage: () -> String
     private let recentsKey: String
 
     private var currentQuery = ""
-    private var currentOffset = 0
+    private(set) var currentOffset = 0
     private var totalCount = 0
     private let pageSize = 40
     private var isPaginated = false
@@ -38,12 +43,14 @@ final class SearchViewModel: ObservableObject {
         openLibrary: BookDetailProviding = AppServices.shared.openLibrary,
         defaults: UserDefaults = .standard,
         uid: String = AppServices.shared.auth.currentAccount?.uid ?? "",
-        debounceInterval: TimeInterval = 0.6
+        debounceInterval: TimeInterval = 0.6,
+        preferredLanguage: @escaping () -> String = { LanguagePreferenceManager.shared.preferredLanguage2 }
     ) {
         self.googleBooks = googleBooks
         self.openLibrary = openLibrary
         self.defaults = defaults
         self.debounceInterval = debounceInterval
+        self.preferredLanguage = preferredLanguage
         recentsKey = Self.recentsKey(uid: uid)
         // Eski sürümün hesaplar arasında ortak kaydı; kime ait olduğu bilinmiyor
         defaults.removeObject(forKey: "recent_searches")
@@ -97,6 +104,7 @@ final class SearchViewModel: ObservableObject {
         currentQuery = ""
         completedQuery = ""
         books = []
+        otherLanguageBooks = []
         errorMessage = nil
         isLoading = false
         isLoadingMore = false
@@ -120,14 +128,58 @@ final class SearchViewModel: ObservableObject {
             DispatchQueue.main.async {
                 guard let self, token == self.currentSearchToken else { return }
                 if case .success(let books) = result, !books.isEmpty {
-                    self.isLoading = false
-                    self.completedQuery = query
-                    self.books = Self.prioritizedByPreferredLanguage(books.uniqued())
+                    self.completeWithPreferredLanguage(books, query: query, token: token)
                 } else {
                     self.fetchFromOpenLibrary(offset: 0, isLoadMore: false, token: token)
                 }
             }
         }
+    }
+
+    private func completeWithPreferredLanguage(_ books: [BookClass], query: String, token: UUID) {
+        let code = preferredLanguage()
+        let isISBN = query.filter(\.isNumber).count >= 10
+        guard !isISBN, merged(books).filter(isPreferred).count < Self.minimumPreferredCount else {
+            show(books, query: query)
+            return
+        }
+        googleBooks.searchBooks(query: query, inLanguage: code) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self, token == self.currentSearchToken else { return }
+                let extra = ((try? result.get()) ?? []).filter(self.isPreferred)
+                self.show(books + extra, query: query)
+            }
+        }
+    }
+
+    private func show(_ results: [BookClass], query: String) {
+        // Kapağı bulunmayan nadir baskılar, adı aranan kitabın kendisi değilse sona kalır
+        let isUpfront: (BookClass) -> Bool = {
+            $0.displayImageURL != nil || BookListFilter.normalized($0.mainTitle) == BookListFilter.normalized(query)
+        }
+        let all = merged(results)
+        let works = all.filter(isUpfront) + all.filter { !isUpfront($0) }
+        // Dili bilinmeyen kitap gizlenmez
+        let isOther: (BookClass) -> Bool = { !$0.language.isEmpty && !self.isPreferred($0) }
+        let hidesOthers = works.contains(where: isPreferred)
+        isLoading = false
+        completedQuery = query
+        books = hidesOthers ? works.filter { !isOther($0) } : works
+        otherLanguageBooks = hidesOthers ? works.filter(isOther) : []
+    }
+
+    func showOtherLanguages() {
+        books += otherLanguageBooks
+        otherLanguageBooks = []
+    }
+
+    private func isPreferred(_ book: BookClass) -> Bool {
+        LanguagePreferenceManager.normalizedLanguageCode(book.language) == LanguagePreferenceManager.language2To3(preferredLanguage())
+    }
+
+    private func merged(_ books: [BookClass]) -> [BookClass] {
+        let preferred = LanguagePreferenceManager.language2To3(preferredLanguage())
+        return BookClass.mergingEditions(Self.prioritizedByPreferredLanguage(books, preferred: preferred), preferred: preferred)
     }
 
     private func fetchFromOpenLibrary(offset: Int, isLoadMore: Bool, token: UUID) {
@@ -146,8 +198,12 @@ final class SearchViewModel: ObservableObject {
                     self.totalCount = page.totalCount
                     self.currentOffset = offset
                     self.completedQuery = query
-                    let incoming = Self.prioritizedByPreferredLanguage(page.books)
-                    self.books = ((isLoadMore ? self.books : []) + incoming).uniqued()
+                    self.otherLanguageBooks = []
+                    let incoming = self.merged(page.books)
+                    self.books = BookClass.mergingEditions(
+                        (isLoadMore ? self.books : []) + incoming,
+                        preferred: LanguagePreferenceManager.language2To3(self.preferredLanguage())
+                    )
                 case .failure(let error):
                     // Sonraki sayfa yüklenemezse eldeki sonuçlar korunur
                     guard !isLoadMore else {
@@ -155,6 +211,7 @@ final class SearchViewModel: ObservableObject {
                         return
                     }
                     self.books = []
+                    self.otherLanguageBooks = []
                     self.errorMessage = error.userFacingMessage
                 }
             }
@@ -183,13 +240,5 @@ final class SearchViewModel: ObservableObject {
     func clearRecentSearches() {
         recentSearches = []
         defaults.removeObject(forKey: recentsKey)
-    }
-}
-
-private extension Array where Element == BookClass {
-    /// API'ler aynı kitabı iki kez döndürebiliyor; yinelenen id listeyi bozar
-    func uniqued() -> [BookClass] {
-        var seen = Set<String>()
-        return filter { seen.insert($0.id).inserted }
     }
 }

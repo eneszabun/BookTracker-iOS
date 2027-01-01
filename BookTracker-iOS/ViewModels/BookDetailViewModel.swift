@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// Detay ekranının kaynak API'lerden tamamlanan bilgileri: açıklama, türler ve öneriler
 final class BookDetailViewModel: ObservableObject {
@@ -7,24 +7,101 @@ final class BookDetailViewModel: ObservableObject {
     @Published private(set) var coverURL: URL?
     @Published private(set) var authorBooks: [BookClass] = []
     @Published private(set) var similarBooks: [BookClass] = []
+    /// Kapağı inmiş ve birbirinden farklı baskılar
+    @Published private(set) var coverOptions: [BookClass] = []
+    @Published private(set) var isLoadingCovers = false
+    @Published private(set) var coversFailed = false
 
     private let book: BookClass
     private let googleBooks: BookSearchService
     private let openLibrary: BookDetailProviding
     private var hasLoaded = false
+    private var hasLoadedCovers = false
+    private var requestedCovers = Set<URL>()
+    private var pendingCoverTasks = 0
+    private var failedCoverSources = 0
+    private let loadCover: (URL, @escaping (UIImage?) -> Void) -> Void
     private let limit = 10
 
     init(
         book: BookClass,
         googleBooks: BookSearchService = AppServices.shared.googleBooks,
-        openLibrary: BookDetailProviding = AppServices.shared.openLibrary
+        openLibrary: BookDetailProviding = AppServices.shared.openLibrary,
+        loadCover: @escaping (URL, @escaping (UIImage?) -> Void) -> Void = CoverImageLoader.shared.load
     ) {
         self.book = book
         self.googleBooks = googleBooks
         self.openLibrary = openLibrary
+        self.loadCover = loadCover
         description = BookClass.cleanedDescription(book.description)
         subjects = book.categories ?? []
         coverURL = book.largeImageURL
+    }
+
+    /// Türkçe kitabın tanıtım yazısı kaynakta başka dildeyse bunu söyler
+    var descriptionLanguageNote: String? {
+        let preferred = LanguagePreferenceManager.shared.preferredLanguage3
+        guard LanguagePreferenceManager.normalizedLanguageCode(book.language) == preferred,
+              let code = BookClass.languageCode(of: description), code != preferred else { return nil }
+        return "Kaynaktaki tanıtım yazısı bu dilde: \(LanguagePreferenceManager.displayName(for: code))."
+    }
+
+    // MARK: - Kapaklar
+
+    /// Kapaksız kitaba kendiliğinden konabilecek kapak; yazarı bilinmeyen eşleşmeye güvenilmez
+    var suggestedCover: ImageLinks? {
+        guard !book.authors.isEmpty else { return nil }
+        return coverOptions.first { !$0.authors.isEmpty }?.imageLinks
+    }
+
+    func loadCovers() {
+        guard !isLoadingCovers, !hasLoadedCovers else { return }
+        isLoadingCovers = true
+        coversFailed = false
+        failedCoverSources = 0
+        pendingCoverTasks = 2
+        addCovers(from: book.allEditions)
+
+        googleBooks.searchEditions(of: book) { [weak self] result in
+            DispatchQueue.main.async { self?.receiveEditions(result) }
+        }
+        let query = [book.mainTitle, book.authorSurname].compactMap { $0 }.joined(separator: " ")
+        openLibrary.searchBooks(query: query, offset: 0, limit: 40) { [weak self] result in
+            DispatchQueue.main.async { self?.receiveEditions(result.map { $0.books }) }
+        }
+    }
+
+    private func receiveEditions(_ result: Result<[BookClass], Error>) {
+        switch result {
+        case .success(let editions): addCovers(from: editions.filter { $0.isSameWork(as: book) })
+        case .failure: failedCoverSources += 1
+        }
+        finishCoverTask()
+    }
+
+    /// Kapak ancak görseli indikten sonra seçenek olur; temsili kapak seçtirilmez
+    private func addCovers(from editions: [BookClass]) {
+        for edition in editions {
+            guard let url = edition.displayImageURL, requestedCovers.insert(url).inserted else { continue }
+            pendingCoverTasks += 1
+            loadCover(url) { [weak self] image in
+                guard let self else { return }
+                if let image {
+                    if image.looksLikeCover { self.coverOptions.append(edition) }
+                } else {
+                    self.requestedCovers.remove(url)
+                }
+                self.finishCoverTask()
+            }
+        }
+    }
+
+    private func finishCoverTask() {
+        pendingCoverTasks -= 1
+        guard pendingCoverTasks == 0 else { return }
+        isLoadingCovers = false
+        coversFailed = failedCoverSources == 2
+        hasLoadedCovers = !coversFailed
     }
 
     func load() {
@@ -44,6 +121,7 @@ final class BookDetailViewModel: ObservableObject {
             loadSimilarBooks()
         }
         loadAuthorBooks()
+        if book.displayImageURL == nil { loadCovers() }
     }
 
     /// Arkadaş kütüphanesinden açılan kitaplar açıklamasız gelir

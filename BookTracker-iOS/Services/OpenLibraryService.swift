@@ -86,6 +86,8 @@ final class OpenLibraryService {
             URLQueryItem(name: "q", value: rawQuery),
             URLQueryItem(name: "limit", value: String(limit)),
             URLQueryItem(name: "offset", value: String(offset)),
+            // Eserin bu dilde baskısı varsa `editions` onu döndürür
+            URLQueryItem(name: "lang", value: LanguagePreferenceManager.shared.preferredLanguage2),
             URLQueryItem(name: "fields", value: "key,title,author_name,author_key,editions,publish_date,publisher,description,cover_i,language,subject,number_of_pages_median,isbn,ratings_average,first_publish_year,edition_count")
         ]
         if !compactParams {
@@ -140,7 +142,9 @@ final class OpenLibraryService {
                     }
                     
                     let authors = doc.author_name ?? []
-                    let language = doc.language?.first ?? ""
+                    // Eserin dil listesi bütün baskıları kapsar; birden çoksa bu baskının dilini söylemez
+                    let languages = edition?.language ?? (doc.language?.count == 1 ? doc.language : nil) ?? []
+                    let language = languages.first { $0 == LanguagePreferenceManager.shared.preferredLanguage3 } ?? languages.first ?? ""
                     let publisher = edition?.publisher?.first ?? doc.publisher?.first
                     let publishedDate = edition?.publish_date?.first ?? doc.publish_date?.first ?? ""
                     let descriptionRaw = edition?.description?.text ?? doc.description?.text ?? ""
@@ -438,6 +442,7 @@ private struct OpenLibraryEditionDoc: Decodable {
     let key: String
     let title: String?
     let cover_i: Int?
+    let language: [String]?
     let publisher: [String]?
     let publish_date: [String]?
     let description: OpenLibraryDescription?

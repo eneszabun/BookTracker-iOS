@@ -26,8 +26,8 @@ struct BookClass: Identifiable, Codable, Hashable {
     let id: String
     let title: String
     var authors: [String]
-    let description: String
-    let imageLinks: ImageLinks?
+    var description: String
+    var imageLinks: ImageLinks?
     let averageRating: Double?
     let language: String
     let publishedDate: String
@@ -49,6 +49,9 @@ struct BookClass: Identifiable, Codable, Hashable {
     
     /// Open Library sonuçlarında `id` baskıya ait olabilir; detaylar eser (work) üzerinden çekilir
     var openLibraryWorkKey: String? = nil
+
+    /// Arama sonucunda birleştirilen diğer baskılar; kaydedilmez
+    var otherEditions: [BookClass]? = nil
     
     // Okuma İlerlemesi Alanları
     var readingStatus: ReadingStatus?

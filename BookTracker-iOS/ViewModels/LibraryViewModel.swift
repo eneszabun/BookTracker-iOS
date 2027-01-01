@@ -99,6 +99,11 @@ final class LibraryViewModel: ObservableObject {
         return readingBook.updatingUserMeta(userRating: readBook.userRating, userReview: readBook.userReview)
     }
 
+    /// Baskılardan biri listelerdeyse onun kaydı; arama sonucu kitabın eklendiğini böyle bilir
+    func savedEdition(of book: BookClass) -> BookClass? {
+        book.allEditions.first { status(of: $0.id) != nil }.map(storedVersion)
+    }
+
     func isBusy(_ bookId: String) -> Bool {
         busyBookIds.contains(bookId)
     }
@@ -149,6 +154,14 @@ final class LibraryViewModel: ObservableObject {
         }
         actionErrorMessage = nil
         service.updatePageCount(for: book.id, pageCount: pageCount) { [weak self] result in
+            self?.reportFailure(of: result)
+        }
+    }
+
+    func updateCover(for book: BookClass, imageLinks: ImageLinks) {
+        actionErrorMessage = nil
+        let lists = BookList.allCases.filter { books(in: $0).contains { $0.id == book.id } }
+        service.updateCover(for: book.id, in: lists, imageLinks: imageLinks) { [weak self] result in
             self?.reportFailure(of: result)
         }
     }

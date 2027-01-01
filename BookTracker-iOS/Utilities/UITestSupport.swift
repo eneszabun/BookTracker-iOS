@@ -1,6 +1,6 @@
 #if DEBUG
 import AuthenticationServices
-import Foundation
+import UIKit
 
 /// Ekran testlerinde Firebase ve kitap API'leri yerine kullanılan bellek içi ortam.
 /// `-UITest` argümanıyla açılır; yayın derlemesinde yer almaz.
@@ -149,6 +149,16 @@ final class InMemoryLibraryService: LibraryService {
             guard var stored = book(bookId, in: .currentlyReading) else { throw FirestoreServiceError.invalidBook }
             stored.pageCount = pageCount
             set(stored, in: .currentlyReading)
+        }
+    }
+
+    func updateCover(for bookId: String, in lists: [BookList], imageLinks: ImageLinks, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) {
+            for list in lists {
+                guard var stored = book(bookId, in: list) else { continue }
+                stored.imageLinks = imageLinks
+                set(stored, in: list)
+            }
         }
     }
 
@@ -381,7 +391,15 @@ struct StubSearchService: BookSearchService, BookDetailProviding {
     }
 
     func searchBooks(query: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {
-        respond(SampleBooks.searchResults, empty: [], completion)
+        respond(SampleBooks.searchResults + SampleBooks.extraEditions, empty: [], completion)
+    }
+
+    func searchBooks(query: String, inLanguage code: String, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        respond([], empty: [], completion)
+    }
+
+    func searchEditions(of book: BookClass, completion: @escaping (Result<[BookClass], Error>) -> Void) {
+        respond(SampleBooks.extraEditions, empty: [], completion)
     }
 
     func searchBooksByAuthor(author: String, excludeBookId: String?, limit: Int, completion: @escaping (Result<[BookClass], Error>) -> Void) {
@@ -436,6 +454,32 @@ enum SampleBooks {
         book("s6", "Dune", "Frank Herbert", pages: nil, year: "1965", category: "Bilim Kurgu", rating: 4.3),
         book("s7", "Aylak Adam", "Yusuf Atılgan", pages: 157, year: "1959", rating: 4.2)
     ]
+
+    /// Ağa çıkmadan yüklenebilen kapak
+    static func coverURL(_ color: UIColor) -> String {
+        let data = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 60)).pngData { context in
+            color.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 40, height: 60))
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 8, y: 10, width: 24, height: 14))
+        }
+        return "data:image/png;base64," + data.base64EncodedString()
+    }
+
+    /// "s1"in başka iki baskısı ve İngilizcesi
+    static let extraEditions: [BookClass] = {
+        var second = book("s1b", "Kürk mantolu madonna", "Sabahattin Ali", pages: 177, year: "2019")
+        second.imageLinks = ImageLinks(smallThumbnail: nil, thumbnail: coverURL(.systemIndigo))
+        var third = book("s1c", "Kurk Mantolu Madonna", "Sabahattin Ali", pages: nil, year: "2004")
+        third.imageLinks = ImageLinks(smallThumbnail: nil, thumbnail: coverURL(.systemOrange))
+        let english = BookClass(
+            id: "s1en", title: "Madonna in a Fur Coat", authors: ["Sabahattin Ali"], description: "", imageLinks: nil,
+            averageRating: nil, language: "en", publishedDate: "2016", publisher: nil, categories: nil, pageCount: 208,
+            isbn: nil, industryIdentifiers: nil, userRating: nil, userReview: nil, ratingsAverage: nil,
+            firstPublishYear: nil, editionCount: nil, authorKey: nil
+        )
+        return [second, third, english]
+    }()
 
     static func lists(now: Date = Date()) -> [BookList: [BookClass]] {
         func day(_ offset: Int) -> Date { now.addingTimeInterval(Double(offset) * 86_400) }

@@ -55,7 +55,8 @@ final class LanguagePreferenceManager {
 
     /// Karşılaştırma için dil kodunu 3 harfli forma normalize eder (2 harfliyse haritadan çevirir, değilse olduğu gibi kullanılır)
     static func normalizedLanguageCode(_ code: String) -> String {
-        let lower = code.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        // "pt-BR" gibi bölge eki dili değiştirmez
+        let lower = code.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().components(separatedBy: "-")[0]
         guard lower.count == 2 else { return lower }
         return language2To3(lower)
     }

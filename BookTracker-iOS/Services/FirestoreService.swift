@@ -88,6 +88,17 @@ final class FirestoreService: LibraryService {
         ref.updateData(["pageCount": pageCount]) { completion(Self.result(from: $0)) }
     }
 
+    /// Kitap birden çok listedeyse kapağı hepsinde birlikte değişir
+    func updateCover(for bookId: String, in lists: [BookList], imageLinks: ImageLinks, completion: @escaping (Result<Void, Error>) -> Void) {
+        let safeId = bookId.replacingOccurrences(of: "/", with: "_")
+        let batch = db.batch()
+        for list in lists {
+            guard let ref = reference(for: safeId, in: list, completion: completion) else { return }
+            batch.updateData(["imageLinks": Self.imageLinksData(from: imageLinks)], forDocument: ref)
+        }
+        batch.commit { completion(Self.result(from: $0)) }
+    }
+
     /// Hesap silinmeden önce kullanıcının tüm kitap kayıtlarını siler
     func deleteAllUserData(completion: @escaping (Result<Void, Error>) -> Void) {
         guard let userDoc = userDocument() else {
@@ -372,10 +383,7 @@ final class FirestoreService: LibraryService {
         }
         
         if let links = book.imageLinks {
-            var linksDict: [String: Any] = [:]
-            if let small = links.smallThumbnail { linksDict["smallThumbnail"] = small }
-            if let thumb = links.thumbnail { linksDict["thumbnail"] = thumb }
-            data["imageLinks"] = linksDict
+            data["imageLinks"] = imageLinksData(from: links)
         }
         
         if let identifiers = book.industryIdentifiers {
@@ -447,6 +455,13 @@ final class FirestoreService: LibraryService {
         return data
     }
     
+    private static func imageLinksData(from links: ImageLinks) -> [String: String] {
+        var data: [String: String] = [:]
+        if let small = links.smallThumbnail { data["smallThumbnail"] = small }
+        if let thumb = links.thumbnail { data["thumbnail"] = thumb }
+        return data
+    }
+
     /// Puan/yorum güncellemesinin payload'ı. `book` ekranda açık kalmış eski bir kopya
     /// olabileceği için ilerleme alanları bilerek dışarıda bırakılır.
     static func readMetaData(
