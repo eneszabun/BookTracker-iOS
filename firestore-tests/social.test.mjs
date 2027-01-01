@@ -136,8 +136,23 @@ test("paylaşımı kapatan kullanıcı kütüphane yayımlayamaz, hesabını bü
   await assertSucceeds(deleteDoc(doc(db("ayse"), "sharedLibraries/ayse")));
   await assertFails(setDoc(doc(db("ayse"), "sharedLibraries/ayse"), library));
 
-  const batch = writeBatch(db("ayse"));
-  for (const path of ["sharedLibraries/ayse", "profiles/ayse", "usernames/ayse"]) batch.delete(doc(db("ayse"), path));
-  await assertSucceeds(batch.commit());
+  const deleteAll = () => {
+    const batch = writeBatch(db("ayse"));
+    for (const path of ["sharedLibraries/ayse", "profiles/ayse", "usernames/ayse"]) batch.delete(doc(db("ayse"), path));
+    return batch.commit();
+  };
+  await assertSucceeds(deleteAll());
+  // Yanıtı kaybolan istek yeniden gönderilir
+  await assertSucceeds(deleteAll());
   await assertSucceeds(saveProfile("yeni", "ayse"));
+  await assertFails(deleteAll());
+});
+
+test("arkadaşlık silme isteği yinelenebilir, başkası ilişkinin varlığını yoklayamaz", async () => {
+  const remove = (uid) => deleteDoc(doc(db(uid), "friendships/ayse_mehmet"));
+  await befriend();
+  await assertFails(remove("zeynep"));
+  await assertSucceeds(remove("ayse"));
+  await assertSucceeds(remove("ayse"));
+  await assertFails(remove("zeynep"));
 });

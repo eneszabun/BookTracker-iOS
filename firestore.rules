@@ -56,10 +56,11 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid
         && getAfter(docPath('profiles', request.auth.uid)).data.username == username;
-      allow delete: if isSignedIn()
-        && resource.data.uid == request.auth.uid
-        && (!existsAfter(docPath('profiles', request.auth.uid))
-            || getAfter(docPath('profiles', request.auth.uid)).data.username != username);
+      // Yanıtı kaybolan silme yeniden gönderilir; ilk deneme kaydı sildiyse ikincisi reddedilmemeli
+      allow delete: if isSignedIn() && (resource == null
+        || (resource.data.uid == request.auth.uid
+          && (!existsAfter(docPath('profiles', request.auth.uid))
+              || getAfter(docPath('profiles', request.auth.uid)).data.username != username)));
     }
 
     match /friendships/{friendshipId} {
@@ -97,8 +98,10 @@ service cloud.firestore {
           && request.resource.data.blockedBy == request.auth.uid
           && changesOnly(['status', 'blockedBy']))
       );
-      allow delete: if isMember()
-        && (resource.data.status != 'blocked' || resource.data.blockedBy == request.auth.uid);
+      // Kayıt yokken yalnızca kimlikte adı geçenler silebilir; başkaları ilişkinin varlığını yoklayamaz
+      allow delete: if (resource == null && isSignedIn() && request.auth.uid in friendshipId.split('_'))
+        || (isMember()
+          && (resource.data.status != 'blocked' || resource.data.blockedBy == request.auth.uid));
     }
 
     match /sharedLibraries/{userId} {
