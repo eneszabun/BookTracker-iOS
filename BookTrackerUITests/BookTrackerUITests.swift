@@ -46,8 +46,10 @@ final class BookTrackerUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         _ = element.waitForExistence(timeout: 5)
         var attempts = 0
-        while !isComfortablyVisible(element), attempts < 14 {
-            app.swipeUp(velocity: .slow)
+        while !isComfortablyVisible(element), attempts < 24 {
+            // swipeUp küçük ekranda öğeyi atlayabiliyor; kısa ve ivmesiz sürükle
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)), withVelocity: .default, thenHoldForDuration: 0.1)
             attempts += 1
         }
         XCTAssertTrue(element.exists && element.isHittable, "\(element) erişilebilir değil", file: file, line: line)
