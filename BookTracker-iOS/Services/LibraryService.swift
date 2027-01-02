@@ -35,6 +35,7 @@ protocol LibraryService: AnyObject {
     func add(_ book: BookClass, to list: BookList, completion: @escaping (Result<Void, Error>) -> Void)
     func remove(_ bookId: String, from list: BookList, completion: @escaping (Result<Void, Error>) -> Void)
     func updatePageCount(for bookId: String, pageCount: Int, completion: @escaping (Result<Void, Error>) -> Void)
+    func updateCover(for bookId: String, in lists: [BookList], imageLinks: ImageLinks, completion: @escaping (Result<Void, Error>) -> Void)
     func updateReadMeta(for book: BookClass, rating: Int?, updateRating: Bool, review: String?, updateReview: Bool, completion: @escaping (Result<Void, Error>) -> Void)
     func deleteAllUserData(completion: @escaping (Result<Void, Error>) -> Void)
 

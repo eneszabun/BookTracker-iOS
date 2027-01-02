@@ -22,7 +22,7 @@ struct WelcomeView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background(Theme.hero.ignoresSafeArea())
+        .background(Theme.brand.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
     }
 

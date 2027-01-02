@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Kitap kapağı. Görsel yoksa ya da yüklenemezse başlıktan üretilen bir kapak gösterir.
+/// Kitap kapağı. Görsel yoksa ya da yüklenemezse başlıktan üretilen bir kapak gösterir;
+/// yüklenirken göstermez, yoksa kapak bulunamamış sanılır.
 struct BookCover: View {
     let book: BookClass
     var url: URL?
@@ -18,17 +19,44 @@ struct BookCover: View {
         GeneratedCover(title: book.title, author: book.authors.first ?? "", paletteIndex: book.paletteIndex(count: Theme.covers.count), width: width)
             .overlay {
                 if let url {
-                    AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.25))) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
-                        }
-                    }
+                    LoadedCover(url: url, thumbnailURL: book.displayImageURL).id(url)
                 }
             }
             .frame(width: width, height: height)
             .clipShape(RoundedRectangle(cornerRadius: width * 0.06, style: .continuous))
             .shadow(color: .black.opacity(0.18), radius: width * 0.05, y: width * 0.04)
             .accessibilityHidden(true)
+    }
+}
+
+private struct LoadedCover: View {
+    let url: URL
+    /// Büyük kapak inene kadar, listede zaten inmiş olan küçüğü gösterilir
+    let thumbnailURL: URL?
+
+    @State private var image: UIImage?
+    @State private var hasFailed = false
+
+    var body: some View {
+        let loader = CoverImageLoader.shared
+        ZStack {
+            if let shown = image ?? loader.cachedImage(for: url) ?? thumbnailURL.flatMap(loader.cachedImage) {
+                Image(uiImage: shown).resizable().scaledToFill().transition(.opacity)
+            } else if !hasFailed {
+                Theme.fill
+                ProgressView().controlSize(.small)
+            }
+        }
+        .onAppear {
+            guard image == nil else { return }
+            hasFailed = false
+            loader.load(url) { loaded in
+                withAnimation(.easeOut(duration: 0.25)) {
+                    image = loaded
+                    hasFailed = loaded == nil
+                }
+            }
+        }
     }
 }
 

@@ -4,6 +4,8 @@ import SwiftUI
 struct BookRow: View {
     let book: BookClass
     var status: ReadingStatus?
+    /// `userRating` arkadaşa aitse "Puanı"
+    var ratingOwner = "Puanın"
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -45,7 +47,7 @@ struct BookRow: View {
             layout {
                 if let status { StatusLabel(status: status) }
                 if let rating = book.displayRating, rating > 0 {
-                    RatingLabel(rating: rating, isWhole: book.userRating != nil)
+                    RatingLabel(rating: rating, owner: book.userRating != nil ? ratingOwner : nil)
                 }
                 if let year = book.publishedYear {
                     Text(String(year)).foregroundStyle(Theme.textSecondary)
@@ -62,17 +64,18 @@ struct BookRow: View {
 
 struct RatingLabel: View {
     let rating: Double
-    var isWhole = false
-    var suffix = ""
+    /// Kişisel puanın sahibi; yoksa değer kaynağın ortalamasıdır
+    var owner: String?
+    var averageSuffix = " ort."
 
     var body: some View {
-        let value = rating.formatted(.number.precision(.fractionLength(isWhole ? 0 : 1)).locale(Constants.locale))
+        let value = rating.formatted(.number.precision(.fractionLength(owner == nil ? 1 : 0)).locale(Constants.locale))
         HStack(spacing: 4) {
             Image(systemName: "star.fill").foregroundStyle(Theme.star)
-            Text(value + suffix).foregroundStyle(Theme.textSecondary)
+            Text(owner.map { "\($0) \(value)" } ?? value + averageSuffix).foregroundStyle(Theme.textSecondary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Puan \(value)")
+        .accessibilityLabel("\(owner ?? "Ortalama puan") \(value)")
     }
 }
 

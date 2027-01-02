@@ -83,6 +83,7 @@ Yeni kod yazarken **mutlaka** aşağıdaki mevcut kalıplara uy:
 - Yapı: `users/{uid}/{koleksiyon}` — koleksiyon adları `Constants.Firestore` altında (`books`, `wantToRead`, `currentlyReading`).
 - Doküman id'si olarak **`book.firestoreId`** kullanılır (id içindeki `/` karakteri `_` ile değiştirilir). Yeni CRUD eklerken bu güvenli id'yi kullan.
 - Model <-> sözlük dönüşümü elle yapılır: `bookData(from:)` (yazma) ve `book(from:)` (okuma) fonksiyonları `FirestoreService` içinde. Yeni alan eklerken **her iki fonksiyonu da** güncelle, ayrıca `BookClass.CodingKeys`'i unutma.
+- Arkadaşlık verisi `profiles`, `usernames`, `friendships`, `sharedLibraries` koleksiyonlarındadır (`FirestoreSocialService`). Not ve yorum gibi özel alanları `SharedBook`'a ekleme; arkadaşlar yalnızca oradakini görür. Alan değişince `firestore.rules` ve `firestore-tests` de güncellenir.
 - Tarihler Firestore'a `Timestamp` olarak yazılır/okunur.
 - Firestore erişimi öncesi `userDocument()` ile oturum kontrolü yapılır; oturum yoksa `domain == "Auth"` NSError döndürülür.
 
@@ -128,7 +129,7 @@ xcodebuild -workspace BookTracker-iOS.xcworkspace \
 ```
 
 - CI (`.github/workflows/build-ios.yml`) `main`/`develop` push ve PR'larında güvenlik kurallarını, birim + Firestore emülatör testlerini, Release derlemesini ve farklı cihaz/tema/yazı boyutlarında arayüz testlerini çalıştırır.
-- Arayüz testleri `-UITest` argümanıyla bellek içi servisleri kullanır (`Utilities/UITestSupport.swift`). Yeni servis metodu eklersen `InMemoryLibraryService`'i de güncelle.
+- Arayüz testleri `-UITest` argümanıyla bellek içi servisleri kullanır (`Utilities/UITestSupport.swift`). Yeni servis metodu eklersen `InMemoryLibraryService` / `InMemorySocialService`'i de güncelle.
 
 ---
 
@@ -143,7 +144,9 @@ xcodebuild -workspace BookTracker-iOS.xcworkspace \
 
 ## 7. Önemli Notlar ve Bilinen Tutarsızlıklar
 
-- **Arama kaynağı:** `SearchViewModel` önce Google Books'u dener; sonuç boş/hatalıysa Open Library'ye düşer. Hiçbir sonuç dile göre elenmez, tercih edilen dildekiler `prioritizedByPreferredLanguage` ile öne alınır.
+- **Arama kaynağı:** `SearchViewModel` önce Google Books'u dener; sonuç boş/hatalıysa Open Library'ye düşer. Google `langRestrict`i kesin uygulamaz; tercih edilen dilde 3'ten az eser gelirse o dilde başlık ve yazar ayrıca aranır. Diğer dillerdeki sonuçlar elenmez, `otherLanguageBooks` içinde düğmeyle açılır.
+- **Baskılar:** Aynı eserin baskıları `BookClass.mergingEditions` (`Models/BookEditions.swift`) ile tek sonuçta toplanır; `otherEditions` Firestore'a yazılmaz. Kapak seçimi kitabın bulunduğu her listede `imageLinks`'i değiştirir.
+- **Kapaklar:** `AsyncImage` yerine `CoverImageLoader` (disk önbelleği, yeniden deneme) kullanılır; Open Library kapakları 2-3 saniyede gelir. Temsili kapak yalnızca kapak yoksa ya da inmezse gösterilir. Seçim ekranı yalnızca inmiş kapakları sunar, `looksLikeCover` taranmış iç sayfaları eler.
 - **Sayfalama:** Yalnızca Open Library sonuçları sayfalıdır (`pageSize = 40`, `loadMoreIfNeeded()`).
 - **Open Library kimlikleri:** Arama sonucunun `id`'si baskıya (`/books/OL…M`) ait olabilir; detaylar `openLibraryWorkKey` üzerinden çekilir.
 

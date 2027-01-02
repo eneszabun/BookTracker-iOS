@@ -39,7 +39,7 @@ final class FirebaseAuthService: AuthService {
             return
         }
         guard let presenter = Self.topViewController else {
-            completion(.failure(Self.error("Giriş ekranı açılamadı. Lütfen tekrar deneyin.")))
+            completion(.failure(Self.error("Giriş ekranı açılamadı. Tekrar dene.")))
             return
         }
 
@@ -86,7 +86,7 @@ final class FirebaseAuthService: AuthService {
               let nonce = currentNonce,
               let tokenData = appleID.identityToken,
               let token = String(data: tokenData, encoding: .utf8) else {
-            throw Self.error("Apple giriş bilgileri doğrulanamadı. Lütfen tekrar deneyin.")
+            throw Self.error("Apple giriş bilgileri doğrulanamadı. Tekrar dene.")
         }
         currentNonce = nil
         return OAuthProvider.appleCredential(withIDToken: token, rawNonce: nonce, fullName: appleID.fullName)
@@ -165,13 +165,10 @@ final class FirebaseAuthService: AuthService {
                         completion(.success(()))
                         return
                     }
-                    // Apple, hesap silinirken uygulamaya verilen iznin de kaldırılmasını ister
-                    Auth.auth().revokeToken(withAuthorizationCode: appleAuthorizationCode) { error in
-                        if let error {
-                            completion(.failure(error))
-                        } else {
-                            completion(.success(()))
-                        }
+                    // Apple, hesap silinirken uygulamaya verilen iznin de kaldırılmasını ister. Firebase'de
+                    // Apple anahtarı tanımlı değilse bu başarısız olur; kullanıcının verisini silmesini engellemez.
+                    Auth.auth().revokeToken(withAuthorizationCode: appleAuthorizationCode) { _ in
+                        completion(.success(()))
                     }
                 }
             }

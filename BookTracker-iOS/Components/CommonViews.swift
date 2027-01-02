@@ -190,9 +190,11 @@ struct ErrorBanner: View {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.bold))
                     .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 32, height: 32)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
+            // Dokunma alanı büyürken simge yerinde, kart aynı yükseklikte kalsın
+            .padding(-6)
             .accessibilityLabel("Uyarıyı kapat")
         }
         .padding(14)

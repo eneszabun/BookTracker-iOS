@@ -42,6 +42,7 @@ final class ThemeContrastTests: XCTestCase {
         }
         pairs.append(("ikincil düğme", Theme.primary, Theme.fill))
         pairs.append(("birincil düğme", Theme.onPrimary, Theme.primary))
+        pairs.append(("takvimde seçili gün", .white, Theme.calendarSelection))
         pairs.append(("nane düğme", Theme.onMint, Theme.mint))
         for (index, palette) in Theme.covers.enumerated() {
             pairs.append(("kapak \(index)", .white, palette.base))
@@ -49,11 +50,12 @@ final class ThemeContrastTests: XCTestCase {
         for (index, hero) in Theme.heroColors.enumerated() {
             pairs.append(("öne çıkan kart \(index)", Theme.onHero, hero))
             pairs.append(("öne çıkan kart ikincil \(index)", Theme.onHeroSecondary, hero))
+            pairs.append(("öne çıkan karttaki düğme \(index)", Theme.mint, hero))
         }
         assertContrast(pairs, atLeast: 4.5)
     }
 
     func testIconsAreDistinguishable() {
-        assertContrast([("yıldız / kart", Theme.star, Theme.card), ("yıldız / zemin", Theme.star, Theme.background)], atLeast: 3)
+        assertContrast([("yıldız / kart", Theme.star, Theme.card), ("yıldız / zemin", Theme.star, Theme.background), ("takvim okları / kart", Theme.calendarSelection, Theme.card)], atLeast: 3)
     }
 }

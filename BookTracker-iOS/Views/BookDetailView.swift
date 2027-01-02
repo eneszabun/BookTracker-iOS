@@ -2,6 +2,8 @@ import SwiftUI
 
 struct BookDetailView: View {
     let book: BookClass
+    /// Arkadaşın kütüphanesinden açıldıysa onun durumu
+    let friend: FriendBook?
 
     @EnvironmentObject private var library: LibraryViewModel
     @StateObject private var detail: BookDetailViewModel
@@ -13,19 +15,30 @@ struct BookDetailView: View {
     @State private var pageCountText = ""
     @State private var listToRemoveFrom: BookList?
     @State private var isDescriptionExpanded = false
+    @State private var isPickingCover = false
+    /// Henüz listelerde olmayan kitap için seçilen kapak; kitap eklenince onunla kaydedilir
+    @State private var chosenCover: ImageLinks?
 
-    init(book: BookClass) {
+    init(book: BookClass, friend: FriendBook? = nil) {
         self.book = book
+        self.friend = friend
         _detail = StateObject(wrappedValue: BookDetailViewModel(book: book))
     }
 
-    private var stored: BookClass { library.storedVersion(of: book) }
+    private var stored: BookClass {
+        var version = library.storedVersion(of: book)
+        if status == nil, let chosenCover { version.imageLinks = chosenCover }
+        return version
+    }
     private var status: ReadingStatus? { library.status(of: book.id) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 header
+                if let friend {
+                    friendCard(friend).padding(.horizontal, Constants.UI.spacing)
+                }
                 actions
                     .padding(.horizontal, Constants.UI.spacing)
                 if status == .reading {
@@ -62,7 +75,13 @@ struct BookDetailView: View {
         .onAppear { detail.load() }
         .sheet(isPresented: $isAddingEntry) { ReadingEntrySheet(book: stored) }
         .sheet(isPresented: $isFinishing) { FinishBookSheet(book: stored) }
-        .sheet(isPresented: $isReviewing) { ReviewSheet(book: stored) }
+        .sheet(isPresented: $isReviewing) { ReviewSheet(book: stored, draft: library.unsavedReviews[book.id]) }
+        .sheet(isPresented: $isPickingCover) {
+            CoverPickerSheet(detail: detail, current: stored.displayImageURL, onSelect: setCover)
+        }
+        .onChange(of: detail.suggestedCover?.thumbnail) {
+            if stored.displayImageURL == nil, let cover = detail.suggestedCover { setCover(cover) }
+        }
         .alert("Kaç sayfa?", isPresented: $isEditingPageCount) {
             TextField("Sayfa sayısı", text: $pageCountText).keyboardType(.numberPad)
             Button("Kaydet") {
@@ -85,11 +104,19 @@ struct BookDetailView: View {
         }
     }
 
+    private func setCover(_ links: ImageLinks) {
+        if status == nil {
+            chosenCover = links
+        } else {
+            library.updateCover(for: stored, imageLinks: links)
+        }
+    }
+
     // MARK: - Üst bölüm
 
     private var header: some View {
         VStack(spacing: 18) {
-            BookCover(book: book, url: detail.coverURL, width: 168)
+            BookCover(book: stored, url: stored.largeImageURL ?? detail.coverURL, width: 168)
                 .padding(.top, 12)
             VStack(spacing: 6) {
                 Text(book.title)
@@ -111,7 +138,7 @@ struct BookDetailView: View {
                             .accessibilityIdentifier("detail-status")
                     }
                     if let rating = book.averageRating ?? book.ratingsAverage, rating > 0 {
-                        RatingLabel(rating: rating, suffix: " ortalama")
+                        RatingLabel(rating: rating, averageSuffix: " ortalama")
                             .font(.caption.weight(.semibold))
                     }
                 }
@@ -131,6 +158,24 @@ struct BookDetailView: View {
             .frame(height: 420)
             .padding(.top, -160)
         }
+    }
+
+    private func friendCard(_ friend: FriendBook) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(friend.friendName)
+                .font(.headline)
+                .foregroundStyle(Theme.textPrimary)
+            Text(friend.summary)
+                .font(.subheadline)
+                .foregroundStyle(Theme.textPrimary)
+            Text("Bu sayfadaki diğer durum, puan ve işlemler sana ait.")
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("friend-context")
     }
 
     // MARK: - İşlemler
@@ -170,6 +215,7 @@ struct BookDetailView: View {
 
     private var moreMenu: some View {
         Menu {
+            Button("Kapağı değiştir", systemImage: "photo.on.rectangle") { isPickingCover = true }
             if status == nil {
                 Button("Okudum", systemImage: "checkmark") { isFinishing = true }
             }
@@ -208,7 +254,7 @@ struct BookDetailView: View {
                         .foregroundStyle(Theme.textPrimary)
                         .accessibilityIdentifier("review-text")
                 }
-                Button(stored.userReview == nil ? "Yorum yaz" : "Yorumu düzenle", systemImage: "square.and.pencil") { isReviewing = true }
+                Button(reviewButtonTitle, systemImage: "square.and.pencil") { isReviewing = true }
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: 44)
                 if let date = stored.readDate {
@@ -221,17 +267,29 @@ struct BookDetailView: View {
         }
     }
 
+    private var reviewButtonTitle: String {
+        if library.unsavedReviews[book.id] != nil { return "Kaydedilmeyen yorumu aç" }
+        return stored.userReview == nil ? "Yorum yaz" : "Yorumu düzenle"
+    }
+
     // MARK: - Bilgiler
 
     private var descriptionSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // Düğmesi olmayan kısa metin büyük yazıda da kesilmez
+        let isCollapsible = detail.description.count > 220
+        return VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: "Kitap hakkında")
+            if let note = detail.descriptionLanguageNote {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
+            }
             Text(detail.description)
                 .font(.body)
                 .foregroundStyle(Theme.textPrimary)
                 .lineSpacing(3)
-                .lineLimit(isDescriptionExpanded ? nil : 5)
-            if detail.description.count > 220 {
+                .lineLimit(isCollapsible && !isDescriptionExpanded ? 5 : nil)
+            if isCollapsible {
                 Button(isDescriptionExpanded ? "Daha az göster" : "Devamını oku") {
                     withAnimation(.easeOut(duration: 0.2)) { isDescriptionExpanded.toggle() }
                 }
@@ -334,7 +392,7 @@ private struct ReadingLogSection: View {
             Button("Girişi sil", role: .destructive) { onDelete?(entry) }
             Button("Vazgeç", role: .cancel) {}
         } message: { entry in
-            Text("\(entry.pagesRead) sayfa ilerlemenden düşülür.")
+            Text("\(entry.pagesRead) sayfa ilerlemenden düşülür." + (entry.note?.isEmpty == false ? " Bu girişteki notun da silinir." : ""))
         }
     }
 
@@ -365,7 +423,7 @@ private struct ReadingLogSection: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(entry.pagesRead) sayfalık girişi sil")
+                .accessibilityLabel("\(entry.date.shortTurkishText) tarihli \(entry.pagesRead) sayfalık girişi sil")
             }
         }
     }

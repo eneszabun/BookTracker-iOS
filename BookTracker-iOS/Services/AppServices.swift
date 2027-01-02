@@ -4,6 +4,7 @@ import Foundation
 struct AppServices {
     let auth: AuthService
     let library: LibraryService
+    let social: SocialService
     let googleBooks: BookSearchService
     let openLibrary: BookDetailProviding
 
@@ -16,6 +17,7 @@ struct AppServices {
         return AppServices(
             auth: FirebaseAuthService(),
             library: FirestoreService(),
+            social: FirestoreSocialService(),
             googleBooks: GoogleBooksService(),
             openLibrary: OpenLibraryService()
         )

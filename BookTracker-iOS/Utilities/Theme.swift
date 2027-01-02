@@ -3,37 +3,45 @@ import SwiftUI
 /// Uygulama simgesinden türetilen renkler: koyu çam yeşili ve nane
 enum Theme {
     // MARK: - Yüzeyler
-    static let background = Color.dynamic(light: 0xF1F5F3, dark: 0x061413)
-    static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x0F2422)
+    static let background = Color.dynamic(light: 0xF1F5F3, dark: 0x0E1412)
+    static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x1B2522)
     /// Kart içindeki ikincil alanlar (ilerleme zemini, etiket)
-    static let fill = Color.dynamic(light: 0xE3EBE7, dark: 0x1C3532)
-    static let separator = Color.dynamic(light: 0xDCE5E1, dark: 0x1F3835)
+    static let fill = Color.dynamic(light: 0xE3EBE7, dark: 0x2C3935)
+    static let separator = Color.dynamic(light: 0xDCE5E1, dark: 0x33413C)
 
     // MARK: - Marka
-    static let primary = Color.dynamic(light: 0x0A5C50, dark: 0x5BE0B5)
-    static let onPrimary = Color.dynamic(light: 0xFFFFFF, dark: 0x04231E)
+    static let primary = Color.dynamic(light: 0x0A5C50, dark: 0x8AD9BF)
+    /// Takvimde seçili günün zemini; sistem üstüne hep beyaz yazar
+    static let calendarSelection = Color.dynamic(light: 0x0A5C50, dark: 0x2A8069)
+    static let onPrimary = Color.dynamic(light: 0xFFFFFF, dark: 0x06251E)
     /// Her iki görünümde de koyu kalan öne çıkan kart zemini
-    static let heroColors = [Color(hex: 0x0D5A4E), Color(hex: 0x03302C)]
+    static let heroColors = [Color.dynamic(light: 0x0D5A4E, dark: 0x1F4A42), Color.dynamic(light: 0x03302C, dark: 0x143530)]
     static let hero = LinearGradient(
         colors: heroColors,
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
+    /// Görünümden etkilenmeyen simge renkleri: giriş ekranı ve profil resimleri
+    static let brand = LinearGradient(
+        colors: [Color(hex: 0x0D5A4E), Color(hex: 0x03302C)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
     static let onHero = Color.white
     static let onHeroSecondary = Color(hex: 0xC4DDD5)
-    static let mint = Color(hex: 0x5BE0B5)
+    static let mint = Color.dynamic(light: 0x5BE0B5, dark: 0x8AD9BF)
     static let onMint = Color(hex: 0x04231E)
 
     // MARK: - Metin
-    static let textPrimary = Color.dynamic(light: 0x10211E, dark: 0xEAF3F0)
-    static let textSecondary = Color.dynamic(light: 0x52645F, dark: 0x9DB3AD)
+    static let textPrimary = Color.dynamic(light: 0x10211E, dark: 0xEEF3F1)
+    static let textSecondary = Color.dynamic(light: 0x52645F, dark: 0xAEBDB8)
 
     // MARK: - Durumlar
-    static let reading = Color.dynamic(light: 0xA65305, dark: 0xF7B15C)
-    static let wantToRead = Color.dynamic(light: 0x5148B8, dark: 0xB1ABFF)
+    static let reading = Color.dynamic(light: 0xA65305, dark: 0xF2B56B)
+    static let wantToRead = Color.dynamic(light: 0x5148B8, dark: 0xB9B4FF)
     static let read = primary
-    static let star = Color.dynamic(light: 0xB87400, dark: 0xFFC14D)
-    static let destructive = Color.dynamic(light: 0xB3261E, dark: 0xFF8A80)
+    static let star = Color.dynamic(light: 0xB87400, dark: 0xF7C35F)
+    static let destructive = Color.dynamic(light: 0xB3261E, dark: 0xFF9A91)
 
     /// Kapağı olmayan kitapların sırt renkleri (zemin, süs)
     static let covers: [(base: Color, accent: Color)] = [

@@ -32,7 +32,9 @@ final class BookTrackerUITests: XCTestCase {
     }
 
     private func assertVisible(_ element: XCUIElement, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) görünmedi. \(message)", file: file, line: line)
+        let isVisible = element.waitForExistence(timeout: 10)
+        if !isVisible { capture("hata-\(line)") }
+        XCTAssertTrue(isVisible, "\(element) görünmedi. \(message)", file: file, line: line)
     }
 
     /// Küçük ekranda veya büyük yazıda aşağıda kalan öğeye kaydırıp dokunur
@@ -164,6 +166,46 @@ final class BookTrackerUITests: XCTestCase {
         assertVisible(text(containing: "200 / 391"))
     }
 
+    func testCancellingWrittenNoteAsksFirst() {
+        launch()
+        element("add-entry").tap()
+        let note = app.descendants(matching: .any).matching(identifier: "note-field").firstMatch
+        assertVisible(note)
+        // Büyük yazıda not alanı Kaydet düğmesinin altında başlar
+        app.textFields["page-field"].swipeUp()
+        note.tap()
+        note.typeText("Unutma")
+        app.navigationBars.buttons["Vazgeç"].tap()
+        assertVisible(app.alerts.firstMatch)
+        capture("26-taslak-uyarisi")
+        app.alerts.buttons["Yazmaya devam et"].tap()
+        XCTAssertEqual(note.value as? String, "Unutma")
+
+        app.navigationBars.buttons["Vazgeç"].tap()
+        app.alerts.buttons["Sil"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+    }
+
+    func testRejectedReviewCanBeReopened() {
+        launch("-UITestFailWrites")
+        openTab("Kütüphane")
+        app.segmentedControls.buttons["Okundu"].tap()
+        assertVisible(element("book-f1"))
+        element("book-f1").tap()
+        scrollAndTap(app.buttons["Yorum yaz"])
+        let review = app.textViews["review-field"]
+        assertVisible(review)
+        review.typeText("Harika")
+        capture("27-yorum")
+        app.navigationBars.buttons["Kaydet"].tap()
+        assertVisible(element("error-banner"))
+        capture("28-yorum-kaydedilemedi")
+        app.buttons["Uyarıyı kapat"].tap()
+        scrollAndTap(app.buttons["Kaydedilmeyen yorumu aç"])
+        assertVisible(review)
+        XCTAssertEqual(review.value as? String, "Harika")
+    }
+
     func testFinishingBookThroughLastPageThenRateAndReview() {
         launch()
         element("add-entry").tap()
@@ -203,9 +245,11 @@ final class BookTrackerUITests: XCTestCase {
         assertVisible(element("detail-progress"))
         capture("15-detay-okunuyor")
 
-        scrollAndTap(app.buttons["27 sayfalık girişi sil"])
+        scrollAndTap(app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "27 sayfalık girişi sil")).firstMatch)
         let confirm = app.buttons["Girişi sil"].firstMatch
         assertVisible(confirm)
+        assertVisible(text(containing: "notun da silinir"))
+        capture("25-giris-silme")
         confirm.tap()
         assertVisible(text(containing: "115 / 391"))
     }
@@ -257,16 +301,48 @@ final class BookTrackerUITests: XCTestCase {
     func testSearchAddAndOpenDetail() {
         launch()
         search("sabahattin ali")
-        let add = app.buttons["add-s1"]
+        let add = app.buttons["add-s1b"]
         assertVisible(add)
         capture("17-arama-sonuclari")
         add.tap()
         XCTAssertTrue(add.waitForNonExistence(timeout: 5), "Eklenen kitabın düğmesi duruma dönmeli")
 
-        element("result-s1").tap()
+        element("result-s1b").tap()
         assertVisible(element("detail-title"))
         capture("18-detay-yeni")
         assertVisible(app.buttons["Okudum"], "Okunacak listesindeki kitap işlemleri görünmeli")
+    }
+
+    func testEditionsAreMergedAndCoverCanBeChanged() {
+        launch()
+        search("madonna")
+        // Kapağı olan baskı temsil eder; diğerleri ayrı satır olmaz
+        assertVisible(element("result-s1b"))
+        XCTAssertFalse(element("result-s1").exists)
+        XCTAssertFalse(element("result-s1c").exists)
+        XCTAssertFalse(element("result-s1en").exists)
+        element("result-s1b").tap()
+
+        assertVisible(element("detail-title"))
+        app.buttons["Okunacaklara ekle"].tap()
+        assertVisible(app.buttons["Okudum"])
+        element("more-menu").tap()
+        app.buttons["Kapağı değiştir"].tap()
+        assertVisible(element("cover-1"))
+        XCTAssertTrue(element("cover-0").isSelected)
+        capture("21-kapak-sec")
+        element("cover-1").tap()
+        XCTAssertTrue(element("cover-1").waitForNonExistence(timeout: 5))
+        element("more-menu").tap()
+        app.buttons["Kapağı değiştir"].tap()
+        assertVisible(element("cover-1"))
+        XCTAssertTrue(element("cover-1").isSelected, "Seçilen kapak kaydedilmeli")
+        app.buttons["Vazgeç"].tap()
+
+        app.navigationBars.buttons.firstMatch.tap()
+        scrollAndTap(element("show-other-languages"))
+        scrollTo(element("result-s1en"))
+        capture("22-diger-diller")
     }
 
     func testEmptyAndFailedSearch() {
@@ -305,7 +381,7 @@ final class BookTrackerUITests: XCTestCase {
         assertVisible(find)
         capture("21-bugun-bos")
         openTab("Kütüphane")
-        assertVisible(text(containing: "Okuduğun kitap yok"))
+        assertVisible(text(containing: "Şu an okuduğun kitap yok"))
         capture("22-kutuphane-bos")
         openTab("Bugün")
         scrollAndTap(find)
@@ -333,6 +409,78 @@ final class BookTrackerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Okumaya başla"].exists, "Başarısız işlem durumu değiştirmemeli")
     }
 
+    // MARK: - Arkadaşlar
+
+    func testAcceptRequestAndBrowseFriendLibrary() {
+        launch()
+        openTab("Arkadaşlar")
+        assertVisible(element("accept-mert"))
+        capture("30-arkadaslar")
+        scrollAndTap(element("accept-mert"))
+        assertVisible(element("friend-mert"), "Kabul edilen kişi arkadaşlara geçmeli")
+
+        scrollAndTap(element("friend-ayse"))
+        assertVisible(element("friend-book-w2"))
+        capture("31-arkadas-kutuphanesi")
+        app.segmentedControls.buttons["Okundu"].tap()
+        scrollAndTap(element("friend-book-f1"))
+        assertVisible(text(containing: "Kitap hakkında"), "Açıklama kaynaktan tamamlanmalı")
+        assertVisible(element("friend-context"), "Arkadaşın durumu kendi durumundan ayrılmalı")
+        capture("32-arkadas-kitabi")
+    }
+
+    func testAddFriendByUsername() {
+        launch()
+        openTab("Arkadaşlar")
+        element("add-friend").tap()
+        let field = element("friend-username")
+        assertVisible(field)
+        field.tap()
+        field.typeText("olmayan\n")
+        assertVisible(text(containing: "Bu kullanıcı adında biri yok"))
+        // İmleç metnin sonuna gelsin
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "elif\n")
+        let send = element("send-request")
+        assertVisible(send)
+        capture("33-arkadas-ekle")
+        scrollAndTap(send)
+        assertVisible(text(containing: "İstek gönderildi"))
+        app.buttons["Kapat"].tap()
+        scrollTo(element("cancel-elif"))
+    }
+
+    func testCreateProfileRejectsTakenUsername() {
+        launch("-UITestNoProfile")
+        openTab("Arkadaşlar")
+        scrollAndTap(app.buttons["Profil oluştur"])
+        let field = element("social-username")
+        assertVisible(field)
+        field.tap()
+        field.typeText("ayse")
+        element("save-social-profile").tap()
+        scrollTo(element("social-profile-error"))
+        capture("34-arkadas-profili")
+        field.tap()
+        field.typeText("42")
+        element("save-social-profile").tap()
+        assertVisible(text(containing: "@ayse42"))
+    }
+
+    func testRemovingFriendAsksFirst() {
+        launch()
+        openTab("Arkadaşlar")
+        scrollAndTap(element("friend-can"))
+        assertVisible(text(containing: "Kütüphane kapalı"))
+        element("friend-menu").tap()
+        app.buttons["Arkadaşlıktan çıkar"].tap()
+        let confirm = app.alerts.buttons["Çıkar"]
+        assertVisible(confirm)
+        confirm.tap()
+        assertVisible(element("friend-ayse"))
+        XCTAssertTrue(element("friend-can").waitForNonExistence(timeout: 5))
+    }
+
     // MARK: - Erişilebilirlik
 
     func testAccessibilityAudit() throws {
@@ -340,7 +488,7 @@ final class BookTrackerUITests: XCTestCase {
         let audits: XCUIAccessibilityAuditType = [.hitRegion, .sufficientElementDescription, .trait]
         // Karşıtlık ThemeContrastTests'te hesaplanır
         continueAfterFailure = true
-        for tab in ["Bugün", "Kütüphane", "Keşfet", "Profil"] {
+        for tab in ["Bugün", "Kütüphane", "Keşfet", "Arkadaşlar", "Profil"] {
             openTab(tab)
             _ = app.navigationBars.firstMatch.waitForExistence(timeout: 5)
             try app.performAccessibilityAudit(for: audits) { issue in

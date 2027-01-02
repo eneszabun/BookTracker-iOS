@@ -1,23 +1,121 @@
 rules_version = '2';
 
 // BookTracker-iOS Firestore güvenlik kuralları
-// Veri yapısı: users/{uid}/{koleksiyon}/{doküman}
-// Temel ilke: Her kullanıcı yalnızca kendi verisini okuyup yazabilir.
+//
+// users/{uid}/...          Kitap listeleri, notlar ve yorumlar: yalnızca sahibi
+// profiles/{uid}           Ad, kullanıcı adı, fotoğraf: oturum açmış herkes tek tek okur, listeleyemez
+// usernames/{ad}           Kullanıcı adının sahibi; benzersizliği sağlar
+// friendships/{uid1_uid2}  İstek, arkadaşlık ve engel; kimlikler sıralıdır, çift başına tek doküman
+// sharedLibraries/{uid}    Notsuz ve yorumsuz kütüphane özeti: sahibi ve kabul edilmiş arkadaşları
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // Kullanıcının kök dokümanı: yalnızca sahibi erişebilir
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function docPath(collection, id) {
+      return /databases/$(database)/documents/$(collection)/$(id);
+    }
+
     match /users/{userId} {
       allow read, write: if isOwner(userId);
 
-      // Kullanıcıya ait tüm alt koleksiyonlar (books, wantToRead, currentlyReading, ...)
       match /{collection}/{document=**} {
         allow read, write: if isOwner(userId);
       }
+    }
+
+    match /profiles/{userId} {
+      function isValidProfile(data) {
+        return data.keys().hasAll(['username', 'displayName', 'sharesLibrary'])
+          && data.keys().hasOnly(['username', 'displayName', 'sharesLibrary', 'photoURL'])
+          && data.username is string
+          && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 50
+          && data.sharesLibrary is bool
+          && (!('photoURL' in data)
+              || (data.photoURL is string && data.photoURL.size() <= 1000 && data.photoURL.matches('https://.*')));
+      }
+
+      allow get: if isSignedIn();
+      allow create, update: if isOwner(userId)
+        && isValidProfile(request.resource.data)
+        && getAfter(docPath('usernames', request.resource.data.username)).data.uid == userId;
+      allow delete: if isOwner(userId);
+    }
+
+    match /usernames/{username} {
+      allow get: if isSignedIn();
+      // Profili başka ad taşırken ad ayrılamaz; böylece kimse birden çok adı tutamaz
+      allow create: if isSignedIn()
+        && username.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(docPath('profiles', request.auth.uid)).data.username == username;
+      // Yanıtı kaybolan silme yeniden gönderilir; ilk deneme kaydı sildiyse ikincisi reddedilmemeli
+      allow delete: if isSignedIn() && (resource == null
+        || (resource.data.uid == request.auth.uid
+          && (!existsAfter(docPath('profiles', request.auth.uid))
+              || getAfter(docPath('profiles', request.auth.uid)).data.username != username)));
+    }
+
+    match /friendships/{friendshipId} {
+      function isMember() {
+        return isSignedIn() && request.auth.uid in resource.data.members;
+      }
+
+      function changesOnly(fields) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+      }
+
+      function isValidRequest(data) {
+        return data.keys().hasOnly(['members', 'requestedBy', 'status', 'createdAt'])
+          && data.members is list && data.members.size() == 2
+          && data.members[0] < data.members[1]
+          && friendshipId == data.members[0] + '_' + data.members[1]
+          && request.auth.uid in data.members
+          && data.requestedBy == request.auth.uid
+          && data.status == 'pending'
+          && data.createdAt == request.time
+          && exists(docPath('profiles', data.members[0]))
+          && exists(docPath('profiles', data.members[1]));
+      }
+
+      allow read: if isMember();
+      allow create: if isSignedIn() && isValidRequest(request.resource.data);
+      // İsteği yalnızca alan taraf kabul eder; iki taraf da engelleyebilir
+      allow update: if isMember() && (
+        (resource.data.status == 'pending'
+          && resource.data.requestedBy != request.auth.uid
+          && request.resource.data.status == 'accepted'
+          && changesOnly(['status']))
+        || (resource.data.status != 'blocked'
+          && request.resource.data.status == 'blocked'
+          && request.resource.data.blockedBy == request.auth.uid
+          && changesOnly(['status', 'blockedBy']))
+      );
+      // Kayıt yokken yalnızca kimlikte adı geçenler silebilir; başkaları ilişkinin varlığını yoklayamaz
+      allow delete: if (resource == null && isSignedIn() && request.auth.uid in friendshipId.split('_'))
+        || (isMember()
+          && (resource.data.status != 'blocked' || resource.data.blockedBy == request.auth.uid));
+    }
+
+    match /sharedLibraries/{userId} {
+      function isFriend() {
+        let me = request.auth.uid;
+        let id = me < userId ? me + '_' + userId : userId + '_' + me;
+        return get(docPath('friendships', id)).data.status == 'accepted';
+      }
+
+      allow get: if isOwner(userId) || (isSignedIn() && isFriend());
+      allow create, update: if isOwner(userId)
+        && get(docPath('profiles', userId)).data.sharesLibrary == true
+        && request.resource.data.keys().hasOnly(['reading', 'wantToRead', 'read', 'readCount', 'wantToReadCount']);
+      allow delete: if isOwner(userId);
     }
 
     // Yukarıda eşleşmeyen her yol varsayılan olarak reddedilir.

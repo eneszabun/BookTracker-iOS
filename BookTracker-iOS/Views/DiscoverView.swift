@@ -59,16 +59,33 @@ struct DiscoverView: View {
                 }
             }
             ForEach(visible) { book in
-                SearchResultRow(book: book, status: library.status(of: book.id)) {
-                    library.addToWantToRead(book)
+                let shown = library.savedEdition(of: book) ?? book
+                SearchResultRow(book: shown, status: library.status(of: shown.id)) {
+                    library.addToWantToRead(shown)
                 }
             }
-            if search.hasMoreResults {
+            if !search.otherLanguageBooks.isEmpty {
+                Button("Diğer dillerdeki sonuçları göster (\(search.otherLanguageBooks.count))", action: search.showOtherLanguages)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityIdentifier("show-other-languages")
+            }
+            if search.loadMoreFailed {
+                VStack(spacing: 4) {
+                    Text("Diğer sonuçlar yüklenemedi.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.textSecondary)
+                    Button("Tekrar dene", action: search.loadMoreIfNeeded)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                }
+                .frame(maxWidth: .infinity)
+            } else if search.hasMoreResults {
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 60)
                     .onAppear(perform: search.loadMoreIfNeeded)
                     // Sayfa değişince görünüm yenilensin ki onAppear yeniden tetiklensin
-                    .id(search.books.count)
+                    .id(search.currentOffset)
             }
         }
         .opacity(search.isLoading ? 0.5 : 1)

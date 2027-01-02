@@ -5,7 +5,6 @@ import XCTest
 /// Gerçek Firestore ve Auth emülatörüne karşı çalışır; güvenlik kuralları da etkindir.
 /// `FIRESTORE_EMULATOR_HOST` tanımlı değilse atlanır (CI'da her zaman tanımlıdır).
 final class FirestoreIntegrationTests: XCTestCase {
-    private static var isAuthEmulatorConfigured = false
     private let service = FirestoreService()
     private var observations: [BookList: LibraryObservation] = [:]
     private var latest: [BookList: Result<[BookClass], Error>] = [:]
@@ -16,10 +15,7 @@ final class FirestoreIntegrationTests: XCTestCase {
             ProcessInfo.processInfo.environment["FIRESTORE_EMULATOR_HOST"] != nil,
             "Firebase emülatörü çalışmıyor"
         )
-        if !Self.isAuthEmulatorConfigured {
-            Auth.auth().useEmulator(withHost: "127.0.0.1", port: 9099)
-            Self.isAuthEmulatorConfigured = true
-        }
+        AuthEmulator.configure()
         try? Auth.auth().signOut()
         let _: Void = try wait { done in
             Auth.auth().signInAnonymously { _, error in
@@ -123,6 +119,14 @@ final class FirestoreIntegrationTests: XCTestCase {
         waitForBooks(in: .currentlyReading, "Günlük boşalmalı") {
             $0.count == 1 && $0[0].readingEntries?.isEmpty ?? true && $0[0].currentPage ?? 0 == 0
         }
+    }
+
+    func testCoverUpdate() throws {
+        let book = makeBook(pageCount: 100)
+        let _: Void = try wait { service.add(book, to: .wantToRead, completion: $0) }
+        let links = ImageLinks(smallThumbnail: nil, thumbnail: "https://kapak.invalid/1.jpg")
+        let _: Void = try wait { service.updateCover(for: book.id, in: [.wantToRead], imageLinks: links, completion: $0) }
+        waitForBooks(in: .wantToRead, "Kapak kaydedilmeli") { $0.first?.imageLinks?.thumbnail == links.thumbnail }
     }
 
     func testPageCountUpdateAndRemoval() throws {

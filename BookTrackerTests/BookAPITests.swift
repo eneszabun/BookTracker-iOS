@@ -96,9 +96,15 @@ final class BookAPITests: XCTestCase {
     func testGoogleKeyErrorIsReportedWithoutRetry() {
         StubProtocol.responses[googlePath] = [(403, #"{"error": {"code": 403}}"#)]
         XCTAssertThrowsError(try wait { google.searchBooks(query: "a", completion: $0) } as [BookClass]) { error in
-            XCTAssertEqual(error.userFacingMessage, "Sunucudan yanıt alınamadı. Lütfen daha sonra tekrar deneyin.")
+            XCTAssertEqual(error.userFacingMessage, "Sunucudan yanıt alınamadı. Daha sonra tekrar dene.")
         }
         XCTAssertEqual(StubProtocol.requests.count, 1)
+    }
+
+    func testSingleBookBringsDescription() throws {
+        StubProtocol.responses[googlePath + "/abc"] = [(200, #"{"id": "abc", "volumeInfo": {"title": "Huzur", "description": "<p>Mümtaz</p>"}}"#)]
+        let book: BookClass = try wait { google.fetchBook(id: "abc", completion: $0) }
+        XCTAssertEqual(BookClass.cleanedDescription(book.description), "Mümtaz")
     }
 
     func testAuthorSearchExcludesCurrentBook() throws {
@@ -112,6 +118,29 @@ final class BookAPITests: XCTestCase {
                 .queryItems?.first { $0.name == "q" }?.value,
             "inauthor:\"Oğuz Atay\""
         )
+    }
+
+    func testLocalizedSearchLooksInTitleAndAuthor() throws {
+        StubProtocol.responses[googlePath] = [(200, #"{"items": [{"id": "a", "volumeInfo": {"title": "A"}}]}"#)]
+        let books: [BookClass] = try wait { google.searchBooks(query: "Veronica", inLanguage: "tr", completion: $0) }
+        let items = StubProtocol.requests.compactMap { URLComponents(url: $0.url!, resolvingAgainstBaseURL: false)?.queryItems }
+
+        XCTAssertEqual(books.count, 2)
+        XCTAssertEqual(Set(items.compactMap { $0.first { $0.name == "q" }?.value }), ["intitle:Veronika", "inauthor:\"Veronica\""])
+        XCTAssertTrue(items.allSatisfy { $0.contains(URLQueryItem(name: "langRestrict", value: "tr")) })
+        XCTAssertEqual(GoogleBooksService.turkishSpelling(of: "Victor C++ Suç Gece"), "Viktor C++ Suç Gece")
+    }
+
+    func testOpenLibraryUsesLanguageOfEdition() throws {
+        StubProtocol.responses["/search.json"] = [(200, """
+        {"numFound": 2, "docs": [
+          {"key": "/works/OL1W", "title": "Divergent", "language": ["heb", "tur"],
+            "editions": {"docs": [{"key": "/books/OL1M", "title": "Uyumsuz", "language": ["tur"]}]}},
+          {"key": "/works/OL2W", "title": "Four", "language": ["lit", "eng"], "editions": {"docs": [{"key": "/books/OL2M", "title": "Quatre"}]}}
+        ]}
+        """)]
+        let page: SearchResult = try wait { openLibrary.searchBooks(query: "veronica", offset: 0, limit: 40, completion: $0) }
+        XCTAssertEqual(page.books.map { $0.language }, ["tur", ""])
     }
 
     func testOpenLibrarySearchThenWorkDetails() throws {

@@ -189,10 +189,10 @@ private struct WeekCard: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
             }
+            .accessibilityElement(children: .combine)
             if stats.pagesThisWeek > 0 { chart }
         }
         .cardStyle()
-        .accessibilityElement(children: .combine)
     }
 
     private var streakText: String {
@@ -229,7 +229,13 @@ private struct WeekCard: View {
         }
         .frame(height: 120)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Günlere göre okunan sayfalar")
+        .accessibilityValue(
+            stats.lastSevenDays
+                .map { "\($0.date.formatted(.dateTime.weekday(.wide).locale(Constants.locale))) \($0.pages)" }
+                .joined(separator: ", ")
+        )
     }
 
     private static func dayName(_ date: Date) -> String {

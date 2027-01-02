@@ -10,7 +10,6 @@ struct Constants {
         static let defaultReadingGoal = 12
     }
 
-
     struct API {
         static let googleBooksBaseURL = "https://www.googleapis.com/books/v1"
 
@@ -34,6 +33,10 @@ struct Constants {
         static let booksCollection = "books"
         static let wantToReadCollection = "wantToRead"
         static let currentlyReadingCollection = "currentlyReading"
+        static let profilesCollection = "profiles"
+        static let usernamesCollection = "usernames"
+        static let friendshipsCollection = "friendships"
+        static let sharedLibrariesCollection = "sharedLibraries"
     }
     
     struct UI {

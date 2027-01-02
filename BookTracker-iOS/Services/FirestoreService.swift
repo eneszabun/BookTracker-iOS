@@ -18,7 +18,7 @@ enum FirestoreServiceError: LocalizedError {
 
 final class FirestoreService: LibraryService {
     /// Firestore ayarları yalnızca bir kez, ilk işlemden önce yapılandırılmalı
-    private static let configuredFirestore: Firestore = {
+    static let configuredFirestore: Firestore = {
         let firestore = Firestore.firestore()
         let settings = firestore.settings
         #if DEBUG
@@ -86,6 +86,17 @@ final class FirestoreService: LibraryService {
         let safeId = bookId.replacingOccurrences(of: "/", with: "_")
         guard let ref = reference(for: safeId, in: .currentlyReading, completion: completion) else { return }
         ref.updateData(["pageCount": pageCount]) { completion(Self.result(from: $0)) }
+    }
+
+    /// Kitap birden çok listedeyse kapağı hepsinde birlikte değişir
+    func updateCover(for bookId: String, in lists: [BookList], imageLinks: ImageLinks, completion: @escaping (Result<Void, Error>) -> Void) {
+        let safeId = bookId.replacingOccurrences(of: "/", with: "_")
+        let batch = db.batch()
+        for list in lists {
+            guard let ref = reference(for: safeId, in: list, completion: completion) else { return }
+            batch.updateData(["imageLinks": Self.imageLinksData(from: imageLinks)], forDocument: ref)
+        }
+        batch.commit { completion(Self.result(from: $0)) }
     }
 
     /// Hesap silinmeden önce kullanıcının tüm kitap kayıtlarını siler
@@ -305,13 +316,13 @@ final class FirestoreService: LibraryService {
         return finished
     }
 
-    private static let missingSessionError = NSError(
+    static let missingSessionError = NSError(
         domain: "Auth",
         code: -1,
         userInfo: [NSLocalizedDescriptionKey: "Kullanıcı oturumu yok"]
     )
 
-    private static func result(from error: Error?) -> Result<Void, Error> {
+    static func result(from error: Error?) -> Result<Void, Error> {
         if let error { return .failure(error) }
         return .success(())
     }
@@ -372,10 +383,7 @@ final class FirestoreService: LibraryService {
         }
         
         if let links = book.imageLinks {
-            var linksDict: [String: Any] = [:]
-            if let small = links.smallThumbnail { linksDict["smallThumbnail"] = small }
-            if let thumb = links.thumbnail { linksDict["thumbnail"] = thumb }
-            data["imageLinks"] = linksDict
+            data["imageLinks"] = imageLinksData(from: links)
         }
         
         if let identifiers = book.industryIdentifiers {
@@ -447,6 +455,13 @@ final class FirestoreService: LibraryService {
         return data
     }
     
+    private static func imageLinksData(from links: ImageLinks) -> [String: String] {
+        var data: [String: String] = [:]
+        if let small = links.smallThumbnail { data["smallThumbnail"] = small }
+        if let thumb = links.thumbnail { data["thumbnail"] = thumb }
+        return data
+    }
+
     /// Puan/yorum güncellemesinin payload'ı. `book` ekranda açık kalmış eski bir kopya
     /// olabileceği için ilerleme alanları bilerek dışarıda bırakılır.
     static func readMetaData(

@@ -10,15 +10,21 @@ extension Error {
             || (nsError.domain == ASAuthorizationError.errorDomain && nsError.code == ASAuthorizationError.canceled.rawValue)
     }
 
+    /// Firestore güvenlik kuralları isteği reddetti
+    var isPermissionDenied: Bool {
+        let nsError = self as NSError
+        return nsError.domain == "FIRFirestoreErrorDomain" && nsError.code == 7
+    }
+
     var userFacingMessage: String {
         if let urlError = self as? URLError {
             switch urlError.code {
             case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
-                return "İnternet bağlantısı yok. Lütfen bağlantınızı kontrol edip tekrar deneyin."
+                return "İnternet bağlantısı yok. Bağlantını kontrol edip tekrar dene."
             case .timedOut:
-                return "Bağlantı zaman aşımına uğradı. Lütfen tekrar deneyin."
+                return "Bağlantı zaman aşımına uğradı. Tekrar dene."
             case .cannotFindHost, .cannotConnectToHost:
-                return "Sunucuya bağlanılamadı. Daha sonra tekrar deneyin."
+                return "Sunucuya bağlanılamadı. Daha sonra tekrar dene."
             default:
                 break
             }
@@ -32,6 +38,14 @@ extension Error {
             return "Oturum hatası oluştu."
         }
         
+        if let socialError = self as? SocialServiceError, let message = socialError.errorDescription {
+            return message
+        }
+
+        if nsError.domain == ASAuthorizationError.errorDomain {
+            return "Apple ile giriş başlatılamadı. Ayarlar'da Apple hesabına giriş yaptığından emin ol. (Kod: A\(nsError.code))"
+        }
+
         if let serviceError = self as? FirestoreServiceError, let message = serviceError.errorDescription {
             return message
         }
@@ -39,33 +53,37 @@ extension Error {
         if nsError.domain == "FIRFirestoreErrorDomain" {
             switch nsError.code {
             case 4, 14: // deadlineExceeded, unavailable: transaction'lar çevrimdışıyken çalışmaz
-                return "Bu işlem için internet bağlantısı gerekiyor. Lütfen bağlantınızı kontrol edip tekrar deneyin."
+                return "Bu işlem için internet bağlantısı gerekiyor. Bağlantını kontrol edip tekrar dene."
             case 7, 16: // permissionDenied, unauthenticated
                 return "Verilerine erişilemedi. Çıkış yapıp yeniden giriş yapmayı dene."
             default:
-                return "Kaydedilemedi. Lütfen tekrar deneyin."
+                return "Kaydedilemedi. Tekrar dene."
             }
         }
 
         if nsError.domain == "FIRAuthErrorDomain" {
             switch nsError.code {
             case 17020: // networkError
-                return "İnternet bağlantısı yok. Lütfen bağlantınızı kontrol edip tekrar deneyin."
+                return "İnternet bağlantısı yok. Bağlantını kontrol edip tekrar dene."
             case 17005: // userDisabled
                 return "Bu hesap devre dışı bırakılmış."
             case 17024: // userMismatch
                 return "Farklı bir hesap seçtin. Oturum açtığın hesapla devam et."
+            case 17006: // operationNotAllowed: sağlayıcı Firebase konsolunda kapalı
+                return "Bu giriş yöntemi henüz açılmamış. Lütfen bize bildir. (Kod: 17006)"
+            case 17012: // accountExistsWithDifferentCredential
+                return "Bu e-postayla daha önce başka bir yöntemle giriş yapmışsın. O yöntemle devam et."
             default:
-                return "Giriş yapılamadı. Lütfen tekrar deneyin."
+                return "Giriş yapılamadı. Tekrar dene. (Kod: \(nsError.code))"
             }
         }
 
         if nsError.domain == "HTTPError" {
-            return "Sunucudan yanıt alınamadı. Lütfen daha sonra tekrar deneyin."
+            return "Sunucudan yanıt alınamadı. Daha sonra tekrar dene."
         }
         
         if nsError.domain == "DataError" {
-            return "Veri işlenemedi. Lütfen tekrar deneyin."
+            return "Veri işlenemedi. Tekrar dene."
         }
         
         if nsError.domain == "OpenLibrary" {
@@ -76,10 +94,10 @@ extension Error {
         }
         
         if self is DecodingError {
-            return "Veri işlenemedi. Lütfen tekrar deneyin."
+            return "Veri işlenemedi. Tekrar dene."
         }
 
         // Ham sistem mesajları İngilizce ve teknik olduğundan gösterilmez
-        return "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin."
+        return "Beklenmeyen bir hata oluştu. Tekrar dene."
     }
 }

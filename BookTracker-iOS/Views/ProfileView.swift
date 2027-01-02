@@ -5,6 +5,7 @@ struct ProfileView: View {
     @EnvironmentObject private var session: UserSessionManager
     @EnvironmentObject private var library: LibraryViewModel
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(Constants.Preferences.colorScheme) private var colorSchemeName = "system"
     @AppStorage(Constants.Preferences.readingGoal) private var goal = Constants.Preferences.defaultReadingGoal
     @State private var searchLanguage = LanguagePreferenceManager.shared.preferredLanguage2
@@ -80,7 +81,7 @@ struct ProfileView: View {
             Button("Hesabı sil", role: .destructive, action: session.deleteAccount)
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Bütün kitapların, notların ve puanların kalıcı olarak silinir. Devam etmek için yeniden giriş yapman istenir.")
+            Text("Bütün kitapların, notların, puanların ve arkadaşların kalıcı olarak silinir. Devam etmek için yeniden giriş yapman istenir.")
         }
     }
 
@@ -92,19 +93,11 @@ struct ProfileView: View {
     }
 
     private var accountRow: some View {
-        HStack(spacing: 14) {
-            AsyncImage(url: session.account?.photoURL) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                Text(initials)
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(Theme.onHero)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Theme.hero)
-            }
-            .frame(width: 60, height: 60)
-            .clipShape(Circle())
-            .accessibilityHidden(true)
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
+            Avatar(name: displayName, url: session.account?.photoURL, size: 60)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(displayName)
@@ -124,10 +117,6 @@ struct ProfileView: View {
     private var displayName: String {
         guard let name = session.account?.name, !name.isEmpty else { return "Okur" }
         return name
-    }
-
-    private var initials: String {
-        displayName.split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }.joined()
     }
 
     private var version: String {
@@ -155,8 +144,8 @@ private struct YearSummary: View {
             layout {
                 ring
                 VStack(alignment: .leading, spacing: 10) {
-                    figure("\(stats.totalBooks)", "toplam kitap")
-                    figure(stats.totalPages.formatted(.number.locale(Constants.locale)), "sayfa kaydettin")
+                    figure("\(stats.totalBooks)", "kitap (tüm zamanlar)")
+                    figure(stats.totalPages.formatted(.number.locale(Constants.locale)), "sayfa (tüm zamanlar)")
                     figure("\(stats.streak)", "günlük seri")
                 }
             }
