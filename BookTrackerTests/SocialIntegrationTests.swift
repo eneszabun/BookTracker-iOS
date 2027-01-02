@@ -40,9 +40,24 @@ final class SocialIntegrationTests: XCTestCase {
         }
     }
 
+    private func firstValue<T>(
+        of observe: (@escaping (Result<T, Error>) -> Void) -> LibraryObservation, where condition: @escaping (T) -> Bool
+    ) -> T? {
+        var value: T?
+        let arrived = expectation(description: "değer")
+        arrived.assertForOverFulfill = false
+        let observation = observe {
+            guard case .success(let new) = $0, condition(new) else { return }
+            value = new
+            arrived.fulfill()
+        }
+        wait(for: [arrived], timeout: 20)
+        return withExtendedLifetime(observation) { value }
+    }
+
     private func saveProfile(_ username: String, shares: Bool = true) throws {
         let _: Void = try wait {
-            service.saveProfile(username: username, displayName: "Deneme", photoURL: URL(string: "https://example.com/a.jpg"), sharesLibrary: shares, completion: $0)
+            service.saveProfile(username: username, displayName: "Deneme", photoURL: URL(string: "https://lh3.googleusercontent.com/a/b"), sharesLibrary: shares, completion: $0)
         }
     }
 
@@ -56,7 +71,14 @@ final class SocialIntegrationTests: XCTestCase {
             industryIdentifiers: nil, userRating: 5, userReview: "gizli", ratingsAverage: nil, firstPublishYear: nil,
             editionCount: nil, authorKey: nil
         )
-        let library = SharedLibrary(reading: [book], wantToRead: [], read: [])
+        var copies = (0..<180).map { index -> BookClass in
+            var copy = book
+            copy.title = "Kitap \(index)"
+            return copy
+        }
+        let _: Void = try wait { service.publish(SharedLibrary(reading: [book], wantToRead: [], read: copies), completion: $0) }
+        copies.removeLast(60)
+        let library = SharedLibrary(reading: [book], wantToRead: [], read: copies)
         let _: Void = try wait { service.publish(library, completion: $0) }
 
         let mert = try signIn("mert", creating: true)
@@ -92,7 +114,18 @@ final class SocialIntegrationTests: XCTestCase {
         let shared: SharedLibrary? = try wait { service.fetchLibrary(of: ayse, completion: $0) }
         XCTAssertEqual(shared, library)
 
+        // Birlikte okuma: davet, kabul, ilerleme, not
+        let _: Void = try wait { service.startBuddyRead(with: ayse, book: SharedBook(book), percent: 10, completion: $0) }
         try signIn("ayse")
+        let read = try XCTUnwrap(firstValue(of: service.observeBuddyReads) { !$0.isEmpty }?.first)
+        XCTAssertEqual(read.progress, [mert: 10])
+        let _: Void = try wait { service.acceptBuddyRead(read, percent: 40, completion: $0) }
+        let _: Void = try wait { service.addBuddyNote("not", percent: 40, to: read, completion: $0) }
+        let notes = try XCTUnwrap(firstValue(of: { self.service.observeBuddyNotes(of: read, onChange: $0) }) { !$0.isEmpty })
+        XCTAssertEqual(notes.map(\.percent), [40])
+        let _: Void = try wait { service.report(mert, profile: nil, reason: .other, completion: $0) }
+        let _: Void = try wait { service.report(mert, profile: nil, reason: .other, completion: $0) }
+
         let _: Void = try wait { service.block(friendship, completion: $0) }
         try signIn("mert")
         XCTAssertThrowsError(try wait { service.sendRequest(to: ayse, completion: $0) } as Void)

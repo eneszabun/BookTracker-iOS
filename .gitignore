@@ -6,14 +6,10 @@ build/
 *.perspectivev3
 *.xcworkspace/xcuserdata/
 DerivedData/
-*.xcworkspace/
-
-# Pods
-Pods/
-Podfile.lock
-
-# CocoaPods
-*.podspec.json
+*.xcworkspace/*
+# Paket sürümleri her kurulumda aynı kalsın
+!BookTracker-iOS.xcodeproj/project.xcworkspace/
+!BookTracker-iOS.xcodeproj/project.xcworkspace/xcshareddata/
 
 # IDE
 .vscode/
@@ -62,3 +58,6 @@ skills-lock.json
 firestore-tests/node_modules/
 firebase-debug.log
 firestore-debug.log
+
+# Kişisel Xcode durumu
+xcuserdata/

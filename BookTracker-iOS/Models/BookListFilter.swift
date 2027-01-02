@@ -4,6 +4,7 @@ enum BookSortOption: String, CaseIterable, Identifiable {
     case relevance = "Önerilen"
     case newest = "Yeni yayınlar"
     case oldest = "Eski yayınlar"
+    case recentlyAdded = "Son eklenen"
     case titleAZ = "Başlık (A–Z)"
     case ratingHigh = "En yüksek puan"
 
@@ -34,15 +35,17 @@ struct BookListFilter: Equatable {
     var year: BookYearFilter = .all
     var author: String?
     var category: String?
+    var tag: String?
 
     var isFiltering: Bool {
-        year != .all || author != nil || category != nil
+        year != .all || author != nil || category != nil || tag != nil
     }
 
     mutating func clearFilters() {
         year = .all
         author = nil
         category = nil
+        tag = nil
     }
 
     func apply(to books: [BookClass], searchText: String = "", now: Date = Date()) -> [BookClass] {
@@ -54,6 +57,7 @@ struct BookListFilter: Equatable {
             }
             if let author, !book.authors.contains(where: { Self.matches($0, author) }) { return false }
             if let category, !(book.categories ?? []).contains(where: { Self.matches($0, category) }) { return false }
+            if let tag, !(book.tags ?? []).contains(where: { Self.matches($0, tag) }) { return false }
             return Self.matchesSearch(book, searchText: searchText)
         }
         return sorted(filtered)
@@ -67,6 +71,8 @@ struct BookListFilter: Equatable {
             return books.sorted { Self.isOrdered($0, $1, by: >) }
         case .oldest:
             return books.sorted { Self.isOrdered($0, $1, by: <) }
+        case .recentlyAdded:
+            return books.sorted { ($0.addedDate ?? .distantPast) > ($1.addedDate ?? .distantPast) }
         case .titleAZ:
             return books.sorted(by: Self.isTitleOrdered)
         case .ratingHigh:
@@ -87,7 +93,7 @@ struct BookListFilter: Equatable {
         }
     }
 
-    private static func isTitleOrdered(_ lhs: BookClass, _ rhs: BookClass) -> Bool {
+    static func isTitleOrdered(_ lhs: BookClass, _ rhs: BookClass) -> Bool {
         lhs.title.compare(rhs.title, options: .caseInsensitive, range: nil, locale: turkish) == .orderedAscending
     }
 
@@ -107,7 +113,7 @@ struct BookListFilter: Equatable {
     private static func matchesSearch(_ book: BookClass, searchText: String) -> Bool {
         let tokens = normalized(searchText).split(whereSeparator: { $0.isWhitespace })
         guard !tokens.isEmpty else { return true }
-        let haystack = normalized(([book.title] + book.authors).joined(separator: " "))
+        let haystack = normalized(([book.title] + book.authors + (book.tags ?? [])).joined(separator: " "))
         return tokens.allSatisfy { haystack.contains($0) }
     }
 

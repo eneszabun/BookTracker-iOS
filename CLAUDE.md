@@ -12,10 +12,11 @@ Bu dosya, Claude Code (ve diğer yapay zeka asistanları) için proje rehberidir
 
 - **Kimlik doğrulama:** Google veya Apple ile oturum açan kullanıcıya bağlı veriler.
 - **Kitap arama:** Harici kitap API'leri üzerinden arama; kapak, yazar, açıklama, rating gösterimi.
-- **Koleksiyonlar:** Kullanıcı bazlı üç liste:
+- **Koleksiyonlar:** Kullanıcı bazlı dört liste:
   - **Okundu** (`read` / `books`)
   - **Okunacak** (`wantToRead`)
   - **Şu an okunuyor** (`currentlyReading`)
+  - **Yarım** (`abandoned`)
 - **Okuma takibi:** Sayfa ilerlemesi, okuma günlüğü (`ReadingEntry`), okuma tarihi, kullanıcı puanı ve incelemesi.
 - **Detay ekranı:** Büyük kapak, kısaltılabilen açıklama ("daha fazla/az göster"), durum ikonları.
 - **Tema:** Light/dark uyumlu ortak renk ve tipografi sistemi.
@@ -30,15 +31,14 @@ Bu dosya, Claude Code (ve diğer yapay zeka asistanları) için proje rehberidir
 | UI | SwiftUI |
 | Minimum iOS | 17.6 |
 | Mimari | MVVM (Model - ViewModel - View) |
-| Bağımlılık yönetimi | **CocoaPods** (SPM değil) |
+| Bağımlılık yönetimi | **Swift Package Manager** |
 | Kimlik | Firebase Auth + GoogleSignIn |
 | Veritabanı | Firebase Firestore |
-| Depolama | Firebase Storage |
 | Kitap verisi | Open Library API (aktif ana kaynak) + Google Books API |
 | CI | GitHub Actions (`.github/workflows/build-ios.yml`) |
 | LSP (VSCode) | sourcekit-lsp |
 
-Podfile bağımlılıkları: `Firebase/Core`, `Firebase/Auth`, `Firebase/Firestore`, `Firebase/Storage`, `GoogleSignIn` (`use_frameworks! :linkage => :static`).
+Paketler: `FirebaseAuth`, `FirebaseFirestore`, `FirebaseCrashlytics`, `FirebaseAnalyticsCore`, `GoogleSignIn`. `Package.resolved` git'tedir.
 
 ---
 
@@ -47,13 +47,15 @@ Podfile bağımlılıkları: `Firebase/Core`, `Firebase/Auth`, `Firebase/Firesto
 ```
 BookTracker-iOS/
 ├── App/            # @main ve Firebase kurulumu
-├── Managers/       # UserSessionManager (oturum), LanguagePreferenceManager
+├── Managers/       # UserSessionManager (oturum, misafir), AppRouter (bağlantılar), ReminderManager, LanguagePreferenceManager
 ├── Models/         # BookClass, BookListFilter, ReadingStats, ReadingEntryInput
 ├── Services/       # AppServices (kurulum noktası), protokoller ve gerçek servisler
 ├── ViewModels/     # LibraryViewModel (ortak), SearchViewModel, BookDetailViewModel
 ├── Views/          # RootView, MainTabView, Today/Library/Discover/Profile, BookDetail, ReadingSheets, Welcome
 ├── Components/     # BookCover, BookRow/BookTile/BookShelf, BookFilterMenu, CommonViews
 └── Utilities/      # Theme, Constants, Extensions, DateFormatting, UITestSupport (yalnızca DEBUG)
+BookTrackerWidget/      # Ana ekran widget'ı; uygulamanın bıraktığı WidgetSnapshot'ı okur
+hosting/                # Gizlilik, destek ve davet sayfaları (Firebase Hosting)
 BookTrackerTests/       # Birim + Firestore emülatör testleri
 BookTrackerUITests/     # Simülatör arayüz testleri
 firestore-tests/        # Güvenlik kuralı testleri (Node)
@@ -69,7 +71,7 @@ Yeni kod yazarken **mutlaka** aşağıdaki mevcut kalıplara uy:
 
 ### 4.1 MVVM
 - **View'lar** yalnızca UI + ViewModel'e bağlanır. İş mantığı ve ağ çağrısı View içinde olmaz.
-- **ViewModel'ler** `ObservableObject` olur, durumu `@Published` ile yayınlar. Örn. `LibraryViewModel`: üç listenin tek kaynağıdır, `MainTabView` oluşturur ve `environmentObject` ile paylaşır; ekranlar kendi kopyasını yaratmaz.
+- **ViewModel'ler** `ObservableObject` olur, durumu `@Published` ile yayınlar. Örn. `LibraryViewModel`: dört listenin tek kaynağıdır, `MainTabView` oluşturur ve `environmentObject` ile paylaşır; ekranlar kendi kopyasını yaratmaz.
 - **Service'ler** ağ/DB erişimini kapsüller; ViewModel'ler service'leri protokol üzerinden (`AppServices.shared`) çağırır.
 
 ### 4.2 Asenkron ve Hata Yönetimi
@@ -80,10 +82,10 @@ Yeni kod yazarken **mutlaka** aşağıdaki mevcut kalıplara uy:
 - ViewModel'de iki ayrı hata kanalı var: `errorMessage` (yükleme hataları, boş durum) ve `actionErrorMessage` (ekle/çıkar gibi aksiyon hataları). Bu ayrımı koru.
 
 ### 4.3 Firestore
-- Yapı: `users/{uid}/{koleksiyon}` — koleksiyon adları `Constants.Firestore` altında (`books`, `wantToRead`, `currentlyReading`).
+- Yapı: `users/{uid}/{koleksiyon}` — koleksiyon adları `Constants.Firestore` altında (`books`, `wantToRead`, `currentlyReading`, `abandoned`).
 - Doküman id'si olarak **`book.firestoreId`** kullanılır (id içindeki `/` karakteri `_` ile değiştirilir). Yeni CRUD eklerken bu güvenli id'yi kullan.
-- Model <-> sözlük dönüşümü elle yapılır: `bookData(from:)` (yazma) ve `book(from:)` (okuma) fonksiyonları `FirestoreService` içinde. Yeni alan eklerken **her iki fonksiyonu da** güncelle, ayrıca `BookClass.CodingKeys`'i unutma.
-- Arkadaşlık verisi `profiles`, `usernames`, `friendships`, `sharedLibraries` koleksiyonlarındadır (`FirestoreSocialService`). Not ve yorum gibi özel alanları `SharedBook`'a ekleme; arkadaşlar yalnızca oradakini görür. Alan değişince `firestore.rules` ve `firestore-tests` de güncellenir.
+- Model <-> sözlük dönüşümü elle yapılır: `bookData(from:)` (yazma) ve `book(from:)` (okuma) fonksiyonları `FirestoreService` içinde. Yeni alan eklerken **her iki fonksiyonu da** güncelle, ayrıca `BookClass.CodingKeys`'i ve `firestore.rules` içindeki `isValidBook` alan listesini unutma; listede olmayan alan yazılırsa kayıt reddedilir.
+- Arkadaşlık verisi `profiles`, `usernames`, `friendships`, `sharedLibraries`, `buddyReads`, `reports` koleksiyonlarındadır (`FirestoreSocialService`). Not ve yorum gibi özel alanları `SharedBook`'a ekleme; arkadaşlar yalnızca oradakini görür. Alan değişince `firestore.rules` ve `firestore-tests` de güncellenir.
 - Tarihler Firestore'a `Timestamp` olarak yazılır/okunur.
 - Firestore erişimi öncesi `userDocument()` ile oturum kontrolü yapılır; oturum yoksa `domain == "Auth"` NSError döndürülür.
 
@@ -107,20 +109,16 @@ Yeni kod yazarken **mutlaka** aşağıdaki mevcut kalıplara uy:
 
 ## 5. Kurulum, Build ve Çalıştırma
 
-> Bağımlılıklar CocoaPods ile yönetilir. **Her zaman `.xcworkspace` dosyasını aç**, `.xcodeproj`'i değil.
+> `BookTracker-iOS.xcodeproj` açılır; paketler kendiliğinden iner.
 
 ```bash
-# Bağımlılıkları kur
-pod install
-
-# Xcode workspace'i aç
-open BookTracker-iOS.xcworkspace
+open BookTracker-iOS.xcodeproj
 ```
 
 Komut satırından build (CI ile aynı):
 
 ```bash
-xcodebuild -workspace BookTracker-iOS.xcworkspace \
+xcodebuild -project BookTracker-iOS.xcodeproj \
   -scheme BookTracker-iOS \
   -configuration Release \
   -derivedDataPath build \
@@ -138,7 +136,8 @@ xcodebuild -workspace BookTracker-iOS.xcworkspace \
 - `GoogleService-Info.plist` ve tüm `*.plist` **`.gitignore`'dadır** — commit edilmez. Firebase kurulumu için bu dosya lokal olarak gereklidir.
 - `.env` / `.env.local` git'e girmez.
 - Google Books anahtarı `Secrets.xcconfig` → Info.plist (`GoogleBooksAPIKey`) yoluyla okunur. Sırları asla kaynak koda gömme.
-- `Pods/`, `Podfile.lock`, `DerivedData/`, `build/` git'e girmez.
+- `DerivedData/`, `build/` git'e girmez.
+- Kullanım istatistiği varsayılan olarak kapalıdır; `Telemetry` olaylarına kitap adı, not ya da arama metni eklenmez.
 
 ---
 
@@ -163,8 +162,8 @@ Güncel liste için `README.md`'deki "Yol Haritası / TODO" bölümüne bak.
 - [ ] MVVM sınırlarını koru (View'da iş mantığı yok).
 - [ ] Service'lerde `Result` + completion kalıbı; ViewModel'de `DispatchQueue.main.async` ve `[weak self]`.
 - [ ] Hata mesajları `userFacingMessage` üzerinden, Türkçe.
-- [ ] `BookClass`'a alan eklersen: `CodingKeys` + `bookData(from:)` + `book(from:)` üçünü de güncelle.
+- [ ] `BookClass`'a alan eklersen: `CodingKeys` + `bookData(from:)` + `book(from:)` + `firestore.rules` dördünü de güncelle.
 - [ ] Renk için `Theme`, sabitler için `Constants`.
 - [ ] Firestore dokümanlarında `firestoreId` kullan.
-- [ ] Sır gömme; `.xcworkspace` üzerinden build al.
+- [ ] Sır gömme.
 - [ ] Kullanıcıya görünen metin ve yorumlar Türkçe.

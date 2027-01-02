@@ -34,6 +34,9 @@ final class SocialViewModel: ObservableObject {
     @Published private(set) var incoming: [Person] = []
     @Published private(set) var outgoing: [Person] = []
     @Published private(set) var blocked: [Person] = []
+    @Published private(set) var buddyReads: [BuddyRead] = []
+    /// Kütüphane özeti sunucuya gönderilemedi; kendiliğinden yeniden denenir
+    @Published private(set) var publishFailed = false
     @Published private(set) var isSavingProfile = false
     @Published private(set) var searchState: SearchState = .idle
     @Published var errorMessage: String?
@@ -50,12 +53,18 @@ final class SocialViewModel: ObservableObject {
     private var library: SharedLibrary?
     private var publishedLibrary: SharedLibrary?
     private var pendingPublish: DispatchWorkItem?
+    private var publishAttempts = 0
+    private let retryDelay: TimeInterval
+    private var allBuddyReads: [BuddyRead] = []
+    private var ownBooks: [BookClass] = []
+    private var sentProgress: [String: Int] = [:]
     private var searchToken = UUID()
     private var searchedText: String?
 
-    init(service: SocialService = AppServices.shared.social, publishDelay: TimeInterval = 1.5) {
+    init(service: SocialService = AppServices.shared.social, publishDelay: TimeInterval = 1.5, retryDelay: TimeInterval = 10) {
         self.service = service
         self.publishDelay = publishDelay
+        self.retryDelay = retryDelay
     }
 
     // MARK: - Yükleme
@@ -78,6 +87,14 @@ final class SocialViewModel: ObservableObject {
             },
             service.observeFriendships { [weak self] result in
                 DispatchQueue.main.async { self?.receiveFriendships(result) }
+            },
+            service.observeBuddyReads { [weak self] result in
+                // Arkadaş listesi bu bölüm olmadan da kullanılabilir
+                guard case .success(let reads) = result else { return }
+                DispatchQueue.main.async {
+                    self?.allBuddyReads = reads
+                    self?.refreshBuddyReads()
+                }
             }
         ]
     }
@@ -145,6 +162,7 @@ final class SocialViewModel: ObservableObject {
         incoming = people { $0.status == .pending && $0.requestedBy != me }
         outgoing = people { $0.status == .pending && $0.requestedBy == me }
         blocked = people { $0.status == .blocked && $0.blockedBy == me }
+        refreshBuddyReads()
     }
 
     // MARK: - Profil
@@ -160,6 +178,12 @@ final class SocialViewModel: ObservableObject {
         }
         guard !displayName.isEmpty else {
             profileErrorMessage = "Arkadaşlarının göreceği adı yaz."
+            completion(false)
+            return
+        }
+
+        guard Username.isAllowedName(username), Username.isAllowedName(displayName) else {
+            profileErrorMessage = SocialServiceError.forbiddenName.userFacingMessage
             completion(false)
             return
         }
@@ -190,6 +214,7 @@ final class SocialViewModel: ObservableObject {
         case .accepted: return .friend
         case .pending: return friendship.requestedBy == me ? .requested : .incoming
         case .blocked: return friendship.blockedBy == me ? .blocked : .none
+        case .declined: return .none
         }
     }
 
@@ -238,6 +263,7 @@ final class SocialViewModel: ObservableObject {
             return
         }
         service.sendRequest(to: uid) { [weak self] result in
+            if case .success = result { Telemetry.log(.friendRequestSent) }
             self?.reportFailure(of: result.mapError { $0.isPermissionDenied ? SocialServiceError.requestRejected : $0 })
         }
     }
@@ -247,14 +273,33 @@ final class SocialViewModel: ObservableObject {
         service.accept(person.friendship) { [weak self] in self?.reportFailure(of: $0) }
     }
 
+    func decline(_ person: Person) {
+        actionErrorMessage = nil
+        service.decline(person.friendship) { [weak self] in self?.reportFailure(of: $0) }
+    }
+
+    func report(_ uid: String, profile: UserProfile?, reason: Friendship.ReportReason, completion: @escaping (Bool) -> Void) {
+        actionErrorMessage = nil
+        service.report(uid, profile: profile, reason: reason) { [weak self] result in
+            self?.reportFailure(of: result)
+            DispatchQueue.main.async {
+                if case .success = result { completion(true) } else { completion(false) }
+            }
+        }
+    }
+
     func remove(_ person: Person) {
         actionErrorMessage = nil
-        service.remove(person.friendship) { [weak self] in self?.reportFailure(of: $0) }
+        endBuddyReads(with: person) { [weak self] in
+            self?.service.remove(person.friendship) { self?.reportFailure(of: $0) }
+        }
     }
 
     func block(_ person: Person) {
         actionErrorMessage = nil
-        service.block(person.friendship) { [weak self] in self?.reportFailure(of: $0) }
+        endBuddyReads(with: person) { [weak self] in
+            self?.service.block(person.friendship) { self?.reportFailure(of: $0) }
+        }
     }
 
     private func reportFailure(of result: Result<Void, Error>) {
@@ -282,9 +327,119 @@ final class SocialViewModel: ObservableObject {
         guard profile?.sharesLibrary == true else { return }
         publishedLibrary = library
         service.publish(library) { [weak self] result in
-            guard case .failure = result else { return }
-            // Kullanıcının başlattığı bir işlem değil; sonraki değişiklikte yeniden denenir
-            DispatchQueue.main.async { self?.publishedLibrary = nil }
+            DispatchQueue.main.async { self?.didPublish(result) }
+        }
+    }
+
+    private func didPublish(_ result: Result<Void, Error>) {
+        if case .success = result {
+            publishAttempts = 0
+            publishFailed = false
+            return
+        }
+        publishedLibrary = nil
+        publishFailed = true
+        publishAttempts += 1
+        // 10 sn, 20 sn, 40 sn… en çok 10 dakika
+        let delay = min(retryDelay * pow(2, Double(publishAttempts - 1)), 600)
+        pendingPublish?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.schedulePublish() }
+        pendingPublish = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    func retryPublish() {
+        publishAttempts = 0
+        schedulePublish()
+    }
+
+    // MARK: - Birlikte okuma
+
+    var currentUserId: String { service.currentUserId ?? "" }
+
+    func friend(in read: BuddyRead) -> Person? {
+        read.friend(of: currentUserId).flatMap { uid in friends.first { $0.uid == uid } }
+    }
+
+    func buddyRead(for book: BookClass) -> BuddyRead? {
+        buddyReads.first { $0.book.id == book.id || $0.book.book.isSameWork(as: book) }
+    }
+
+    /// Arkadaşlığı bitmiş kişilerle olan kayıtlar gösterilmez
+    private func refreshBuddyReads() {
+        buddyReads = allBuddyReads.filter { friend(in: $0) != nil }
+        syncBuddyProgress()
+    }
+
+    func startBuddyRead(_ book: BookClass, with person: Person, completion: @escaping (Bool) -> Void) {
+        guard let percent = book.buddyPercent else {
+            actionErrorMessage = "Birlikte okumak için önce kitabın sayfa sayısını ekle."
+            completion(false)
+            return
+        }
+        actionErrorMessage = nil
+        service.startBuddyRead(with: person.uid, book: SharedBook(book), percent: percent, completion: handler(completion))
+    }
+
+    func acceptBuddyRead(_ read: BuddyRead) {
+        actionErrorMessage = nil
+        service.acceptBuddyRead(read, percent: ownPercent(in: read) ?? 0) { [weak self] in self?.reportFailure(of: $0) }
+    }
+
+    func endBuddyRead(_ read: BuddyRead) {
+        actionErrorMessage = nil
+        service.endBuddyRead(read) { [weak self] in self?.reportFailure(of: $0) }
+    }
+
+    /// Notlar yalnızca arkadaşlık sürerken silinebilir; silinemese de arkadaşlık yine sonlandırılır
+    private func endBuddyReads(with person: Person, then next: @escaping () -> Void) {
+        let group = DispatchGroup()
+        for read in allBuddyReads where read.members.contains(person.uid) {
+            group.enter()
+            service.endBuddyRead(read) { _ in group.leave() }
+        }
+        group.notify(queue: .main, execute: next)
+    }
+
+    func observeNotes(of read: BuddyRead, onChange: @escaping (Result<[BuddyRead.Note], Error>) -> Void) -> LibraryObservation {
+        service.observeBuddyNotes(of: read) { result in DispatchQueue.main.async { onChange(result) } }
+    }
+
+    func addBuddyNote(_ text: String, to read: BuddyRead, completion: @escaping (Bool) -> Void) {
+        actionErrorMessage = nil
+        service.addBuddyNote(String(text.prefix(2_000)), percent: ownPercent(in: read) ?? 0, to: read, completion: handler(completion))
+    }
+
+    private func handler(_ completion: @escaping (Bool) -> Void) -> (Result<Void, Error>) -> Void {
+        { [weak self] result in
+            self?.reportFailure(of: result)
+            DispatchQueue.main.async {
+                if case .success = result { completion(true) } else { completion(false) }
+            }
+        }
+    }
+
+    /// Kütüphanedeki ilerleme; kitap orada yoksa daha önce paylaşılan değer
+    func ownPercent(in read: BuddyRead) -> Int? {
+        let shared = read.book.book
+        let own = ownBooks.first { $0.id == shared.id } ?? ownBooks.first { $0.isSameWork(as: shared) }
+        return own?.buddyPercent ?? read.progress[currentUserId]
+    }
+
+    func ownBooksDidChange(_ books: [BookClass]) {
+        ownBooks = books
+        syncBuddyProgress()
+    }
+
+    private func syncBuddyProgress() {
+        for read in buddyReads where read.status == .active {
+            guard let percent = ownPercent(in: read), percent != read.progress[currentUserId], sentProgress[read.id] != percent else { continue }
+            sentProgress[read.id] = percent
+            service.updateBuddyProgress(read, percent: percent) { [weak self] result in
+                // Sonraki değişiklikte yeniden gönderilir
+                guard case .failure = result else { return }
+                DispatchQueue.main.async { self?.sentProgress[read.id] = nil }
+            }
         }
     }
 }

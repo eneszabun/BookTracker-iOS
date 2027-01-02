@@ -23,6 +23,7 @@ struct UITestConfiguration {
             return arguments[index + 1]
         }
         UserDefaults.standard.removeObject(forKey: SearchViewModel.recentsKey(uid: "test"))
+        UserDefaults.standard.removeObject(forKey: UserSessionManager.guestKey)
         return UITestConfiguration(
             isSignedIn: !arguments.contains("-UITestSignedOut"),
             library: value(after: "-UITestLibrary").flatMap(Library.init) ?? .full,
@@ -41,6 +42,7 @@ struct UITestConfiguration {
                 failsLoading: library == .error,
                 failsWrites: failsWrites
             ),
+            guestLibrary: LocalLibraryService(fileURL: nil),
             social: InMemorySocialService.sample(hasProfile: hasSocialProfile, failsWrites: failsWrites),
             googleBooks: search,
             openLibrary: search
@@ -52,6 +54,7 @@ private let offlineError = NSError(domain: "FIRFirestoreErrorDomain", code: 14)
 
 final class StubAuthService: AuthService {
     private(set) var currentAccount: UserAccount?
+    var onSessionEnd: (() -> Void)?
     private let account = UserAccount(uid: "test", name: "Deniz Yılmaz", email: "deniz@example.com", photoURL: nil)
 
     init(isSignedIn: Bool) {
@@ -73,6 +76,12 @@ final class StubAuthService: AuthService {
         currentAccount = nil
     }
 
+    /// Oturumun sunucuda sonlandırılması
+    func expireSession() {
+        currentAccount = nil
+        onSessionEnd?()
+    }
+
     func deleteAccount(
         cleanup: @escaping (@escaping (Result<Void, Error>) -> Void) -> Void,
         completion: @escaping (Result<Void, Error>) -> Void
@@ -84,143 +93,33 @@ final class StubAuthService: AuthService {
     }
 }
 
-/// Firestore servisiyle aynı kuralları bellek içinde uygular
-final class InMemoryLibraryService: LibraryService {
-    private var lists: [BookList: [BookClass]]
-    private var observers: [(id: UUID, list: BookList, onChange: (Result<[BookClass], Error>) -> Void)] = []
+/// Cihazda saklama servisinin diske yazmayan, istenince hata veren hâli
+final class InMemoryLibraryService: LocalLibraryService {
     private var failsLoading: Bool
     private let failsWrites: Bool
 
     init(lists: [BookList: [BookClass]] = [:], failsLoading: Bool = false, failsWrites: Bool = false) {
-        self.lists = lists
         self.failsLoading = failsLoading
         self.failsWrites = failsWrites
+        super.init(fileURL: nil, books: lists.flatMap { list, books in books.map { ListedBook(list: list, book: $0) } })
     }
 
-    func books(in list: BookList) -> [BookClass] { lists[list] ?? [] }
-
-    private func book(_ id: String, in list: BookList) -> BookClass? { books(in: list).first { $0.id == id } }
-
-    private func set(_ book: BookClass, in list: BookList) {
-        lists[list] = books(in: list).filter { $0.id != book.id } + [book]
-        notify(list)
-    }
-
-    private func delete(_ id: String, from list: BookList) {
-        lists[list] = books(in: list).filter { $0.id != id }
-        notify(list)
-    }
-
-    private func notify(_ list: BookList) {
-        observers.filter { $0.list == list }.forEach { $0.onChange(.success(books(in: list))) }
-    }
-
-    private func write<T>(_ completion: @escaping (Result<T, Error>) -> Void, _ body: () throws -> T) {
+    override func write<T>(_ completion: (Result<T, Error>) -> Void, _ body: () throws -> T) {
         guard !failsWrites else {
             completion(.failure(offlineError))
             return
         }
-        completion(Result { try body() })
+        super.write(completion, body)
     }
 
-    func observe(_ list: BookList, onChange: @escaping (Result<[BookClass], Error>) -> Void) -> LibraryObservation {
+    override func observe(_ list: BookList, onChange: @escaping (Result<[BookClass], Error>) -> Void) -> LibraryObservation {
         if failsLoading {
             // Son liste de hata verince düzelir; "Tekrar Dene" başarılı olsun
             if list == BookList.allCases.last { failsLoading = false }
             onChange(.failure(offlineError))
             return LibraryObservation {}
         }
-        let id = UUID()
-        observers.append((id, list, onChange))
-        onChange(.success(books(in: list)))
-        return LibraryObservation { [weak self] in self?.observers.removeAll { $0.id == id } }
-    }
-
-    func add(_ book: BookClass, to list: BookList, completion: @escaping (Result<Void, Error>) -> Void) {
-        write(completion) { set(book, in: list) }
-    }
-
-    func remove(_ bookId: String, from list: BookList, completion: @escaping (Result<Void, Error>) -> Void) {
-        write(completion) { delete(bookId, from: list) }
-    }
-
-    func updatePageCount(for bookId: String, pageCount: Int, completion: @escaping (Result<Void, Error>) -> Void) {
-        write(completion) {
-            guard var stored = book(bookId, in: .currentlyReading) else { throw FirestoreServiceError.invalidBook }
-            stored.pageCount = pageCount
-            set(stored, in: .currentlyReading)
-        }
-    }
-
-    func updateCover(for bookId: String, in lists: [BookList], imageLinks: ImageLinks, completion: @escaping (Result<Void, Error>) -> Void) {
-        write(completion) {
-            for list in lists {
-                guard var stored = book(bookId, in: list) else { continue }
-                stored.imageLinks = imageLinks
-                set(stored, in: list)
-            }
-        }
-    }
-
-    func updateReadMeta(for book: BookClass, rating: Int?, updateRating: Bool, review: String?, updateReview: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
-        write(completion) {
-            var stored = self.book(book.id, in: .read) ?? book
-            if updateRating { stored.userRating = rating }
-            if updateReview {
-                let trimmed = review?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                stored.userReview = trimmed.isEmpty ? nil : trimmed
-            }
-            set(stored, in: .read)
-        }
-    }
-
-    func deleteAllUserData(completion: @escaping (Result<Void, Error>) -> Void) {
-        write(completion) {
-            lists = [:]
-            BookList.allCases.forEach(notify)
-        }
-    }
-
-    func startReading(_ book: BookClass, completion: @escaping (Result<BookClass, Error>) -> Void) {
-        write(completion) {
-            let started = self.book(book.id, in: .currentlyReading) ?? book.startingReading(at: Date())
-            set(started, in: .currentlyReading)
-            delete(book.id, from: .wantToRead)
-            return started
-        }
-    }
-
-    func addReadingEntry(for book: BookClass, pagesRead: Int, note: String?, completion: @escaping (Result<BookClass, Error>) -> Void) {
-        write(completion) {
-            let updated = (self.book(book.id, in: .currentlyReading) ?? book)
-                .addingReadingEntry(ReadingEntry(pagesRead: pagesRead, note: note))
-            if let total = updated.pageCount, total > 0, (updated.currentPage ?? 0) >= total {
-                return moveToRead(updated, date: Date())
-            }
-            set(updated, in: .currentlyReading)
-            return updated
-        }
-    }
-
-    func removeReadingEntry(_ entryId: String, from book: BookClass, completion: @escaping (Result<BookClass, Error>) -> Void) {
-        write(completion) {
-            guard let stored = self.book(book.id, in: .currentlyReading) else { throw FirestoreServiceError.invalidBook }
-            let updated = stored.removingReadingEntry(id: entryId)
-            set(updated, in: .currentlyReading)
-            return updated
-        }
-    }
-
-    func markAsRead(_ book: BookClass, readDate: Date, completion: @escaping (Result<BookClass, Error>) -> Void) {
-        write(completion) { moveToRead(self.book(book.id, in: .currentlyReading) ?? book, date: readDate) }
-    }
-
-    private func moveToRead(_ book: BookClass, date: Date) -> BookClass {
-        let finished = book.finishingReading(at: date, previousRead: self.book(book.id, in: .read))
-        set(finished, in: .read)
-        delete(book.id, from: .currentlyReading)
-        delete(book.id, from: .wantToRead)
-        return finished
+        return super.observe(list, onChange: onChange)
     }
 }
 
@@ -231,6 +130,11 @@ final class InMemorySocialService: SocialService {
     private(set) var friendships: [Friendship]
     private(set) var libraries: [String: SharedLibrary]
     private(set) var publishCount = 0
+    private(set) var reportedUsers: [String] = []
+    private(set) var buddyReads: [BuddyRead] = []
+    private(set) var buddyNotes: [String: [BuddyRead.Note]] = [:]
+    private var buddyObservers: [UUID: (Result<[BuddyRead], Error>) -> Void] = [:]
+    private var noteObservers: [UUID: (read: String, onChange: (Result<[BuddyRead.Note], Error>) -> Void)] = [:]
     var failsWrites: Bool
     private var profileObservers: [UUID: (Result<UserProfile?, Error>) -> Void] = [:]
     private var friendshipObservers: [UUID: (Result<[Friendship], Error>) -> Void] = [:]
@@ -252,9 +156,13 @@ final class InMemorySocialService: SocialService {
 
     private var myFriendships: [Friendship] { friendships.filter { $0.members.contains(currentUserId ?? "") } }
 
+    private var myBuddyReads: [BuddyRead] { buddyReads.filter { $0.members.contains(currentUserId ?? "") } }
+
     private func notify() {
         profileObservers.values.forEach { $0(.success(currentUserId.flatMap { profiles[$0] })) }
         friendshipObservers.values.forEach { $0(.success(myFriendships)) }
+        buddyObservers.values.forEach { $0(.success(myBuddyReads)) }
+        noteObservers.values.forEach { $0.onChange(.success(buddyNotes[$0.read] ?? [])) }
     }
 
     private func write(_ completion: (Result<Void, Error>) -> Void, _ body: (String) throws -> Void) {
@@ -300,6 +208,8 @@ final class InMemorySocialService: SocialService {
     func sendRequest(to uid: String, completion: @escaping (Result<Void, Error>) -> Void) {
         write(completion) { me in
             let request = Friendship(members: [me, uid], requestedBy: me, status: .pending)
+            // shortcut: 30 günlük süre burada yok, reddedilen istek hiç yinelenemez
+            friendships.removeAll { $0.id == request.id && $0.status == .declined && $0.requestedBy != me }
             guard profiles[me] != nil, !friendships.contains(where: { $0.id == request.id }) else { throw deniedError }
             friendships.append(request)
         }
@@ -310,6 +220,71 @@ final class InMemorySocialService: SocialService {
             guard let index = friendships.firstIndex(where: { $0.id == friendship.id }),
                   friendships[index].status == .pending, friendships[index].requestedBy != me else { throw deniedError }
             friendships[index].status = .accepted
+        }
+    }
+
+    func decline(_ friendship: Friendship, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { me in
+            guard let index = friendships.firstIndex(where: { $0.id == friendship.id }),
+                  friendships[index].status == .pending, friendships[index].requestedBy != me else { throw deniedError }
+            friendships[index].status = .declined
+        }
+    }
+
+    func report(_ uid: String, profile: UserProfile?, reason: Friendship.ReportReason, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { _ in reportedUsers.append(uid) }
+    }
+
+    func observeBuddyReads(onChange: @escaping (Result<[BuddyRead], Error>) -> Void) -> LibraryObservation {
+        let id = UUID()
+        buddyObservers[id] = onChange
+        onChange(.success(myBuddyReads))
+        return LibraryObservation { [weak self] in self?.buddyObservers[id] = nil }
+    }
+
+    func observeBuddyNotes(of read: BuddyRead, onChange: @escaping (Result<[BuddyRead.Note], Error>) -> Void) -> LibraryObservation {
+        let id = UUID()
+        noteObservers[id] = (read.id, onChange)
+        onChange(.success(buddyNotes[read.id] ?? []))
+        return LibraryObservation { [weak self] in self?.noteObservers[id] = nil }
+    }
+
+    func startBuddyRead(with uid: String, book: SharedBook, percent: Int, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { me in
+            guard friendships.contains(where: { $0.members.contains(me) && $0.members.contains(uid) && $0.status == .accepted }) else { throw deniedError }
+            buddyReads.append(BuddyRead(id: UUID().uuidString, members: [me, uid].sorted(), createdBy: me, status: .pending, book: book, progress: [me: percent]))
+        }
+    }
+
+    private func change(_ read: BuddyRead, _ completion: @escaping (Result<Void, Error>) -> Void, _ body: (inout BuddyRead, String) throws -> Void) {
+        write(completion) { me in
+            guard let index = buddyReads.firstIndex(where: { $0.id == read.id && $0.members.contains(me) }) else { throw deniedError }
+            try body(&buddyReads[index], me)
+        }
+    }
+
+    func acceptBuddyRead(_ read: BuddyRead, percent: Int, completion: @escaping (Result<Void, Error>) -> Void) {
+        change(read, completion) { read, me in
+            guard read.createdBy != me else { throw deniedError }
+            read.status = .active
+            read.progress[me] = percent
+        }
+    }
+
+    func updateBuddyProgress(_ read: BuddyRead, percent: Int, completion: @escaping (Result<Void, Error>) -> Void) {
+        change(read, completion) { $0.progress[$1] = percent }
+    }
+
+    func addBuddyNote(_ text: String, percent: Int, to read: BuddyRead, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { me in
+            buddyNotes[read.id, default: []].append(BuddyRead.Note(id: UUID().uuidString, author: me, text: text, percent: percent, date: Date()))
+        }
+    }
+
+    func endBuddyRead(_ read: BuddyRead, completion: @escaping (Result<Void, Error>) -> Void) {
+        write(completion) { _ in
+            buddyReads.removeAll { $0.id == read.id }
+            buddyNotes[read.id] = nil
         }
     }
 
@@ -346,6 +321,7 @@ final class InMemorySocialService: SocialService {
             friendships.removeAll { $0.members.contains(me) }
             profiles[me] = nil
             libraries[me] = nil
+            buddyReads.removeAll { $0.members.contains(me) }
         }
     }
 
@@ -360,7 +336,7 @@ final class InMemorySocialService: SocialService {
             read: Array(lists[.read]!.prefix(4))
         )
         let others = [profile("ayse", "Ayşe Demir"), profile("can", "Can Aksoy", shares: false), profile("mert", "Mert Kaya"), profile("elif", "Elif Şahin")]
-        return InMemorySocialService(
+        let service = InMemorySocialService(
             profiles: others + (hasProfile ? [profile("test", "Deniz Yılmaz")] : []),
             friendships: hasProfile ? [
                 Friendship(members: ["ayse", "test"], requestedBy: "ayse", status: .accepted),
@@ -370,6 +346,15 @@ final class InMemorySocialService: SocialService {
             libraries: ["ayse": library, "mert": library],
             failsWrites: failsWrites
         )
+        if hasProfile, let book = lists[.currentlyReading]?.first {
+            let read = BuddyRead(id: "ortak", members: ["ayse", "test"], createdBy: "ayse", status: .pending, book: SharedBook(book), progress: ["ayse": 60])
+            service.buddyReads = [read]
+            service.buddyNotes["ortak"] = [
+                BuddyRead.Note(id: "n1", author: "ayse", text: "Başlangıç çok güzel.", percent: 5, date: Date()),
+                BuddyRead.Note(id: "n2", author: "ayse", text: "Sonunu hiç beklemiyordum!", percent: 99, date: Date())
+            ]
+        }
+        return service
     }
 }
 

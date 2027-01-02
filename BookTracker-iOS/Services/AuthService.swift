@@ -8,6 +8,10 @@ struct UserAccount: Equatable {
     let email: String
     let photoURL: URL?
 
+    /// Hesap açmadan, yalnızca bu cihazda kullanım
+    static let guest = UserAccount(uid: "guest", name: "", email: "", photoURL: nil)
+    var isGuest: Bool { uid == Self.guest.uid }
+
     var firstName: String? {
         name.split(separator: " ").first.map(String.init)
     }
@@ -15,6 +19,8 @@ struct UserAccount: Equatable {
 
 protocol AuthService: AnyObject {
     var currentAccount: UserAccount? { get }
+    /// Oturum bu uygulamanın dışında da sona erebilir (hesap silme, parola değişikliği)
+    var onSessionEnd: (() -> Void)? { get set }
 
     func signInWithGoogle(completion: @escaping (Result<Void, Error>) -> Void)
     /// "Apple ile Giriş" isteğine tek kullanımlık nonce ekler

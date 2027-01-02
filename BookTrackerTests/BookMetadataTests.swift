@@ -2,6 +2,32 @@ import XCTest
 @testable import BookTracker_iOS
 
 final class BookMetadataTests: XCTestCase {
+    func testSeriesAndAuthorSuffixesAreSameWorkButSubtitlesAreNot() {
+        func key(_ title: String) -> String {
+            var book = makeBook(title: title)
+            book.authors = ["Sabahattin Ali"]
+            return book.titleKey
+        }
+        for title in ["Kürk Mantolu Madonna: Sabahattin Ali", "Kürk Mantolu Madonna - Resimli", "Kürk Mantolu Madonna: Türk Edebiyati Klasikleri", "Kürk Mantolu Madonna: Unutturmadiklarimiz Serisi"] {
+            XCTAssertEqual(key(title), "kurk mantolu madonna", title)
+        }
+        for title in ["Dune: Butleryan Cihadı", "Yüzüklerin Efendisi: 3 Kitap Serisi", "Foucault Sarkacı - Notlar"] {
+            XCTAssertNotEqual(key(title), key(String(title.split(whereSeparator: { ":-".contains($0) })[0])), title)
+        }
+    }
+
+    func testMergedWorkShowsPlainTitleWithCoverOfAnotherEdition() {
+        let plain = makeBook(id: "1", title: "Huzur")
+        let series = makeBook(id: "2", title: "Huzur: Modern Türk Klasikleri", image: "https://x/y.jpg")
+        let merged = BookClass.mergingEditions([plain, series].map { book in
+            var book = book
+            book.authors = ["Ahmet Hamdi Tanpınar"]
+            return book
+        }, preferred: "tur")
+        XCTAssertEqual(merged.map(\.id), ["2"])
+        XCTAssertEqual(merged.first?.title, "Huzur")
+    }
+
     private func makeBook(
         id: String = "x", title: String = "T", date: String = "", firstYear: Int? = nil,
         image: String? = nil, workKey: String? = nil
@@ -74,7 +100,7 @@ final class BookMetadataTests: XCTestCase {
     func testErrorMessagesAreTurkishAndHideTechnicalText() {
         XCTAssertTrue(URLError(.notConnectedToInternet).userFacingMessage.contains("İnternet"))
         XCTAssertTrue(NSError(domain: "FIRFirestoreErrorDomain", code: 14).userFacingMessage.contains("internet"))
-        XCTAssertEqual(FirestoreServiceError.invalidInput("Özel").userFacingMessage, "Özel")
+        XCTAssertEqual(LibraryError.invalidInput("Özel").userFacingMessage, "Özel")
         let raw = NSError(domain: "x", code: 1, userInfo: [NSLocalizedDescriptionKey: "Raw technical failure"])
         XCTAssertFalse(raw.userFacingMessage.contains("Raw"))
     }

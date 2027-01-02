@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch,
 } from "firebase/firestore";
 
 let environment;
@@ -62,7 +62,15 @@ test("geçersiz profil kaydedilemez", async () => {
   await assertFails(saveProfile("ayse", "ayse", { ...options, displayName: "" }));
   await assertFails(saveProfile("ayse", "ayse", { ...options, photoURL: "http://x.y/z" }));
   await assertFails(saveProfile("ayse", "ayse", { ...options, email: "a@b.c" }));
-  await assertSucceeds(saveProfile("ayse", "ayse", { ...options, photoURL: "https://x.y/z" }));
+  await assertSucceeds(saveProfile("ayse", "ayse", { ...options, photoURL: "https://lh3.googleusercontent.com/a/b=s96-c" }));
+  for (const photoURL of ["https://x.y/z", "https://googleusercontent.com.x.y/z", "https://x.y/lh3.googleusercontent.com/"]) {
+    await assertFails(saveProfile("ayse", "ayse", { ...options, photoURL }));
+  }
+  for (const displayName of ["BookTracker Destek", "Admin", "DESTEK", "Fuck"]) {
+    await assertFails(saveProfile("ayse", "ayse", { ...options, displayName }));
+  }
+  await assertSucceeds(saveProfile("ayse", "ayse", { ...options, displayName: "Badminton Desteksiz" }));
+  await assertFails(saveProfile("yeni", "admin_1"));
   await assertFails(saveProfile("mehmet", "baska", { previous: "ayse" }));
 });
 
@@ -155,4 +163,94 @@ test("arkadaşlık silme isteği yinelenebilir, başkası ilişkinin varlığın
   await assertSucceeds(remove("ayse"));
   await assertSucceeds(remove("ayse"));
   await assertFails(remove("zeynep"));
+});
+
+test("reddedilen istek hemen yinelenemez, reddeden taraf istek gönderebilir", async () => {
+  const ref = (uid) => doc(db(uid), "friendships/ayse_mehmet");
+  const decline = (uid) => updateDoc(ref(uid), { status: "declined", declinedAt: serverTimestamp() });
+  await assertSucceeds(request("ayse", "mehmet"));
+  await assertFails(decline("ayse"));
+  await assertSucceeds(decline("mehmet"));
+  await assertFails(request("ayse", "mehmet"));
+  await assertFails(deleteDoc(ref("ayse")));
+  await assertFails(updateDoc(ref("ayse"), { status: "accepted" }));
+  await assertFails(updateDoc(ref("ayse"), { status: "blocked", blockedBy: "ayse" }));
+  await assertFails(getDoc(doc(db("ayse"), "sharedLibraries/mehmet")));
+  await environment.withSecurityRulesDisabled((context) => updateDoc(
+    doc(context.firestore(), "friendships/ayse_mehmet"), { declinedAt: Timestamp.fromMillis(Date.now() - 31 * 864e5) },
+  ));
+  await assertSucceeds(request("ayse", "mehmet"));
+  await assertSucceeds(decline("mehmet"));
+  await assertSucceeds(request("mehmet", "ayse"));
+});
+
+test("şikâyet bir kez yazılır ve kimse okuyamaz", async () => {
+  const report = (from, to, extra = {}) => setDoc(doc(db(from), `reports/${from}_${to}`), {
+    reporter: from, reported: to, reason: "name", username: to, displayName: to, createdAt: serverTimestamp(), ...extra,
+  });
+  await assertFails(report("ayse", "mehmet", { reason: "x" }));
+  await assertFails(report("ayse", "mehmet", { reporter: "zeynep" }));
+  await assertFails(report("ayse", "profilsiz"));
+  await assertSucceeds(report("ayse", "mehmet"));
+  await assertFails(report("ayse", "mehmet"));
+  await assertFails(getDoc(doc(db("ayse"), "reports/ayse_mehmet")));
+  await assertFails(getDoc(doc(db("mehmet"), "reports/ayse_mehmet")));
+});
+
+test("uzun kütüphane parçalara bölünür, paylaşım kapanınca parçalar da kapanır", async () => {
+  const books = Array.from({ length: 100 }, (_, index) => ({ id: String(index), title: "x".repeat(200) }));
+  const batch = writeBatch(db("ayse"));
+  batch.set(doc(db("ayse"), "sharedLibraries/ayse"), library);
+  for (let index = 0; index < 40; index += 1) batch.set(doc(db("ayse"), `sharedLibraries/ayse/parts/read-${index}`), { books });
+  await assertSucceeds(batch.commit());
+
+  const parts = (uid) => getDocs(collection(db(uid), "sharedLibraries/ayse/parts"));
+  await assertFails(parts("mehmet"));
+  await befriend();
+  await assertSucceeds(parts("mehmet"));
+  await assertFails(parts("zeynep"));
+  await assertFails(setDoc(doc(db("ayse"), "sharedLibraries/ayse/parts/read-1"), { books: [...books, {}] }));
+  await assertFails(setDoc(doc(db("ayse"), "sharedLibraries/ayse/parts/baska"), { books }));
+  await assertFails(setDoc(doc(db("ayse"), "sharedLibraries/ayse"), { ...library, readCount: "x" }));
+  await assertSucceeds(deleteDoc(doc(db("ayse"), "sharedLibraries/ayse")));
+  await assertFails(parts("mehmet"));
+});
+
+test("birlikte okuma yalnızca iki arkadaşa açıktır", async () => {
+  const ref = (uid) => doc(db(uid), "buddyReads/b1");
+  const start = (uid, extra = {}) => setDoc(ref(uid), {
+    members: ["ayse", "mehmet"], createdBy: uid, status: "pending", book: { id: "1", title: "Huzur" },
+    progress: { [uid]: 10 }, createdAt: serverTimestamp(), ...extra,
+  });
+  const note = (uid, id, extra = {}) => setDoc(doc(db(uid), `buddyReads/b1/notes/${id}`), {
+    author: uid, text: "not", percent: 5, createdAt: serverTimestamp(), ...extra,
+  });
+  await assertFails(start("ayse"));
+  await befriend();
+  await assertFails(start("ayse", { status: "active" }));
+  await assertFails(start("ayse", { book: { id: "1", title: "x".repeat(2001) } }));
+  await assertSucceeds(start("ayse"));
+  await assertFails(note("ayse", "n0"));
+  await assertFails(updateDoc(ref("ayse"), { status: "active" }));
+  await assertFails(getDoc(ref("zeynep")));
+  await assertFails(updateDoc(ref("mehmet"), { status: "active", "progress.ayse": 90, "progress.mehmet": 0 }));
+  await assertSucceeds(updateDoc(ref("mehmet"), { status: "active", "progress.mehmet": 0 }));
+  await assertSucceeds(updateDoc(ref("ayse"), { "progress.ayse": 30 }));
+  await assertFails(updateDoc(ref("ayse"), { "progress.ayse": 300 }));
+  await assertSucceeds(note("ayse", "n1"));
+  await assertFails(note("ayse", "n2", { author: "mehmet" }));
+  await assertFails(note("ayse", "n3", { text: "x".repeat(2001) }));
+  await assertFails(note("zeynep", "n4"));
+  await assertSucceeds(getDocs(collection(db("mehmet"), "buddyReads/b1/notes")));
+  await assertFails(getDocs(collection(db("zeynep"), "buddyReads/b1/notes")));
+  const mine = (uid) => getDocs(query(collection(db(uid), "buddyReads"), where("members", "array-contains", uid)));
+  await assertSucceeds(mine("ayse"));
+
+  await assertSucceeds(updateDoc(doc(db("ayse"), "friendships/ayse_mehmet"), { status: "blocked", blockedBy: "ayse" }));
+  await assertFails(getDocs(collection(db("mehmet"), "buddyReads/b1/notes")));
+  await assertFails(updateDoc(ref("mehmet"), { "progress.mehmet": 40 }));
+  const batch = writeBatch(db("mehmet"));
+  batch.delete(doc(db("mehmet"), "buddyReads/b1/notes/n1"));
+  batch.delete(ref("mehmet"));
+  await assertSucceeds(batch.commit());
 });

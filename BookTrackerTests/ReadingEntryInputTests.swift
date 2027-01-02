@@ -20,6 +20,22 @@ final class ReadingEntryInputTests: XCTestCase {
         XCTAssertEqual(validate("500", .currentPage, total: nil), .valid(pagesRead: 460, finishesBook: false))
     }
 
+    func testPercentIsConvertedAndNeedsTotal() {
+        XCTAssertEqual(validate("50", .percent, total: 301), .valid(pagesRead: 111, finishesBook: false))
+        XCTAssertEqual(validate("100", .percent), .valid(pagesRead: 60, finishesBook: true))
+        for text in ["101", "40", "0"] {
+            guard case .invalid = validate(text, .percent) else { return XCTFail("%\(text) kabul edilmemeliydi") }
+        }
+        guard case .invalid = validate("50", .percent, total: nil) else { return XCTFail("Toplam bilinmeden yüzde girilemez") }
+    }
+
+    func testLongerEditionIsOfferedACorrection() {
+        XCTAssertTrue(ReadingEntryInput(mode: .currentPage, text: "320").exceedsTotal(currentPage: 40, total: 300))
+        XCTAssertTrue(ReadingEntryInput(mode: .pagesRead, text: "270").exceedsTotal(currentPage: 40, total: 300))
+        XCTAssertFalse(ReadingEntryInput(mode: .currentPage, text: "300").exceedsTotal(currentPage: 40, total: 300))
+        XCTAssertFalse(ReadingEntryInput(mode: .currentPage, text: "320").exceedsTotal(currentPage: 40, total: nil))
+    }
+
     func testRejectsImpossibleValues() {
         for (text, mode) in [("40", ReadingEntryInput.Mode.currentPage), ("12", .currentPage), ("101", .currentPage), ("61", .pagesRead), ("0", .pagesRead), ("-5", .pagesRead), ("abc", .pagesRead), ("99999999999999999999", .pagesRead)] {
             guard case .invalid = validate(text, mode) else { return XCTFail("\(text) kabul edilmemeliydi") }

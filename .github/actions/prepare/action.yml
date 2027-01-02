@@ -1,5 +1,5 @@
 name: Hazırlık
-description: Sahte Firebase yapılandırması, pod'lar ve derleme önbelleği
+description: Sahte Firebase yapılandırması, Swift paketleri ve derleme önbelleği
 inputs:
   cache-key:
     description: Derleme önbelleğinin adı
@@ -23,15 +23,20 @@ runs:
       plutil -insert CLIENT_ID -string "123456789012-ci.apps.googleusercontent.com" "$plist"
       plutil -lint "$plist"
 
-  - name: Pod'ları kur
+  - uses: actions/cache@v4
+    with:
+      path: build/SourcePackages
+      key: paketler-${{ hashFiles('BookTracker-iOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
+  - name: Paketleri indir
     shell: bash
     run: |
-      command -v pod || brew install cocoapods
-      pod install
       xcodebuild -version
+      xcodebuild -resolvePackageDependencies -project BookTracker-iOS.xcodeproj -scheme BookTracker-iOS \
+        -derivedDataPath build -onlyUsePackageVersionsFromResolvedFile
 
   - uses: actions/cache/restore@v4
     with:
       path: build/CompilationCache.noindex
-      key: derleme-${{ inputs.cache-key }}-${{ hashFiles('Podfile.lock') }}-${{ github.run_id }}
+      key: derleme-${{ inputs.cache-key }}-${{ hashFiles('BookTracker-iOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
       restore-keys: derleme-${{ inputs.cache-key }}-

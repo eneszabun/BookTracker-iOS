@@ -8,7 +8,6 @@ struct FriendLibraryView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var section: BookList = .currentlyReading
     @State private var isConfirmingRemoval = false
-    @State private var isConfirmingBlock = false
 
     init(person: SocialViewModel.Person) {
         self.person = person
@@ -32,12 +31,15 @@ struct FriendLibraryView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Arkadaşlıktan çıkar", systemImage: "person.badge.minus") { isConfirmingRemoval = true }
-                    Button("Engelle", systemImage: "nosign", role: .destructive) { isConfirmingBlock = true }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
                 .accessibilityLabel("Diğer işlemler")
                 .accessibilityIdentifier("friend-menu")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                SafetyMenu(person: person, onBlock: { dismiss() }) { Image(systemName: "exclamationmark.shield") }
+                    .accessibilityLabel("Engelle ya da şikâyet et")
             }
         }
         .onAppear { viewModel.load() }
@@ -49,15 +51,6 @@ struct FriendLibraryView: View {
             Button("Vazgeç", role: .cancel) {}
         } message: {
             Text("Birbirinizin kütüphanesini artık göremezsiniz.")
-        }
-        .alert("\(person.name) engellensin mi?", isPresented: $isConfirmingBlock) {
-            Button("Engelle", role: .destructive) {
-                social.block(person)
-                dismiss()
-            }
-            Button("Vazgeç", role: .cancel) {}
-        } message: {
-            Text("Kütüphaneni göremez ve sana yeni istek gönderemez.")
         }
     }
 

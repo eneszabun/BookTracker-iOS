@@ -10,6 +10,15 @@ struct Constants {
         static let defaultReadingGoal = 12
     }
 
+    /// Firebase Hosting'deki sayfalar (`hosting/` klasörü)
+    struct Web {
+        static let host = "booktracker-ios-afc12.web.app"
+        static let privacy = URL(string: "https://\(host)/gizlilik")!
+        static let support = URL(string: "https://\(host)/destek")!
+
+        static func invite(username: String) -> URL { URL(string: "https://\(host)/u/\(username)")! }
+    }
+
     struct API {
         static let googleBooksBaseURL = "https://www.googleapis.com/books/v1"
 
@@ -33,6 +42,9 @@ struct Constants {
         static let booksCollection = "books"
         static let wantToReadCollection = "wantToRead"
         static let currentlyReadingCollection = "currentlyReading"
+        static let reportsCollection = "reports"
+        static let buddyReadsCollection = "buddyReads"
+        static let abandonedCollection = "abandoned"
         static let profilesCollection = "profiles"
         static let usernamesCollection = "usernames"
         static let friendshipsCollection = "friendships"

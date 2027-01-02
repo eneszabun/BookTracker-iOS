@@ -46,7 +46,7 @@ extension Error {
             return "Apple ile giriş başlatılamadı. Ayarlar'da Apple hesabına giriş yaptığından emin ol. (Kod: A\(nsError.code))"
         }
 
-        if let serviceError = self as? FirestoreServiceError, let message = serviceError.errorDescription {
+        if let serviceError = self as? LibraryError, let message = serviceError.errorDescription {
             return message
         }
 

@@ -5,36 +5,69 @@ enum ReadingStatus: String, Codable, CaseIterable {
     case wantToRead = "wantToRead"       // Okunacak
     case reading = "reading"             // Şu an okunuyor
     case read = "read"                   // Okundu
+    case abandoned = "abandoned"         // Yarım bırakıldı
+}
+
+/// İlerlemenin ölçüldüğü birim; sesli kitaplar dakikayla takip edilir
+enum ReadingUnit: String, Codable, CaseIterable {
+    case pages
+    case minutes
+
+    var name: String { self == .pages ? "sayfa" : "dakika" }
 }
 
 // MARK: - Okuma Günlüğü Girişi
 struct ReadingEntry: Codable, Identifiable, Equatable {
     let id: String
-    let date: Date
-    let pagesRead: Int
-    let note: String?
-    
-    init(id: String = UUID().uuidString, date: Date = Date(), pagesRead: Int, note: String? = nil) {
+    var date: Date
+    /// Kitabın biriminde okunan miktar; yalnızca not olan girişte 0
+    var pagesRead: Int
+    var note: String?
+    /// Not, kitaptan alıntıysa true
+    var isQuote: Bool?
+    /// nil ise sayfa
+    var unit: ReadingUnit?
+
+    init(
+        id: String = UUID().uuidString,
+        date: Date = Date(),
+        pagesRead: Int,
+        note: String? = nil,
+        isQuote: Bool? = nil,
+        unit: ReadingUnit? = nil
+    ) {
         self.id = id
         self.date = date
         self.pagesRead = pagesRead
         self.note = note
+        self.isQuote = isQuote
+        self.unit = unit
     }
+}
+
+/// Tekrar okunan kitabın daha önce tamamlanmış okuması
+struct PastReading: Codable, Identifiable, Equatable {
+    var id = UUID().uuidString
+    var startedDate: Date?
+    var finishedDate: Date?
+    var amount: Int?
+    var unit: ReadingUnit?
+    var rating: Int?
 }
 
 struct BookClass: Identifiable, Codable, Hashable {
     let id: String
-    let title: String
+    var title: String
     var authors: [String]
     var description: String
     var imageLinks: ImageLinks?
     let averageRating: Double?
     let language: String
     let publishedDate: String
-    let publisher: String?
+    var publisher: String?
     let categories: [String]?
     var pageCount: Int?
-    let isbn: String?
+    var isbn: String?
     let industryIdentifiers: [IndustryIdentifier]?
     var userRating: Int?
     var userReview: String?
@@ -59,6 +92,23 @@ struct BookClass: Identifiable, Codable, Hashable {
     var readDate: Date?                    // Okuma tamamlanma tarihi (ay/yıl için)
     var startedReadingDate: Date?          // Okumaya başlama tarihi
     var readingEntries: [ReadingEntry]?    // Okuma günlüğü
+
+    /// Takibe başlanan yer; daha önce okunan bu kısım hiçbir güne yazılmaz
+    var startPage: Int?
+    /// Bu okumadan önce tamamlanan okumalar, eskiden yeniye
+    var pastReadings: [PastReading]?
+    /// nil ise sayfa
+    var unit: ReadingUnit?
+    /// Sesli kitabın süresi
+    var durationMinutes: Int?
+
+    // Kişisel düzen
+    var addedDate: Date?
+    var tags: [String]?
+    /// Arkadaşlara gösterilmez
+    var isHidden: Bool?
+    /// Okunacaklar sırası; elle sıralanmadıysa nil
+    var queueOrder: Double?
     
     enum CodingKeys: String, CodingKey {
         case id
@@ -86,14 +136,20 @@ struct BookClass: Identifiable, Codable, Hashable {
         case readDate
         case startedReadingDate
         case readingEntries
+        case startPage
+        case pastReadings
+        case unit
+        case durationMinutes
+        case addedDate
+        case tags
+        case isHidden
+        case queueOrder
     }
 }
 
 extension BookClass {
-    static func == (lhs: BookClass, rhs: BookClass) -> Bool {
-        lhs.id == rhs.id
-    }
-
+    // Eşitlik bütün alanlara bakar: ekranlar yalnızca değişen kitabı yeniden çizer, `id` karşılaştırması
+    // ilerlemenin ekranda eski kalmasına yol açıyordu. Aynı kitabı ararken `id` karşılaştırılmalı.
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
     }
@@ -130,73 +186,146 @@ extension BookClass {
         return copy
     }
     
+    /// Elle eklenen ya da içe aktarılan, kitap kaynaklarında karşılığı olmayan kayıtların kimlik öneki
+    static let localIdPrefix = "manual-"
+    var isLocalRecord: Bool { id.hasPrefix(Self.localIdPrefix) }
+
+    /// Kitabın kaynak sitesindeki sayfası
+    var sourceURL: URL? {
+        if isLocalRecord { return nil }
+        if isFromOpenLibrary { return URL(string: "https://openlibrary.org/" + (id.hasPrefix("/") ? String(id.dropFirst()) : id)) }
+        var components = URLComponents(string: "https://books.google.com/books")
+        components?.queryItems = [URLQueryItem(name: "id", value: id)]
+        return components?.url
+    }
+
+    var readingUnit: ReadingUnit { unit ?? .pages }
+
+    /// Kitabın kendi birimindeki uzunluğu
+    var totalAmount: Int? { readingUnit == .pages ? pageCount : durationMinutes }
+
     /// Okuma günlüğüne yeni giriş ekle
     func addingReadingEntry(_ entry: ReadingEntry) -> BookClass {
-        var copy = self
-        var entries = copy.readingEntries ?? []
-        entries.append(entry)
-        copy.readingEntries = entries
-        
-        // Toplam okunan sayfayı hesapla
-        let totalPagesRead = entries.reduce(0) { $0 + $1.pagesRead }
-        copy.currentPage = totalPagesRead
-        
-        return copy
+        withEntries((readingEntries ?? []) + [entry])
     }
-    
+
+    /// Tarih, miktar ya da not düzeltmesi
+    func replacingReadingEntry(_ entry: ReadingEntry) -> BookClass {
+        withEntries((readingEntries ?? []).map { $0.id == entry.id ? entry : $0 })
+    }
+
     /// Hatalı girilen bir günlük kaydını siler; ilerleme kalan girişlerden yeniden hesaplanır
     func removingReadingEntry(id entryId: String) -> BookClass {
+        withEntries((readingEntries ?? []).filter { $0.id != entryId })
+    }
+
+    /// Takibe kitabın ortasından başlatır
+    func startingTracking(from page: Int) -> BookClass {
         var copy = self
-        let entries = (readingEntries ?? []).filter { $0.id != entryId }
+        copy.startPage = page
+        return copy.withEntries(readingEntries ?? [])
+    }
+
+    private func withEntries(_ entries: [ReadingEntry]) -> BookClass {
+        var copy = self
         copy.readingEntries = entries
-        copy.currentPage = entries.reduce(0) { $0 + $1.pagesRead }
+        // Bitmiş kitapta günlük düzeltmesi kitabın bittiği gerçeğini değiştirmez
+        if readingStatus != .read || (totalAmount ?? 0) <= 0 {
+            copy.currentPage = (startPage ?? 0) + entries.reduce(0) { $0 + $1.pagesRead }
+        }
         return copy
     }
 
-    /// Yeni bir okumayı sıfırdan başlatır; önceki okumanın günlüğü ve bitiş tarihi taşınmaz
+    /// Yeni bir okumayı sıfırdan başlatır; önceki okumalar "Okundu" kaydında kalır
     func startingReading(at date: Date) -> BookClass {
         var copy = self
         copy.readingStatus = .reading
         copy.startedReadingDate = date
         copy.currentPage = 0
+        copy.startPage = nil
         copy.readDate = nil
         copy.readingEntries = nil
+        copy.pastReadings = nil
+        copy.queueOrder = nil
         return copy
     }
 
-    /// Okumayı bitirir. Kitap daha önce de okunduysa eski günlük girişleri korunur,
+    /// Okumayı bitirir. Kitap daha önce de okunduysa o okuma ayrı kayıt olarak saklanır, günlükler birleşir;
     /// puan ve yorum için "Okundu" kaydı esas alınır.
-    func finishingReading(at date: Date, previousRead: BookClass?) -> BookClass {
+    func finishingReading(at date: Date?, previousRead: BookClass?) -> BookClass {
         var copy = self
         copy.readingStatus = .read
         copy.readDate = date
-        copy.currentPage = pageCount ?? currentPage
+        copy.queueOrder = nil
+        if let total = totalAmount, total > 0 { copy.currentPage = total }
 
         if let previousRead {
             let entries = readingEntries ?? []
             let entryIds = Set(entries.map { $0.id })
             let olderEntries = (previousRead.readingEntries ?? []).filter { !entryIds.contains($0.id) }
             copy.readingEntries = olderEntries + entries
+            copy.pastReadings = previousRead.completedReadings
             copy.userRating = previousRead.userRating
             copy.userReview = previousRead.userReview
+            copy.addedDate = previousRead.addedDate ?? addedDate
+            copy.tags = tags ?? previousRead.tags
+            copy.isHidden = isHidden ?? previousRead.isHidden
         }
         return copy
     }
 
+    /// Tamamlanan bütün okumalar; sonuncusu kitabın kendi alanlarından okunur
+    var completedReadings: [PastReading] {
+        guard readingStatus == .read || readDate != nil else { return pastReadings ?? [] }
+        let latest = PastReading(
+            id: "\(firestoreId)-\((pastReadings ?? []).count)",
+            startedDate: startedReadingDate,
+            finishedDate: readDate,
+            amount: currentPage,
+            unit: unit,
+            rating: userRating
+        )
+        return (pastReadings ?? []) + [latest]
+    }
+
+    /// Tamamlanan okumanın günlüğe girilmemiş kısmı
+    func unloggedAmount(of reading: PastReading) -> Int {
+        let readings = completedReadings
+        // Giriş, tarihinden sonra biten ilk okumaya aittir
+        let logged = (readingEntries ?? []).filter { entry in
+            (readings.first { $0.finishedDate.map { Calendar.current.startOfDay(for: entry.date) <= $0 } ?? false } ?? readings.last)?.id == reading.id
+        }
+        return max((reading.amount ?? 0) - logged.reduce(0) { $0 + $1.pagesRead }, 0)
+    }
+
+    /// Son iki haftanın hızıyla kitabın biteceği gün; en az iki ayrı günde okunmuşsa hesaplanır
+    func estimatedFinish(now: Date = Date(), calendar: Calendar = .current) -> Date? {
+        guard readingStatus == .reading, let left = remainingPages, left > 0,
+              let windowStart = calendar.date(byAdding: .day, value: -13, to: calendar.startOfDay(for: now)) else { return nil }
+        let recent = (readingEntries ?? []).filter { $0.pagesRead > 0 && $0.date >= windowStart && $0.date <= now }
+        let days = Set(recent.map { calendar.startOfDay(for: $0.date) })
+        guard days.count >= 2, let first = days.min(),
+              let span = calendar.dateComponents([.day], from: first, to: calendar.startOfDay(for: now)).day else { return nil }
+        let perDay = Double(recent.reduce(0) { $0 + $1.pagesRead }) / Double(span + 1)
+        let daysLeft = Int((Double(left) / perDay).rounded(.up))
+        guard daysLeft <= 365 else { return nil }
+        return calendar.date(byAdding: .day, value: daysLeft, to: now)
+    }
+
     /// Okuma ilerleme yüzdesi
     var readingProgressPercentage: Double {
-        guard let total = pageCount, total > 0, let current = currentPage else { return 0 }
+        guard let total = totalAmount, total > 0, let current = currentPage else { return 0 }
         return min(Double(current) / Double(total) * 100, 100)
     }
     
     /// Kalan sayfa sayısı
     var remainingPages: Int? {
-        guard let total = pageCount, let current = currentPage else { return nil }
+        guard let total = totalAmount, let current = currentPage else { return nil }
         return max(total - current, 0)
     }
 }
 
-struct ImageLinks: Codable {
+struct ImageLinks: Codable, Equatable {
     let smallThumbnail: String?
     let thumbnail: String?
     
@@ -206,7 +335,7 @@ struct ImageLinks: Codable {
     }
 }
 
-struct IndustryIdentifier: Codable {
+struct IndustryIdentifier: Codable, Equatable {
     let type: String
     let identifier: String
 }

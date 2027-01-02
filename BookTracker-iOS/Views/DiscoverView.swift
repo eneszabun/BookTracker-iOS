@@ -5,6 +5,8 @@ struct DiscoverView: View {
     @StateObject private var search = SearchViewModel()
     @State private var text = ""
     @State private var filter = BookListFilter()
+    @State private var isScanning = false
+    @State private var isAddingBook = false
 
     private let topics = ["Türk edebiyatı", "Bilim kurgu", "Polisiye", "Tarih", "Psikoloji", "Şiir", "Felsefe", "Biyografi"]
 
@@ -20,17 +22,29 @@ struct DiscoverView: View {
             .screenBackground()
             .navigationTitle("Keşfet")
             .navigationDestination(for: BookClass.self) { BookDetailView(book: $0) }
+            .navigationDestination(for: BuddyReadLink.self) { BuddyReadView(id: $0.id) }
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Kitap, yazar veya ISBN")
             .autocorrectionDisabled()
             .onSubmit(of: .search) { search.submit(text) }
             .onChange(of: text) { _, newValue in search.queryChanged(newValue) }
             .onChange(of: search.completedQuery) { filter = BookListFilter() }
             .toolbar {
+                if ISBNScannerSheet.isSupported {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Barkod okut", systemImage: "barcode.viewfinder") { isScanning = true }
+                            .accessibilityIdentifier("scan-isbn")
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     BookFilterMenu(filter: $filter, books: search.books)
                         .disabled(search.books.isEmpty)
                 }
             }
+        }
+        .sheet(isPresented: $isScanning) { ISBNScannerSheet(onFound: run) }
+        .sheet(isPresented: $isAddingBook) {
+            let isbn = ISBN.normalized(search.completedQuery)
+            BookFormSheet(title: isbn == nil ? search.completedQuery : "", isbn: isbn ?? "")
         }
     }
 
@@ -43,7 +57,9 @@ struct DiscoverView: View {
         } else if search.completedQuery.isEmpty {
             suggestions
         } else if search.books.isEmpty {
-            MessageState(title: "Sonuç bulunamadı", message: "“\(search.completedQuery)” için kitap yok. Yazımı kontrol et ya da yazar adıyla dene.", systemImage: "magnifyingglass")
+            MessageState(title: "Sonuç bulunamadı", message: "“\(search.completedQuery)” için kitap yok. Yazımı kontrol et ya da kitabı kendin ekle.", systemImage: "magnifyingglass", actionTitle: "Elle ekle") {
+                isAddingBook = true
+            }
         } else {
             results
         }
@@ -89,6 +105,24 @@ struct DiscoverView: View {
             }
         }
         .opacity(search.isLoading ? 0.5 : 1)
+        manualEntry
+    }
+
+    private var manualEntry: some View {
+        VStack(spacing: 8) {
+            Button("Aradığını bulamadın mı? Elle ekle") { isAddingBook = true }
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("add-manually")
+            // Google Books kullanım koşulları sonuçların yanında kaynak belirtilmesini ister
+            Link("Google tarafından desteklenmektedir", destination: URL(string: "https://books.google.com")!)
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("google-attribution")
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
     }
 
     private var suggestions: some View {

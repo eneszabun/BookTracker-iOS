@@ -5,7 +5,7 @@ final class OpenLibraryService {
     private let worksBaseURL = "https://openlibrary.org"
     
     // Open Library API rate limit için User-Agent header (dokümantasyon gereği)
-    private let userAgent = "BookTracker-iOS/1.0 (contact@booktracker.app)"
+    private let userAgent = "BookTracker-iOS/1.0 (+https://\(Constants.Web.host)/destek)"
 
     // Ağ isteği zaman aşımı ve geçici hatalarda basit yeniden deneme ayarları
     private let requestTimeout: TimeInterval = 15

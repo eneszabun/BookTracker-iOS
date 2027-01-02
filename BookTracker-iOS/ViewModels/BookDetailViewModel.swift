@@ -5,6 +5,8 @@ final class BookDetailViewModel: ObservableObject {
     @Published private(set) var description: String
     @Published private(set) var subjects: [String]
     @Published private(set) var coverURL: URL?
+    /// Kaynağın vermediği sayfa sayısı için aynı dildeki başka baskının değeri
+    @Published private(set) var suggestedPageCount: Int?
     @Published private(set) var authorBooks: [BookClass] = []
     @Published private(set) var similarBooks: [BookClass] = []
     /// Kapağı inmiş ve birbirinden farklı baskılar
@@ -73,10 +75,22 @@ final class BookDetailViewModel: ObservableObject {
 
     private func receiveEditions(_ result: Result<[BookClass], Error>) {
         switch result {
-        case .success(let editions): addCovers(from: editions.filter { $0.isSameWork(as: book) })
+        case .success(let editions):
+            let matches = editions.filter { $0.isSameWork(as: book) }
+            addCovers(from: matches)
+            suggestPageCount(from: matches)
         case .failure: failedCoverSources += 1
         }
         finishCoverTask()
+    }
+
+    private func suggestPageCount(from editions: [BookClass]) {
+        guard book.pageCount ?? 0 <= 0, suggestedPageCount == nil, !book.authors.isEmpty else { return }
+        let language = LanguagePreferenceManager.normalizedLanguageCode(book.language)
+        suggestedPageCount = editions.first {
+            $0.pageCount ?? 0 > 0 && !$0.authors.isEmpty
+                && (book.language.isEmpty || LanguagePreferenceManager.normalizedLanguageCode($0.language) == language)
+        }?.pageCount
     }
 
     /// Kapak ancak görseli indikten sonra seçenek olur; temsili kapak seçtirilmez
@@ -117,11 +131,11 @@ final class BookDetailViewModel: ObservableObject {
                 }
             }
         } else {
-            if description.isEmpty { loadDescription() }
+            if description.isEmpty, !book.isLocalRecord { loadDescription() }
             loadSimilarBooks()
         }
         loadAuthorBooks()
-        if book.displayImageURL == nil { loadCovers() }
+        if book.displayImageURL == nil || book.pageCount ?? 0 <= 0 { loadCovers() }
     }
 
     /// Arkadaş kütüphanesinden açılan kitaplar açıklamasız gelir

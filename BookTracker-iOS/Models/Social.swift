@@ -8,6 +8,12 @@ struct UserProfile: Hashable, Identifiable {
     let photoURL: URL?
     let sharesLibrary: Bool
 
+    /// Yalnızca Google profil fotoğrafları yayımlanır; başka adresler bakan kişinin IP'sini toplayabilir
+    static func allowedPhotoURL(_ url: URL?) -> URL? {
+        guard let url, url.scheme == "https", url.host()?.hasSuffix(".googleusercontent.com") == true else { return nil }
+        return url
+    }
+
     var id: String { uid }
 }
 
@@ -27,6 +33,20 @@ enum Username {
         lengthRange.contains(username.count) && username.allSatisfy(isAllowed)
     }
 
+    private static let forbiddenParts = ["booktracker", "orospu", "siktir", "pezevenk", "amcık", "amcik", "fuck", "nigger", "hitler"]
+    private static let forbiddenWords: Set<String> = ["admin", "moderator", "moderatör", "destek", "support", "resmi", "yönetici", "yonetici"]
+
+    /// Uygulama adına konuşuyormuş gibi görünen ve hakaret içeren adları ayıklar; `firestore.rules` ile aynı liste
+    static func isAllowedName(_ name: String) -> Bool {
+        let name = name.lowercased(with: Constants.locale)
+        let words = name.components(separatedBy: CharacterSet(charactersIn: " _.-0123456789"))
+        // "ADMIN" Türkçe küçültmeyle "admın" olur
+        let plain = name.replacingOccurrences(of: "ı", with: "i")
+        let plainWords = plain.components(separatedBy: CharacterSet(charactersIn: " _.-0123456789"))
+        return !forbiddenParts.contains { name.contains($0) || plain.contains($0) }
+            && forbiddenWords.isDisjoint(with: words + plainWords)
+    }
+
     private static func isAllowed(_ character: Character) -> Bool {
         character.isASCII && (character.isLowercase || character.isNumber || character == "_")
     }
@@ -38,6 +58,24 @@ struct Friendship: Hashable, Identifiable {
         case pending
         case accepted
         case blocked
+        case declined
+    }
+
+    enum ReportReason: String, CaseIterable, Identifiable {
+        case name
+        case photo
+        case harassment
+        case other
+
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .name: return "Uygunsuz ad"
+            case .photo: return "Uygunsuz fotoğraf"
+            case .harassment: return "Rahatsız etme"
+            case .other: return "Diğer"
+            }
+        }
     }
 
     let members: [String]
@@ -75,12 +113,15 @@ struct SharedBook: Codable, Hashable, Identifiable {
     let authorKey: String?
     let currentPage: Int?
     let rating: Int?
+    var unit: ReadingUnit?
+    var durationMinutes: Int?
 
     init(_ book: BookClass) {
         id = book.id
         title = String(book.title.prefix(200))
         authors = book.authors.prefix(3).map { String($0.prefix(80)) }
-        image = book.displayImageURL?.absoluteString
+        // Kullanıcının kendi çektiği kapak paylaşılmaz; özet de büyümez
+        image = book.displayImageURL.flatMap { $0.scheme == "data" ? nil : $0.absoluteString }
         language = book.language
         publishedDate = book.publishedDate
         publisher = book.publisher.map { String($0.prefix(80)) }
@@ -91,6 +132,8 @@ struct SharedBook: Codable, Hashable, Identifiable {
         authorKey = book.authorKey
         currentPage = book.currentPage
         rating = book.userRating
+        unit = book.unit
+        durationMinutes = book.durationMinutes
     }
 
     /// Arkadaşın ilerlemesi ve puanı olmadan, kendi listelerine eklenebilecek kitap
@@ -110,6 +153,8 @@ struct SharedBook: Codable, Hashable, Identifiable {
         var copy = book
         copy.currentPage = currentPage
         copy.userRating = rating
+        copy.unit = unit
+        copy.durationMinutes = durationMinutes
         return copy
     }
 }
@@ -124,14 +169,19 @@ struct FriendBook: Hashable {
         switch list {
         case .currentlyReading: return "Okuyor · \(shared.friendsCopy.progressText)"
         case .wantToRead: return "Okumak istiyor"
+        case .abandoned: return "Yarım bıraktı"
         case .read: return "Okudu" + (shared.rating.map { " · Puanı \($0)" } ?? "")
         }
     }
 }
 
 struct SharedLibrary: Codable, Equatable {
-    /// Firestore dokümanı 1 MB'ı aşamaz; uzun listelerin en güncel kısmı paylaşılır
-    static let listLimit = 400
+    /// Her listenin en güncel kısmı paylaşılır
+    static let listLimit = 2_000
+    /// Özet dokümanında kalan bölüm; devamı `parts` altında. Böylece doküman 1 MB'ı aşmaz ve
+    /// bir kitap değişince bütün kütüphane yeniden yazılmaz.
+    static let headSize = 50
+    static let partSize = 100
 
     let reading: [SharedBook]
     let wantToRead: [SharedBook]
@@ -148,11 +198,46 @@ struct SharedLibrary: Codable, Equatable {
         wantToReadCount = wantToRead.count
     }
 
+    private init(reading: [SharedBook], wantToRead: [SharedBook], read: [SharedBook], readCount: Int, wantToReadCount: Int) {
+        self.reading = reading
+        self.wantToRead = wantToRead
+        self.read = read
+        self.readCount = readCount
+        self.wantToReadCount = wantToReadCount
+    }
+
+    /// Özet dokümanı ve kimliğiyle birlikte devam parçaları
+    func split() -> (head: SharedLibrary, parts: [String: [SharedBook]]) {
+        var parts: [String: [SharedBook]] = [:]
+        for (name, books) in [("reading", reading), ("wantToRead", wantToRead), ("read", read)] {
+            let rest = Array(books.dropFirst(Self.headSize))
+            for start in stride(from: 0, to: rest.count, by: Self.partSize) {
+                parts["\(name)-\(start / Self.partSize)"] = Array(rest[start..<min(start + Self.partSize, rest.count)])
+            }
+        }
+        let head = SharedLibrary(
+            reading: Array(reading.prefix(Self.headSize)), wantToRead: Array(wantToRead.prefix(Self.headSize)),
+            read: Array(read.prefix(Self.headSize)), readCount: readCount, wantToReadCount: wantToReadCount
+        )
+        return (head, parts)
+    }
+
+    func joined(with parts: [String: [SharedBook]]) -> SharedLibrary {
+        func rest(_ name: String) -> [SharedBook] {
+            (0..<(Self.listLimit / Self.partSize)).lazy.map { parts["\(name)-\($0)"] }.prefix { $0 != nil }.flatMap { $0 ?? [] }
+        }
+        return SharedLibrary(
+            reading: reading + rest("reading"), wantToRead: wantToRead + rest("wantToRead"), read: read + rest("read"),
+            readCount: readCount, wantToReadCount: wantToReadCount
+        )
+    }
+
     func books(in list: BookList) -> [SharedBook] {
         switch list {
         case .currentlyReading: return reading
         case .wantToRead: return wantToRead
         case .read: return read
+        case .abandoned: return []
         }
     }
 
@@ -161,6 +246,7 @@ struct SharedLibrary: Codable, Equatable {
         case .currentlyReading: return reading.count
         case .wantToRead: return wantToReadCount
         case .read: return readCount
+        case .abandoned: return 0
         }
     }
 }

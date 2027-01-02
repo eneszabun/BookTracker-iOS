@@ -65,10 +65,10 @@ final class SocialTests: XCTestCase {
     }
 
     func testLongListsAreCappedButCounted() {
-        let books = (0..<450).map { book("\($0)") }
+        let books = (0..<2_050).map { book("\($0)") }
         let library = SharedLibrary(reading: [], wantToRead: [], read: books)
         XCTAssertEqual(library.books(in: .read).count, SharedLibrary.listLimit)
-        XCTAssertEqual(library.count(in: .read), 450)
+        XCTAssertEqual(library.count(in: .read), 2_050)
     }
 
     // MARK: - Arkadaşlık akışı
@@ -164,7 +164,106 @@ final class SocialTests: XCTestCase {
         XCTAssertEqual(viewModel.profile?.username, "ayse")
     }
 
+    func testReservedAndOffensiveNamesAreRejected() {
+        for name in ["BookTracker Destek", "ADMIN", "Yönetici", "admin_1", "Siktir"] { XCTAssertFalse(Username.isAllowedName(name), name) }
+        for name in ["Badminton", "Desteksiz", "Ayşe Işık", "resmiye"] { XCTAssertTrue(Username.isAllowedName(name), name) }
+        let viewModel = makeViewModel(InMemorySocialService(currentUserId: "ayse"))
+        viewModel.saveProfile(username: "ayse", displayName: "Destek", photoURL: nil, sharesLibrary: false)
+        XCTAssertEqual(viewModel.profileErrorMessage, SocialServiceError.forbiddenName.errorDescription)
+    }
+
+    func testOnlyGooglePhotosArePublished() {
+        XCTAssertNotNil(UserProfile.allowedPhotoURL(URL(string: "https://lh3.googleusercontent.com/a/b")))
+        for text in ["https://x.y/a.jpg", "http://lh3.googleusercontent.com/a", "https://googleusercontent.com.x.y/a"] {
+            XCTAssertNil(UserProfile.allowedPhotoURL(URL(string: text)), text)
+        }
+    }
+
+    func testDeclinedPersonCannotAskAgain() throws {
+        let service = InMemorySocialService(currentUserId: "ayse", profiles: [profile("ayse"), profile("mert")], friendships: [
+            Friendship(members: ["ayse", "mert"], requestedBy: "mert", status: .pending)
+        ])
+        let ayse = makeViewModel(service)
+        let person = try XCTUnwrap(ayse.incoming.first)
+        ayse.report(person.uid, profile: person.profile, reason: .name) { XCTAssertTrue($0) }
+        ayse.decline(person)
+        drain()
+        XCTAssertTrue(ayse.incoming.isEmpty)
+        XCTAssertEqual(service.reportedUsers, ["mert"])
+
+        service.currentUserId = "mert"
+        let mert = makeViewModel(service)
+        mert.sendRequest(to: "ayse")
+        drain()
+        XCTAssertEqual(mert.actionErrorMessage, SocialServiceError.requestRejected.errorDescription)
+    }
+
+    // MARK: - Birlikte okuma
+
+    func testBuddyReadSharesProgressAndHidesNotesAhead() throws {
+        let service = InMemorySocialService(currentUserId: "ayse", profiles: [profile("ayse"), profile("mert")], friendships: [
+            Friendship(members: ["ayse", "mert"], requestedBy: "mert", status: .accepted)
+        ])
+        let ayse = makeViewModel(service)
+        let reading = book("1").startingReading(at: Date()).addingReadingEntry(ReadingEntry(pagesRead: 100))
+        ayse.ownBooksDidChange([reading])
+        ayse.startBuddyRead(reading, with: try XCTUnwrap(ayse.friends.first)) { XCTAssertTrue($0) }
+        drain()
+
+        service.currentUserId = "mert"
+        let mert = makeViewModel(service)
+        let invited = try XCTUnwrap(mert.buddyReads.first)
+        XCTAssertEqual(invited.progress, ["ayse": 50])
+        mert.acceptBuddyRead(invited)
+        drain()
+        // Başka baskı, başka sayfa sayısı; karşılaştırma yüzdeyle yapılır
+        var other = book("2")
+        other.title = book("1").title
+        other.pageCount = 400
+        mert.ownBooksDidChange([other.startingReading(at: Date()).addingReadingEntry(ReadingEntry(pagesRead: 40))])
+        drain()
+        XCTAssertEqual(service.buddyReads.first?.progress, ["ayse": 50, "mert": 10])
+
+        service.currentUserId = "ayse"
+        ayse.addBuddyNote("ileride", to: try XCTUnwrap(service.buddyReads.first)) { XCTAssertTrue($0) }
+        drain()
+        let notes = try XCTUnwrap(service.buddyNotes[invited.id])
+        XCTAssertEqual(BuddyRead.visibleNotes(notes, for: "mert", percent: 10).hidden.map(\.percent), [50])
+        XCTAssertEqual(BuddyRead.visibleNotes(notes, for: "mert", percent: 50).shown.count, 1)
+        XCTAssertEqual(BuddyRead.visibleNotes(notes, for: "ayse", percent: 0).shown.count, 1)
+
+        ayse.block(try XCTUnwrap(ayse.friends.first))
+        drain()
+        XCTAssertTrue(service.buddyReads.isEmpty && service.buddyNotes.isEmpty)
+    }
+
     // MARK: - Yayımlama
+
+    func testLongLibraryIsSplitAndOnlyChangedPartDiffers() {
+        let books = (0..<450).map { book("\($0)") }
+        let library = SharedLibrary(reading: [], wantToRead: [], read: books)
+        let (head, parts) = library.split()
+        XCTAssertEqual(head.read.count, SharedLibrary.headSize)
+        XCTAssertEqual(parts.count, 4)
+        XCTAssertEqual(head.joined(with: parts), library)
+        var changed = books
+        changed[60].userRating = 1
+        let other = SharedLibrary(reading: [], wantToRead: [], read: changed).split()
+        XCTAssertEqual(parts.filter { other.parts[$0.key] != $0.value }.map(\.key), ["read-0"])
+    }
+
+    func testFailedPublishIsRetried() {
+        let service = InMemorySocialService(currentUserId: "ayse", profiles: [profile("ayse")], failsWrites: true)
+        let viewModel = SocialViewModel(service: service, publishDelay: 0.01, retryDelay: 0.05)
+        viewModel.start()
+        viewModel.libraryDidChange(SharedLibrary(reading: [book("1")], wantToRead: [], read: []))
+        drain(0.04)
+        XCTAssertTrue(viewModel.publishFailed)
+        service.failsWrites = false
+        drain(0.3)
+        XCTAssertFalse(viewModel.publishFailed)
+        XCTAssertEqual(service.publishCount, 1)
+    }
 
     func testLibraryIsPublishedOnceForRapidChangesAndOnlyWhenShared() {
         let service = InMemorySocialService(currentUserId: "ayse", profiles: [profile("ayse", shares: false)])

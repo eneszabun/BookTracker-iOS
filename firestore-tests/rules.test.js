@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from "firebase/firestore";
+import { Timestamp, collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 
-const lists = ["books", "wantToRead", "currentlyReading"];
+const lists = ["books", "wantToRead", "currentlyReading", "abandoned"];
 let environment;
 
 before(async () => {
@@ -52,4 +52,51 @@ test("users dışındaki yollar kapalıdır", async () => {
   const db = environment.authenticatedContext("ayse").firestore();
   await assertFails(getDocs(collection(db, "users")));
   await assertFails(setDoc(doc(db, "genel/kayit"), { a: 1 }));
+});
+
+// TestFlight'taki 4. derlemenin yazdığı bütün alanlar
+const fullBook = {
+  id: "/works/OL1W", firestoreId: "_works_OL1W", title: "Huzur", authors: ["Tanpınar"], description: "", language: "tr",
+  publishedDate: "1949", averageRating: 4.5, pageCount: 391, publisher: "YKY", categories: ["Roman"], isbn: "978",
+  imageLinks: { thumbnail: "https://x/y.jpg" }, industryIdentifiers: [{ type: "ISBN_13", identifier: "978" }],
+  userRating: 5, userReview: "Güzel", ratingsAverage: 4, firstPublishYear: 1949, editionCount: 3, authorKey: "OL1A",
+  openLibraryWorkKey: "/works/OL1W", readingStatus: "read", currentPage: 391, readDate: Timestamp.now(),
+  startedReadingDate: Timestamp.now(), readingEntries: [{ id: "e", date: Timestamp.now(), pagesRead: 3, note: "n" }],
+};
+const newFields = {
+  startPage: 10, pastReadings: [{ id: "p" }], unit: "minutes", durationMinutes: 600, addedDate: Timestamp.now(),
+  tags: ["ödünç"], isHidden: true, queueOrder: 1.5,
+};
+
+test("eski ve yeni sürümün kitapları yazılır, bozuk veri reddedilir", async () => {
+  const db = environment.authenticatedContext("ayse").firestore();
+  const ref = doc(db, "users/ayse/books/b");
+  await assertSucceeds(setDoc(ref, fullBook));
+  await assertSucceeds(setDoc(ref, { ...fullBook, ...newFields }));
+  await assertSucceeds(updateDoc(ref, { userRating: 3 }));
+  for (const bad of [
+    { userRating: 999 }, { userRating: -1 }, { title: 5 }, { title: "" }, { pageCount: "çok" }, { tags: "x" },
+    { readDate: "dün" }, { rolü: "admin" }, { userReview: "x".repeat(100001) }, { imageLinks: { a: "x" } }, { isHidden: "evet" },
+  ]) {
+    await assertFails(setDoc(ref, { ...fullBook, ...bad }));
+    await assertFails(updateDoc(ref, bad));
+  }
+  await assertFails(setDoc(doc(db, "users/ayse/baska/b"), fullBook));
+  await assertFails(setDoc(doc(db, "users/ayse/books/b/alt/c"), fullBook));
+});
+
+test("toplu içe aktarma sınırı kadar kitap tek seferde yazılır", async () => {
+  const db = environment.authenticatedContext("ayse").firestore();
+  const batch = writeBatch(db);
+  for (let index = 0; index < 400; index += 1) batch.set(doc(db, `users/ayse/books/k${index}`), { ...fullBook, ...newFields });
+  await assertSucceeds(batch.commit());
+});
+
+test("hedefler yalnızca sahibine açıktır", async () => {
+  const goals = { 2026: { kind: "pages", target: 5000 } };
+  const db = environment.authenticatedContext("ayse").firestore();
+  await assertSucceeds(setDoc(doc(db, "users/ayse"), { goals }, { merge: true }));
+  await assertFails(setDoc(doc(db, "users/ayse"), { goals: "x" }));
+  await assertFails(setDoc(doc(db, "users/ayse"), { goals, rol: "admin" }));
+  await assertFails(getDoc(doc(environment.authenticatedContext("mehmet").firestore(), "users/ayse")));
 });
