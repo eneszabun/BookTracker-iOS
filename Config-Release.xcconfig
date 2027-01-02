@@ -1,6 +1,2 @@
-// CocoaPods'un Release config'i ile yerel Secrets.xcconfig'i zincirler.
-// pod install her çalıştığında Pods xcconfig'i yeniden üretir; bu dosya
-// onu değiştirmeden #include eder, bu yüzden commit edilebilir.
-#include "Pods/Target Support Files/Pods-BookTracker-iOS/Pods-BookTracker-iOS.release.xcconfig"
-// Secrets.xcconfig yoksa (CI, yeni klon) anahtarsız derlenir
+// Google Books anahtarı yerel Secrets.xcconfig'ten gelir; dosya yoksa (CI, yeni klon) anahtarsız derlenir
 #include? "Secrets.xcconfig"

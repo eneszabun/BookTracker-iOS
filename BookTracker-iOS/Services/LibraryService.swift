@@ -1,16 +1,18 @@
 import Foundation
 
-/// Kullanıcının üç kitap listesi
-enum BookList: CaseIterable {
+/// Kullanıcının kitap listeleri
+enum BookList: String, Codable, CaseIterable {
     case read
     case wantToRead
     case currentlyReading
+    case abandoned
 
     var collectionName: String {
         switch self {
         case .read: return Constants.Firestore.booksCollection
         case .wantToRead: return Constants.Firestore.wantToReadCollection
         case .currentlyReading: return Constants.Firestore.currentlyReadingCollection
+        case .abandoned: return Constants.Firestore.abandonedCollection
         }
     }
 }
@@ -28,19 +30,28 @@ final class LibraryObservation {
     }
 }
 
+/// İçe aktarılacak kitap ve gideceği liste
+struct ListedBook: Codable, Equatable {
+    let list: BookList
+    let book: BookClass
+}
+
 /// Kitap listelerinin saklandığı katman
 protocol LibraryService: AnyObject {
     func observe(_ list: BookList, onChange: @escaping (Result<[BookClass], Error>) -> Void) -> LibraryObservation
 
     func add(_ book: BookClass, to list: BookList, completion: @escaping (Result<Void, Error>) -> Void)
     func remove(_ bookId: String, from list: BookList, completion: @escaping (Result<Void, Error>) -> Void)
-    func updatePageCount(for bookId: String, pageCount: Int, completion: @escaping (Result<Void, Error>) -> Void)
-    func updateCover(for bookId: String, in lists: [BookList], imageLinks: ImageLinks, completion: @escaping (Result<Void, Error>) -> Void)
+    /// Kitabın kayıtlı hâlini okuyup kuralı uygular ve sonucu tek seferde yazar
+    func perform(_ operation: LibraryOperation, on book: BookClass, completion: @escaping (Result<BookPlacement, Error>) -> Void)
+    func update(_ bookId: String, in lists: [BookList], change: BookChange, completion: @escaping (Result<Void, Error>) -> Void)
+    func updateQueue(_ orders: [String: Double], completion: @escaping (Result<Void, Error>) -> Void)
     func updateReadMeta(for book: BookClass, rating: Int?, updateRating: Bool, review: String?, updateReview: Bool, completion: @escaping (Result<Void, Error>) -> Void)
-    func deleteAllUserData(completion: @escaping (Result<Void, Error>) -> Void)
+    func importBooks(_ books: [ListedBook], completion: @escaping (Result<Void, Error>) -> Void)
 
-    func startReading(_ book: BookClass, completion: @escaping (Result<BookClass, Error>) -> Void)
-    func addReadingEntry(for book: BookClass, pagesRead: Int, note: String?, completion: @escaping (Result<BookClass, Error>) -> Void)
-    func removeReadingEntry(_ entryId: String, from book: BookClass, completion: @escaping (Result<BookClass, Error>) -> Void)
-    func markAsRead(_ book: BookClass, readDate: Date, completion: @escaping (Result<BookClass, Error>) -> Void)
+    /// Yıla göre hedefler
+    func observeGoals(onChange: @escaping (Result<[Int: ReadingGoal], Error>) -> Void) -> LibraryObservation
+    func saveGoal(_ goal: ReadingGoal, for year: Int, completion: @escaping (Result<Void, Error>) -> Void)
+
+    func deleteAllUserData(completion: @escaping (Result<Void, Error>) -> Void)
 }

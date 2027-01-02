@@ -53,7 +53,8 @@ final class SearchViewModelTests: XCTestCase {
         SearchViewModel(googleBooks: search, openLibrary: search, defaults: defaults, uid: uid, debounceInterval: debounce, preferredLanguage: { "tr" })
     }
 
-    private func settle(_ interval: TimeInterval = 0.02) {
+    /// Arama ana iş parçacığı ile birleştirme kuyruğu arasında birkaç kez gidip gelir; sabit süre yetmeyebilir
+    private func settle(_ interval: TimeInterval = 0.15) {
         let done = expectation(description: "bekleme")
         DispatchQueue.main.asyncAfter(deadline: .now() + interval) { done.fulfill() }
         wait(for: [done], timeout: 2)

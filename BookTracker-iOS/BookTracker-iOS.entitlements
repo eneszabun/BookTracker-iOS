@@ -6,5 +6,13 @@
 	<array>
 		<string>Default</string>
 	</array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.eneszabun.booktracker</string>
+	</array>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:booktracker-ios-afc12.web.app</string>
+	</array>
 </dict>
 </plist>

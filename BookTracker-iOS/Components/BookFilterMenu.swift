@@ -9,7 +9,7 @@ struct BookFilterMenu: View {
     var body: some View {
         Menu {
             Picker("Sıralama", selection: $filter.sort) {
-                ForEach(BookSortOption.allCases) { option in
+                ForEach(sortOptions) { option in
                     Text(option == .relevance ? defaultSortTitle : option.rawValue).tag(option)
                 }
             }
@@ -22,6 +22,8 @@ struct BookFilterMenu: View {
             valueMenu("Yazar", all: "Tüm yazarlar", values: books.flatMap { $0.authors }, selection: $filter.author)
             valueMenu("Tür", all: "Tüm türler", values: books.flatMap { $0.categories ?? [] }, selection: $filter.category)
 
+            valueMenu("Etiket", all: "Tüm etiketler", values: books.flatMap { $0.tags ?? [] }, selection: $filter.tag)
+
             if filter.isFiltering {
                 Button("Filtreleri temizle", systemImage: "xmark", role: .destructive) { filter.clearFilters() }
             }
@@ -30,6 +32,11 @@ struct BookFilterMenu: View {
         }
         .accessibilityLabel("Sırala ve filtrele")
         .accessibilityIdentifier("filter-menu")
+    }
+
+    /// Arama sonuçlarının eklenme tarihi yoktur
+    private var sortOptions: [BookSortOption] {
+        BookSortOption.allCases.filter { $0 != .recentlyAdded || books.contains { $0.addedDate != nil } }
     }
 
     @ViewBuilder

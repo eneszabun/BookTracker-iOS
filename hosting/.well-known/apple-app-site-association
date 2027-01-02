@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "FJKCQ5MNZ8.com.eneszabun.booktracker"
+        ],
+        "components": [
+          {
+            "/": "/u/*"
+          }
+        ]
+      }
+    ]
+  }
+}

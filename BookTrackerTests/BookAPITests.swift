@@ -193,4 +193,30 @@ final class BookAPITests: XCTestCase {
         let similar: [BookClass] = try wait { openLibrary.fetchBooksBySubject(subject: "Science fiction", limit: 5, completion: $0) }
         XCTAssertEqual(similar.first?.authors, ["Isaac Asimov"])
     }
+
+    func testISBNRecognition() {
+        XCTAssertTrue(ISBN.isValid("9789753630122") || ISBN.isValid("9789750719387"))
+        XCTAssertTrue(ISBN.isValid("9780306406157"))
+        for text in ["9780306406158", "8690000000005", "978030640615", "abc"] { XCTAssertFalse(ISBN.isValid(text), text) }
+        XCTAssertEqual(ISBN.normalized("978-0-306-40615-7"), "9780306406157")
+        XCTAssertEqual(ISBN.normalized("0-306-40615-2"), "0306406152")
+        XCTAssertNil(ISBN.normalized("1984"))
+    }
+
+    func testResponsesAreCachedUntilTheyExpireAndFailuresAreNot() {
+        var now = Date(), calls = 0
+        let cache = ResponseCache<Int>(lifetime: 60, limit: 2, now: { now })
+        func ask(_ key: String, _ result: Result<Int, Error> = .success(1)) {
+            cache.value(for: key, completion: { _ in }) { calls += 1; $0(result) }
+        }
+        ask("a", .failure(URLError(.timedOut)))
+        ask("a"); ask("a")
+        XCTAssertEqual(calls, 2)
+        now += 61
+        ask("a")
+        XCTAssertEqual(calls, 3)
+        now += 1
+        ask("b"); ask("c"); ask("a")
+        XCTAssertEqual(calls, 6, "Sınır aşılınca en eski yanıt silinir")
+    }
 }

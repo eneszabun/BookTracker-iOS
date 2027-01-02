@@ -6,6 +6,8 @@ struct BookRow: View {
     var status: ReadingStatus?
     /// `userRating` arkadaşa aitse "Puanı"
     var ratingOwner = "Puanın"
+    /// Durum etiketi olmadan ilerleme çizgisi gösterir
+    var showsProgress = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -33,9 +35,9 @@ struct BookRow: View {
 
     @ViewBuilder
     private var details: some View {
-        if let status, status == .reading {
+        if status == .reading || showsProgress {
             VStack(alignment: .leading, spacing: 6) {
-                if book.pageCount ?? 0 > 0 { ProgressLine(progress: book.progressFraction) }
+                if book.totalAmount ?? 0 > 0 { ProgressLine(progress: book.progressFraction) }
                 Text(book.progressText)
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
@@ -81,14 +83,16 @@ struct RatingLabel: View {
 
 extension BookClass {
     var progressFraction: Double {
-        guard let pageCount, pageCount > 0 else { return 0 }
-        return min(Double(currentPage ?? 0) / Double(pageCount), 1)
+        guard let totalAmount, totalAmount > 0 else { return 0 }
+        return min(Double(currentPage ?? 0) / Double(totalAmount), 1)
     }
 
     var progressText: String {
-        let page = currentPage ?? 0
-        guard let pageCount, pageCount > 0 else { return "\(page) sayfa okundu" }
-        return "\(page) / \(pageCount) sayfa · %\(Int(progressFraction * 100))"
+        let done = currentPage ?? 0
+        guard let totalAmount, totalAmount > 0 else {
+            return readingUnit == .pages ? "\(done) sayfa okundu" : "\(done) dakika dinlendi"
+        }
+        return "\(done) / \(totalAmount) \(readingUnit.name) · %\(Int(progressFraction * 100))"
     }
 }
 

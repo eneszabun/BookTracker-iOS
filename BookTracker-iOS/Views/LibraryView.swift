@@ -10,14 +10,10 @@ struct LibraryView: View {
     @State private var entryBook: BookClass?
     @State private var finishingBook: BookClass?
     @State private var removal: (book: BookClass, list: BookList)?
+    @State private var isAddingBook = false
+    @State private var isSorting = false
 
-    private var books: [BookClass] {
-        switch section {
-        case .currentlyReading: return library.currentlyReadingBooks
-        case .wantToRead: return library.wantToReadBooks
-        case .read: return library.readBooks
-        }
-    }
+    private var books: [BookClass] { library.books(in: section) }
 
     var body: some View {
         NavigationStack {
@@ -32,8 +28,13 @@ struct LibraryView: View {
             .screenBackground()
             .navigationTitle("Kütüphane")
             .navigationDestination(for: BookClass.self) { BookDetailView(book: $0) }
+            .navigationDestination(for: BuddyReadLink.self) { BuddyReadView(id: $0.id) }
             .searchable(text: $searchText, prompt: "Kitap veya yazar")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Elle kitap ekle", systemImage: "plus") { isAddingBook = true }
+                        .accessibilityIdentifier("add-manually")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     BookFilterMenu(filter: $filter, books: books, defaultSortTitle: section.defaultSortTitle)
                         .disabled(books.isEmpty)
@@ -43,6 +44,8 @@ struct LibraryView: View {
         .onChange(of: section) { filter.clearFilters() }
         .sheet(item: $entryBook) { ReadingEntrySheet(book: $0) }
         .sheet(item: $finishingBook) { FinishBookSheet(book: $0) }
+        .sheet(isPresented: $isAddingBook) { BookFormSheet() }
+        .sheet(isPresented: $isSorting) { QueueSheet() }
         .confirmationDialog(
             removal.map { "“\($0.book.title)” kaldırılsın mı?" } ?? "",
             isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),
@@ -61,6 +64,7 @@ struct LibraryView: View {
             Text("Okunuyor").tag(BookList.currentlyReading)
             Text("Okunacak").tag(BookList.wantToRead)
             Text("Okundu").tag(BookList.read)
+            Text("Yarım").tag(BookList.abandoned)
         }
         .pickerStyle(.segmented)
     }
@@ -88,6 +92,10 @@ struct LibraryView: View {
                     if filter.isFiltering {
                         Button("Filtreleri temizle") { filter.clearFilters() }
                             .fontWeight(.semibold)
+                    } else if section == .wantToRead, books.count > 1, filter.sort == .relevance {
+                        Button("Sırayı düzenle") { isSorting = true }
+                            .fontWeight(.semibold)
+                            .accessibilityIdentifier("sort-queue")
                     }
                 }
                 .font(.subheadline)
@@ -95,7 +103,7 @@ struct LibraryView: View {
 
                 ForEach(visible) { book in
                     NavigationLink(value: book) {
-                        BookRow(book: book, status: section == .currentlyReading ? .reading : nil)
+                        BookRow(book: book, status: section == .currentlyReading ? .reading : nil, showsProgress: section == .abandoned)
                             .cardStyle(padding: 12)
                     }
                     .buttonStyle(.plain)
@@ -112,9 +120,12 @@ struct LibraryView: View {
         case .currentlyReading:
             Button("Okuma ekle", systemImage: "plus") { entryBook = book }
             Button("Bitirdim", systemImage: "checkmark") { finishingBook = book }
+            Button("Yarım bıraktım", systemImage: "pause.circle") { library.abandon(book) }
         case .wantToRead:
             Button("Okumaya başla", systemImage: "book") { library.startReading(book) }
             Button("Okudum", systemImage: "checkmark") { finishingBook = book }
+        case .abandoned:
+            Button("Okumaya devam et", systemImage: "book") { library.startReading(book) }
         case .read:
             Button("Tekrar oku", systemImage: "arrow.counterclockwise") { library.startReading(book) }
         }
@@ -126,7 +137,7 @@ extension BookList {
     var removalWarning: String {
         switch self {
         case .read: return "Puanın, yorumun ve bu kitaba ait okuma günlüğün silinir."
-        case .currentlyReading: return "İlerlemen ve okuma günlüğün silinir."
+        case .currentlyReading, .abandoned: return "İlerlemen ve okuma günlüğün silinir."
         case .wantToRead: return "Kitap okunacaklar listenden çıkar."
         }
     }
@@ -136,7 +147,8 @@ extension BookList {
         switch self {
         case .read: return "Son bitirilen"
         case .currentlyReading: return "Son okunan"
-        case .wantToRead: return "Varsayılan (başlık)"
+        case .wantToRead: return "Okuma sırası"
+        case .abandoned: return "Son okunan"
         }
     }
 
@@ -145,6 +157,7 @@ extension BookList {
         case .read: return "Bitirdiğin kitaplar burada"
         case .currentlyReading: return "Şu an okuduğun kitap yok"
         case .wantToRead: return "Okunacaklar listen boş"
+        case .abandoned: return "Yarım bıraktığın kitap yok"
         }
     }
 
@@ -152,6 +165,7 @@ extension BookList {
         switch self {
         case .read: return "Bir kitabı bitirdiğinde puanın ve notlarınla burada saklanır."
         case .currentlyReading: return "Bir kitaba başladığında kaldığın sayfayı buradan takip edersin."
+        case .abandoned: return "Bıraktığın kitaplar ilerlemesi ve notlarıyla burada durur; istediğinde devam edersin."
         case .wantToRead: return "Merak ettiğin kitapları kaydet, sıradakini seçmek kolaylaşsın."
         }
     }
@@ -161,6 +175,7 @@ extension BookList {
         case .read: return "checkmark.circle"
         case .currentlyReading: return "book"
         case .wantToRead: return "bookmark"
+        case .abandoned: return "pause.circle"
         }
     }
 }

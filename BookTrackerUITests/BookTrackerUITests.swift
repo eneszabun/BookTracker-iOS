@@ -46,8 +46,10 @@ final class BookTrackerUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         _ = element.waitForExistence(timeout: 5)
         var attempts = 0
-        while !isComfortablyVisible(element), attempts < 14 {
-            app.swipeUp(velocity: .slow)
+        while !isComfortablyVisible(element), attempts < 24 {
+            // swipeUp küçük ekranda öğeyi atlayabiliyor; kısa ve ivmesiz sürükle
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)), withVelocity: .default, thenHoldForDuration: 0.1)
             attempts += 1
         }
         XCTAssertTrue(element.exists && element.isHittable, "\(element) erişilebilir değil", file: file, line: line)
@@ -106,6 +108,35 @@ final class BookTrackerUITests: XCTestCase {
         assertVisible(alert)
         alert.buttons["Hesabı sil"].tap()
         assertVisible(element("google-sign-in"))
+    }
+
+    func testGuestKeepsBookOnDeviceAndSeesSignInForFriends() {
+        launch("-UITestSignedOut")
+        scrollAndTap(element("guest-mode"))
+        addBookManually("Misafir Kitabı", pages: "100")
+        openTab("Arkadaşlar")
+        assertVisible(text(containing: "Arkadaşların için giriş yap"))
+        capture("40-misafir-arkadaslar")
+
+        openTab("Profil")
+        scrollAndTap(app.buttons["delete-account"])
+        app.alerts.firstMatch.buttons.matching(NSPredicate(format: "label != 'Vazgeç'")).firstMatch.tap()
+        assertVisible(element("guest-mode"))
+    }
+
+    private func addBookManually(_ title: String, pages: String) {
+        openTab("Kütüphane")
+        element("add-manually").tap()
+        let field = app.textFields["form-title"]
+        assertVisible(field)
+        field.tap()
+        field.typeText(title)
+        app.textFields["form-authors"].tap()
+        app.textFields["form-authors"].typeText("Deneme Yazarı")
+        scrollAndTap(app.textFields["form-pages"])
+        app.textFields["form-pages"].typeText(pages)
+        app.buttons["save-book"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
     }
 
     // MARK: - Ekran turu
@@ -268,6 +299,56 @@ final class BookTrackerUITests: XCTestCase {
         XCTAssertTrue(element("book-w2").waitForNonExistence(timeout: 5))
         app.segmentedControls.buttons["Okunuyor"].tap()
         assertVisible(element("book-w2"))
+    }
+
+    func testTagFilterAndRatingAreReflectedInLibrary() {
+        launch()
+        openTab("Kütüphane")
+        assertVisible(element("book-r1"))
+        element("book-r1").tap()
+        assertVisible(element("more-menu"))
+        element("more-menu").tap()
+        app.buttons["Etiketler"].tap()
+        let field = app.textFields["tag-field"]
+        assertVisible(field)
+        field.tap()
+        field.typeText("ödünç")
+        app.buttons["add-tag"].tap()
+        capture("41-etiketler")
+        app.buttons["save-tags"].tap()
+        assertVisible(element("detail-tags"))
+    }
+
+    func testAbandonedBookMovesToItsList() {
+        launch()
+        openTab("Kütüphane")
+        assertVisible(element("book-r1"))
+        element("book-r1").tap()
+        assertVisible(element("more-menu"))
+        element("more-menu").tap()
+        app.buttons["Yarım bıraktım"].tap()
+        assertVisible(app.buttons["Devam et"])
+        capture("42-yarim-birakildi")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(element("book-r1").waitForNonExistence(timeout: 5))
+        app.segmentedControls.buttons["Yarım"].tap()
+        assertVisible(element("book-r1"))
+    }
+
+    func testProfileScreensOpen() {
+        launch()
+        openTab("Profil")
+        scrollAndTap(element("open-recap"))
+        assertVisible(element("share-recap"))
+        capture("43-yil-ozeti")
+        app.buttons["Kapat"].tap()
+        scrollAndTap(element("open-notes"))
+        assertVisible(app.navigationBars.buttons.firstMatch)
+        capture("44-notlar")
+        app.navigationBars.buttons.firstMatch.tap()
+        scrollAndTap(element("open-import"))
+        assertVisible(element("import-csv"))
+        capture("45-ice-aktar")
     }
 
     func testFinishWithDate() {
@@ -479,6 +560,45 @@ final class BookTrackerUITests: XCTestCase {
         confirm.tap()
         assertVisible(element("friend-ayse"))
         XCTAssertTrue(element("friend-can").waitForNonExistence(timeout: 5))
+    }
+
+    func testBuddyReadingHidesNotesAheadOfReader() {
+        launch()
+        openTab("Arkadaşlar")
+        scrollAndTap(element("join-ortak"))
+        scrollAndTap(element("buddy-ortak"))
+        assertVisible(text(containing: "Başlangıç çok güzel."))
+        XCTAssertFalse(text(containing: "Sonunu hiç beklemiyordum!").exists)
+        assertVisible(element("hidden-notes"))
+        capture("46-birlikte-okuma")
+        let note = element("buddy-note")
+        scrollAndTap(note)
+        note.typeText("Ben de sevdim")
+        scrollAndTap(element("send-buddy-note"))
+        assertVisible(text(containing: "Ben de sevdim"))
+    }
+
+    func testIncomingRequestCanBeReportedAndBlocked() {
+        launch()
+        openTab("Arkadaşlar")
+        scrollAndTap(element("safety-mert"))
+        app.buttons["Şikâyet et"].firstMatch.tap()
+        app.buttons["Uygunsuz ad"].firstMatch.tap()
+        assertVisible(app.alerts["Şikâyetin alındı"])
+        capture("47-sikayet")
+        app.alerts.buttons["Tamam"].tap()
+        scrollAndTap(element("safety-mert"))
+        app.buttons["Engelle"].firstMatch.tap()
+        app.alerts.buttons["Engelle"].tap()
+        XCTAssertTrue(element("accept-mert").waitForNonExistence(timeout: 5))
+    }
+
+    func testInviteLinkOpensAddFriend() {
+        launch()
+        assertVisible(element("add-entry"))
+        app.open(URL(string: "booktracker://u/elif")!)
+        assertVisible(element("send-request"))
+        capture("48-davet")
     }
 
     // MARK: - Erişilebilirlik

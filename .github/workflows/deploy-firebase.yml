@@ -1,0 +1,40 @@
+name: Firebase yayını
+
+# main'e giren kural ve sayfa değişikliklerini, kural testleri geçerse yayımlar
+on:
+  push:
+    branches: [ main ]
+    paths: [ firestore.rules, firestore.indexes.json, firebase.json, "hosting/**", "firestore-tests/**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+    - uses: actions/checkout@v5
+    - uses: actions/setup-java@v5
+      with: { distribution: temurin, java-version: 21 }
+    - uses: actions/setup-node@v5
+      with: { node-version: 22 }
+    - working-directory: firestore-tests
+      run: |
+        npm ci
+        npm test
+    - if: env.SERVICE_ACCOUNT == ''
+      run: echo "::warning::FIREBASE_SERVICE_ACCOUNT tanımlı değil; yayın atlandı."
+    - if: env.SERVICE_ACCOUNT != ''
+      run: |
+        export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase.json"
+        printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+        firestore-tests/node_modules/.bin/firebase deploy --only firestore:rules,firestore:indexes,hosting --non-interactive
+        rm "$GOOGLE_APPLICATION_CREDENTIALS"

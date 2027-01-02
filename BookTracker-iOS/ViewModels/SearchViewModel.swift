@@ -28,6 +28,7 @@ final class SearchViewModel: ObservableObject {
     private let preferredLanguage: () -> String
     private let recentsKey: String
 
+    private let workQueue = DispatchQueue(label: "search.merge", qos: .userInitiated)
     private var currentQuery = ""
     private(set) var currentOffset = 0
     private var totalCount = 0
@@ -124,7 +125,8 @@ final class SearchViewModel: ObservableObject {
         isLoading = true
         errorMessage = nil
 
-        googleBooks.searchBooks(query: query) { [weak self] result in
+        // ISBN yazımındaki tireler eşleşmeyi bozar
+        googleBooks.searchBooks(query: ISBN.normalized(query).map { "isbn:\($0)" } ?? query) { [weak self] result in
             DispatchQueue.main.async {
                 guard let self, token == self.currentSearchToken else { return }
                 if case .success(let books) = result, !books.isEmpty {
@@ -136,28 +138,45 @@ final class SearchViewModel: ObservableObject {
         }
     }
 
-    private func completeWithPreferredLanguage(_ books: [BookClass], query: String, token: UUID) {
-        let code = preferredLanguage()
-        let isISBN = query.filter(\.isNumber).count >= 10
-        guard !isISBN, merged(books).filter(isPreferred).count < Self.minimumPreferredCount else {
-            show(books, query: query)
-            return
-        }
-        googleBooks.searchBooks(query: query, inLanguage: code) { [weak self] result in
+    /// Baskı birleştirme yavaş cihazda ekranı dondurabilir; ana iş parçacığı dışında yapılır ve
+    /// sonuç, bu arada yeni arama başlamadıysa gösterilir
+    private func merge(_ books: [BookClass], token: UUID, then handle: @escaping ([BookClass]) -> Void) {
+        let preferred = LanguagePreferenceManager.language2To3(preferredLanguage())
+        workQueue.async { [weak self] in
+            let merged = BookClass.mergingEditions(Self.prioritizedByPreferredLanguage(books, preferred: preferred), preferred: preferred)
             DispatchQueue.main.async {
                 guard let self, token == self.currentSearchToken else { return }
-                let extra = ((try? result.get()) ?? []).filter(self.isPreferred)
-                self.show(books + extra, query: query)
+                handle(merged)
             }
         }
     }
 
-    private func show(_ results: [BookClass], query: String) {
+    private func completeWithPreferredLanguage(_ books: [BookClass], query: String, token: UUID) {
+        merge(books, token: token) { [weak self] works in
+            guard let self else { return }
+            guard ISBN.normalized(query) == nil, works.filter(self.isPreferred).count < Self.minimumPreferredCount else {
+                self.show(works, query: query)
+                return
+            }
+            self.googleBooks.searchBooks(query: query, inLanguage: self.preferredLanguage()) { [weak self] result in
+                DispatchQueue.main.async {
+                    guard let self, token == self.currentSearchToken else { return }
+                    let extra = ((try? result.get()) ?? []).filter(self.isPreferred)
+                    guard !extra.isEmpty else {
+                        self.show(works, query: query)
+                        return
+                    }
+                    self.merge(works + extra, token: token) { [weak self] in self?.show($0, query: query) }
+                }
+            }
+        }
+    }
+
+    private func show(_ all: [BookClass], query: String) {
         // Kapağı bulunmayan nadir baskılar, adı aranan kitabın kendisi değilse sona kalır
         let isUpfront: (BookClass) -> Bool = {
             $0.displayImageURL != nil || BookListFilter.normalized($0.mainTitle) == BookListFilter.normalized(query)
         }
-        let all = merged(results)
         let works = all.filter(isUpfront) + all.filter { !isUpfront($0) }
         // Dili bilinmeyen kitap gizlenmez
         let isOther: (BookClass) -> Bool = { !$0.language.isEmpty && !self.isPreferred($0) }
@@ -177,11 +196,6 @@ final class SearchViewModel: ObservableObject {
         LanguagePreferenceManager.normalizedLanguageCode(book.language) == LanguagePreferenceManager.language2To3(preferredLanguage())
     }
 
-    private func merged(_ books: [BookClass]) -> [BookClass] {
-        let preferred = LanguagePreferenceManager.language2To3(preferredLanguage())
-        return BookClass.mergingEditions(Self.prioritizedByPreferredLanguage(books, preferred: preferred), preferred: preferred)
-    }
-
     private func fetchFromOpenLibrary(offset: Int, isLoadMore: Bool, token: UUID) {
         if isLoadMore { isLoadingMore = true }
         let query = currentQuery
@@ -189,22 +203,22 @@ final class SearchViewModel: ObservableObject {
         openLibrary.searchBooks(query: query, offset: offset, limit: pageSize) { [weak self] result in
             DispatchQueue.main.async {
                 guard let self, token == self.currentSearchToken else { return }
-                self.isLoading = false
-                self.isLoadingMore = false
-
                 switch result {
                 case .success(let page):
-                    self.isPaginated = true
-                    self.totalCount = page.totalCount
-                    self.currentOffset = offset
-                    self.completedQuery = query
-                    self.otherLanguageBooks = []
-                    let incoming = self.merged(page.books)
-                    self.books = BookClass.mergingEditions(
-                        (isLoadMore ? self.books : []) + incoming,
-                        preferred: LanguagePreferenceManager.language2To3(self.preferredLanguage())
-                    )
+                    self.merge((isLoadMore ? self.books : []) + page.books, token: token) { [weak self] works in
+                        guard let self else { return }
+                        self.isLoading = false
+                        self.isLoadingMore = false
+                        self.isPaginated = true
+                        self.totalCount = page.totalCount
+                        self.currentOffset = offset
+                        self.completedQuery = query
+                        self.otherLanguageBooks = []
+                        self.books = works
+                    }
                 case .failure(let error):
+                    self.isLoading = false
+                    self.isLoadingMore = false
                     // Sonraki sayfa yüklenemezse eldeki sonuçlar korunur
                     guard !isLoadMore else {
                         self.loadMoreFailed = true

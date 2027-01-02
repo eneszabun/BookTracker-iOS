@@ -1,0 +1,51 @@
+name: TestFlight
+
+# Sürüm etiketi (ör. v1.1) gönderilince arşivler ve yükler. Derleme numarası kendiliğinden artar.
+on:
+  push:
+    tags: [ "v*" ]
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    environment: testflight
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+    - uses: actions/checkout@v5
+    - name: Gizli dosyaları yaz
+      env:
+        ASC_KEY: ${{ secrets.ASC_KEY }}
+        FIREBASE_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_API_KEY }}
+      run: |
+        for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY FIREBASE_PLIST BOOKS_KEY; do
+          [ -n "${!name}" ] || { echo "::error::$name tanımlı değil (README, TestFlight bölümü)."; exit 1; }
+        done
+        printf '%s' "$ASC_KEY" > "$RUNNER_TEMP/asc.p8"
+        printf '%s' "$FIREBASE_PLIST" > BookTracker-iOS/GoogleService-Info.plist
+        printf 'GOOGLE_BOOKS_API_KEY = %s\n' "$BOOKS_KEY" > Secrets.xcconfig
+        python3 scripts/prepare-testflight.py
+    - name: Arşivle ve yükle
+      run: |
+        set -o pipefail
+        version="${GITHUB_REF_NAME#v}"
+        # İlk dört derleme elle yüklendi
+        build=$((GITHUB_RUN_NUMBER + 4))
+        auth=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+        xcodebuild archive -project BookTracker-iOS.xcodeproj -scheme BookTracker-iOS -destination "generic/platform=iOS" \
+          -derivedDataPath build -archivePath build/BookTracker.xcarchive \
+          MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" "${auth[@]}" | grep -E "error:|\\*\\* "
+        plutil -create xml1 export.plist
+        plutil -insert method -string app-store-connect export.plist
+        plutil -insert destination -string upload export.plist
+        plutil -insert teamID -string FJKCQ5MNZ8 export.plist
+        xcodebuild -exportArchive -archivePath build/BookTracker.xcarchive -exportPath build/export \
+          -exportOptionsPlist export.plist "${auth[@]}"
+    - if: always()
+      run: rm -f "$RUNNER_TEMP/asc.p8" Secrets.xcconfig BookTracker-iOS/GoogleService-Info.plist

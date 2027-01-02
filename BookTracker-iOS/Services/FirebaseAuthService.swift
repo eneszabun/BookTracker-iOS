@@ -9,6 +9,16 @@ import UIKit
 final class FirebaseAuthService: AuthService {
     private var currentNonce: String?
     private var appleReauthentication: AppleReauthentication?
+    private var stateListener: AuthStateDidChangeListenerHandle?
+
+    var onSessionEnd: (() -> Void)? {
+        didSet {
+            guard stateListener == nil else { return }
+            stateListener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+                if user == nil { self?.onSessionEnd?() }
+            }
+        }
+    }
 
     var currentAccount: UserAccount? {
         guard let user = Auth.auth().currentUser else { return nil }

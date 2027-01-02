@@ -1,5 +1,4 @@
 import UIKit
-import GoogleSignIn
 import FirebaseCore
 
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -12,14 +11,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         if UITestConfiguration.current != nil { return true }
         #endif
         FirebaseApp.configure()
+        Telemetry.applyPreferences()
         return true
-    }
-    
-    func application(
-        _ app: UIApplication,
-        open url: URL,
-        options: [UIApplication.OpenURLOptionsKey: Any] = [:]
-    ) -> Bool {
-        return GIDSignIn.sharedInstance.handle(url)
     }
 }

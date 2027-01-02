@@ -11,8 +11,14 @@ struct BookDetailView: View {
     @State private var isAddingEntry = false
     @State private var isFinishing = false
     @State private var isReviewing = false
-    @State private var isEditingPageCount = false
-    @State private var pageCountText = ""
+    @State private var isEditingTotal = false
+    @State private var isAddingNote = false
+    @State private var isInviting = false
+    @EnvironmentObject private var social: SocialViewModel
+    @State private var isEditingDates = false
+    @State private var isEditingTags = false
+    @State private var isEditingDetails = false
+    @State private var editedEntry: ReadingEntry?
     @State private var listToRemoveFrom: BookList?
     @State private var isDescriptionExpanded = false
     @State private var isPickingCover = false
@@ -31,6 +37,10 @@ struct BookDetailView: View {
         return version
     }
     private var status: ReadingStatus? { library.status(of: book.id) }
+    /// Kitabın kendisi listelerde yokken kayıtlı olan başka baskısı
+    private var otherEdition: BookClass? {
+        status == nil ? library.savedEdition(of: book).flatMap { $0.id == book.id ? nil : $0 } : nil
+    }
 
     var body: some View {
         ScrollView {
@@ -39,20 +49,33 @@ struct BookDetailView: View {
                 if let friend {
                     friendCard(friend).padding(.horizontal, Constants.UI.spacing)
                 }
+                if let otherEdition, let otherStatus = library.status(of: otherEdition.id) {
+                    editionCard(otherEdition, status: otherStatus).padding(.horizontal, Constants.UI.spacing)
+                }
                 actions
                     .padding(.horizontal, Constants.UI.spacing)
-                if status == .reading {
-                    ReadingLogSection(book: stored, onEditPageCount: beginEditingPageCount) { entry in
-                        library.removeReadingEntry(entry.id, from: stored)
-                    }
-                    .padding(.horizontal, Constants.UI.spacing)
+                if status == .reading, let read = social.buddyRead(for: stored) {
+                    BuddyReadRow(read: read).padding(.horizontal, Constants.UI.spacing)
+                }
+                if let tags = stored.tags, !tags.isEmpty {
+                    Label(tags.joined(separator: ", "), systemImage: "tag")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.textSecondary)
+                        .padding(.horizontal, Constants.UI.spacing)
+                        .accessibilityIdentifier("detail-tags")
                 }
                 if status == .read {
                     evaluation.padding(.horizontal, Constants.UI.spacing)
-                    if let entries = stored.readingEntries, !entries.isEmpty {
-                        ReadingLogSection(book: stored)
-                            .padding(.horizontal, Constants.UI.spacing)
-                    }
+                }
+                if status == .reading || status == .abandoned || (status == .read && stored.readingEntries?.isEmpty == false) {
+                    ReadingLogSection(
+                        book: stored,
+                        showsProgress: status != .read,
+                        onEditTotal: { isEditingTotal = true },
+                        onEdit: { editedEntry = $0 },
+                        onDelete: { library.removeReadingEntry($0.id, from: stored) }
+                    )
+                    .padding(.horizontal, Constants.UI.spacing)
                 }
                 if !detail.description.isEmpty {
                     descriptionSection.padding(.horizontal, Constants.UI.spacing)
@@ -73,6 +96,15 @@ struct BookDetailView: View {
             ToolbarItem(placement: .topBarTrailing) { moreMenu }
         }
         .onAppear { detail.load() }
+        .onChange(of: detail.suggestedPageCount) { fillMissingPageCount() }
+        .onChange(of: status) { fillMissingPageCount() }
+        .sheet(isPresented: $isInviting) { BuddyPickerSheet(book: stored) }
+        .sheet(isPresented: $isAddingNote) { NoteSheet(book: stored) }
+        .sheet(isPresented: $isEditingDates) { FinishBookSheet(book: stored, isEditingDates: true) }
+        .sheet(isPresented: $isEditingTags) { TagsSheet(book: stored) }
+        .sheet(isPresented: $isEditingDetails) { BookFormSheet(book: stored) }
+        .sheet(item: $editedEntry) { EditEntrySheet(book: stored, entry: $0) }
+        .totalEditor(isPresented: $isEditingTotal, book: stored)
         .sheet(isPresented: $isAddingEntry) { ReadingEntrySheet(book: stored) }
         .sheet(isPresented: $isFinishing) { FinishBookSheet(book: stored) }
         .sheet(isPresented: $isReviewing) { ReviewSheet(book: stored, draft: library.unsavedReviews[book.id]) }
@@ -81,15 +113,6 @@ struct BookDetailView: View {
         }
         .onChange(of: detail.suggestedCover?.thumbnail) {
             if stored.displayImageURL == nil, let cover = detail.suggestedCover { setCover(cover) }
-        }
-        .alert("Kaç sayfa?", isPresented: $isEditingPageCount) {
-            TextField("Sayfa sayısı", text: $pageCountText).keyboardType(.numberPad)
-            Button("Kaydet") {
-                library.updatePageCount(for: stored, pageCount: Int(pageCountText) ?? 0)
-            }
-            Button("Vazgeç", role: .cancel) {}
-        } message: {
-            Text("Elindeki baskının sayfa sayısını gir; ilerlemen buna göre hesaplanır.")
         }
         .confirmationDialog(
             "Listeden kaldırılsın mı?",
@@ -102,6 +125,13 @@ struct BookDetailView: View {
         } message: { list in
             Text(list.removalWarning)
         }
+    }
+
+    /// Kaynağın vermediği sayfa sayısı başka baskıdan tamamlanır; kullanıcının girdiği değere dokunulmaz
+    private func fillMissingPageCount() {
+        guard let pages = detail.suggestedPageCount, status == .reading || status == .wantToRead,
+              stored.pageCount ?? 0 <= 0, pages >= (stored.readingUnit == .pages ? stored.currentPage ?? 0 : 0) else { return }
+        library.update(stored, .pageCount(pages))
     }
 
     private func setCover(_ links: ImageLinks) {
@@ -119,13 +149,13 @@ struct BookDetailView: View {
             BookCover(book: stored, url: stored.largeImageURL ?? detail.coverURL, width: 168)
                 .padding(.top, 12)
             VStack(spacing: 6) {
-                Text(book.title)
+                Text(stored.title)
                     .font(.title.weight(.bold))
                     .foregroundStyle(Theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("detail-title")
-                Text(book.authorText)
+                Text(stored.authorText)
                     .font(.title3)
                     .foregroundStyle(Theme.textSecondary)
                 let badges = typeSize.isAccessibilitySize
@@ -178,6 +208,24 @@ struct BookDetailView: View {
         .accessibilityIdentifier("friend-context")
     }
 
+    private func editionCard(_ edition: BookClass, status: ReadingStatus) -> some View {
+        NavigationLink(value: edition) {
+            HStack(spacing: 12) {
+                BookRow(book: edition, status: status)
+                Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
+            }
+        }
+        .buttonStyle(.plain)
+        .safeAreaInset(edge: .top, spacing: 10) {
+            Text("Bu eserin başka bir baskısı kütüphanende")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .cardStyle()
+        .accessibilityIdentifier("other-edition")
+    }
+
     // MARK: - İşlemler
 
     @ViewBuilder
@@ -195,6 +243,11 @@ struct BookDetailView: View {
                     .buttonStyle(FilledButtonStyle(kind: .secondary))
             case .read:
                 Button("Tekrar oku") { library.startReading(stored) }
+                    .buttonStyle(FilledButtonStyle(kind: .secondary))
+            case .abandoned:
+                Button("Devam et") { library.startReading(stored) }
+                    .buttonStyle(FilledButtonStyle())
+                Button("Bitirdim") { isFinishing = true }
                     .buttonStyle(FilledButtonStyle(kind: .secondary))
             case .wantToRead:
                 Button("Okumaya başla") { library.startReading(stored) }
@@ -219,9 +272,30 @@ struct BookDetailView: View {
             if status == nil {
                 Button("Okudum", systemImage: "checkmark") { isFinishing = true }
             }
+            if let status {
+                if status != .wantToRead {
+                    Button("Not ekle", systemImage: "note.text.badge.plus") { isAddingNote = true }
+                }
+                Button("Etiketler", systemImage: "tag") { isEditingTags = true }
+                Button("Bilgileri düzelt", systemImage: "pencil") { isEditingDetails = true }
+                let isHidden = stored.isHidden == true
+                Button(isHidden ? "Arkadaşlara göster" : "Arkadaşlardan gizle", systemImage: isHidden ? "eye" : "eye.slash") {
+                    library.update(stored, .hidden(!isHidden))
+                }
+            }
+            if status == .reading || status == .wantToRead {
+                unitButton
+            }
+            if status == .reading, !social.friends.isEmpty, social.buddyRead(for: stored) == nil {
+                Button("Birlikte oku", systemImage: "person.2") { isInviting = true }
+            }
             if status == .reading {
-                Button("Sayfa sayısını düzelt", systemImage: "number", action: beginEditingPageCount)
-                Button("Okumayı bırak", systemImage: "trash", role: .destructive) { listToRemoveFrom = .currentlyReading }
+                Button(stored.readingUnit == .pages ? "Sayfa sayısını düzelt" : "Süreyi düzelt", systemImage: "number") { isEditingTotal = true }
+                Button("Yarım bıraktım", systemImage: "pause.circle") { library.abandon(stored) }
+                Button("İlerlemeyi sil", systemImage: "trash", role: .destructive) { listToRemoveFrom = .currentlyReading }
+            }
+            if status == .abandoned {
+                Button("Listeden kaldır", systemImage: "trash", role: .destructive) { listToRemoveFrom = .abandoned }
             }
             if status == .wantToRead {
                 Button("Listeden kaldır", systemImage: "bookmark.slash", role: .destructive) { listToRemoveFrom = .wantToRead }
@@ -236,9 +310,15 @@ struct BookDetailView: View {
         .accessibilityIdentifier("more-menu")
     }
 
-    private func beginEditingPageCount() {
-        pageCountText = stored.pageCount.map(String.init) ?? ""
-        isEditingPageCount = true
+    /// Sayfa ve dakika birbirine çevrilemez; birim yalnızca ilerleme yokken değişir
+    @ViewBuilder
+    private var unitButton: some View {
+        if (stored.currentPage ?? 0) == 0 {
+            let isPages = stored.readingUnit == .pages
+            Button(isPages ? "Sesli kitap: dakikayla takip et" : "Sayfayla takip et", systemImage: isPages ? "headphones" : "book") {
+                library.update(stored, .unit(isPages ? .minutes : .pages))
+            }
+        }
     }
 
     // MARK: - Değerlendirme
@@ -257,8 +337,15 @@ struct BookDetailView: View {
                 Button(reviewButtonTitle, systemImage: "square.and.pencil") { isReviewing = true }
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: 44)
-                if let date = stored.readDate {
-                    Text("\(date.longTurkishText) tarihinde bitirdin.")
+                Text(stored.readDate.map { "\($0.longTurkishText) tarihinde bitirdin." } ?? "Bitiş tarihi bilinmiyor.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("finish-date")
+                Button("Tarihleri düzelt", systemImage: "calendar") { isEditingDates = true }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                ForEach((stored.pastReadings ?? []).reversed()) { reading in
+                    Text("Önceki okuma: " + (reading.finishedDate?.longTurkishText ?? "tarihi bilinmiyor") + (reading.rating.map { " · Puanın \($0)" } ?? ""))
                         .font(.subheadline)
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -321,6 +408,15 @@ struct BookDetailView: View {
                 }
                 .padding(.horizontal, Constants.UI.spacing)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Constants.UI.cornerRadius, style: .continuous))
+                if let url = book.sourceURL {
+                    // Google Books kullanım koşulları kitabın kendi sayfasına görünür bağlantı ister
+                    Link(destination: url) {
+                        Label(book.isFromOpenLibrary ? "Open Library'de gör" : "Google Books'ta gör", systemImage: "arrow.up.right.square")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("source-link")
+                }
             }
         }
     }
@@ -329,12 +425,12 @@ struct BookDetailView: View {
         var items: [(label: String, value: String)] = []
         if let pages = stored.pageCount, pages > 0 { items.append(("Sayfa", "\(pages)")) }
         if let date = book.publishedDateText { items.append(("Yayın tarihi", date)) }
-        if let publisher = book.publisher, !publisher.isEmpty { items.append(("Yayıncı", publisher)) }
+        if let publisher = stored.publisher, !publisher.isEmpty { items.append(("Yayıncı", publisher)) }
         if !detail.subjects.isEmpty { items.append(("Tür", detail.subjects.prefix(3).joined(separator: ", "))) }
         if !book.language.isEmpty {
             items.append(("Dil", LanguagePreferenceManager.displayName(for: book.language)))
         }
-        if let isbn = book.isbn, !isbn.isEmpty { items.append(("ISBN", isbn)) }
+        if let isbn = stored.isbn, !isbn.isEmpty { items.append(("ISBN", isbn)) }
         return items
     }
 }
@@ -343,8 +439,10 @@ struct BookDetailView: View {
 
 private struct ReadingLogSection: View {
     let book: BookClass
-    var onEditPageCount: (() -> Void)?
-    var onDelete: ((ReadingEntry) -> Void)?
+    let showsProgress: Bool
+    let onEditTotal: () -> Void
+    let onEdit: (ReadingEntry) -> Void
+    let onDelete: (ReadingEntry) -> Void
 
     @State private var entryToDelete: ReadingEntry?
 
@@ -356,22 +454,7 @@ private struct ReadingLogSection: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Okuma günlüğü")
             VStack(alignment: .leading, spacing: 14) {
-                if onDelete != nil {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if book.pageCount ?? 0 > 0 {
-                            ProgressLine(progress: book.progressFraction)
-                        }
-                        Text(book.progressText)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(Theme.textPrimary)
-                            .accessibilityIdentifier("detail-progress")
-                        if book.pageCount ?? 0 <= 0, let onEditPageCount {
-                            Button("Toplam sayfa sayısını ekle", action: onEditPageCount)
-                                .font(.subheadline.weight(.semibold))
-                                .frame(minHeight: 44)
-                        }
-                    }
-                }
+                if showsProgress { progress }
                 if entries.isEmpty {
                     Text("Henüz giriş yok. Okudukça ekle, ilerlemen burada birikir.")
                         .font(.subheadline)
@@ -389,42 +472,83 @@ private struct ReadingLogSection: View {
             titleVisibility: .visible,
             presenting: entryToDelete
         ) { entry in
-            Button("Girişi sil", role: .destructive) { onDelete?(entry) }
+            Button("Girişi sil", role: .destructive) { onDelete(entry) }
             Button("Vazgeç", role: .cancel) {}
         } message: { entry in
-            Text("\(entry.pagesRead) sayfa ilerlemenden düşülür." + (entry.note?.isEmpty == false ? " Bu girişteki notun da silinir." : ""))
+            Text(deletionWarning(for: entry))
         }
     }
 
+    private var progress: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if book.totalAmount ?? 0 > 0 {
+                ProgressLine(progress: book.progressFraction)
+            }
+            Text(book.progressText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityIdentifier("detail-progress")
+            if let date = book.estimatedFinish() {
+                Text("Bu hızla tahmini bitiş: \(date.shortTurkishText)")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("estimated-finish")
+            }
+            if let start = book.startPage, start > 0 {
+                Text("Takip \(start). \(book.readingUnit.name)dan başladı.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            if book.totalAmount ?? 0 <= 0 {
+                Button(book.readingUnit == .pages ? "Toplam sayfa sayısını ekle" : "Toplam süreyi ekle", action: onEditTotal)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+            }
+        }
+    }
+
+    private func deletionWarning(for entry: ReadingEntry) -> String {
+        let amount = entry.pagesRead > 0 && showsProgress ? "\(amountText(entry)) ilerlemenden düşülür." : ""
+        return [amount, entry.note?.isEmpty == false ? "Bu girişteki notun da silinir." : ""].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    private func amountText(_ entry: ReadingEntry) -> String {
+        entry.pagesRead > 0 ? "\(entry.pagesRead) \((entry.unit ?? .pages).name)" : (entry.isQuote == true ? "Alıntı" : "Not")
+    }
+
     private func row(_ entry: ReadingEntry) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("\(entry.pagesRead) sayfa")
+                Text(amountText(entry))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)
                 Text(entry.date.shortTurkishText)
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                 if let note = entry.note, !note.isEmpty {
-                    Text(note)
-                        .font(.subheadline)
+                    Text(entry.isQuote == true ? "“\(note)”" : note)
+                        .font(entry.isQuote == true ? .subheadline.italic() : .subheadline)
                         .foregroundStyle(Theme.textPrimary)
                         .padding(.top, 2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            if onDelete != nil {
-                Button { entryToDelete = entry } label: {
-                    Image(systemName: "trash")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(entry.date.shortTurkishText) tarihli \(entry.pagesRead) sayfalık girişi sil")
-            }
+            let description = "\(entry.date.shortTurkishText) tarihli " + (entry.pagesRead > 0 ? "\(entry.pagesRead) \((entry.unit ?? .pages).name)lık girişi" : "notu")
+            iconButton("pencil", label: description + " düzelt") { onEdit(entry) }
+            iconButton("trash", label: description + " sil") { entryToDelete = entry }
         }
+    }
+
+    private func iconButton(_ image: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: image)
+                .font(.subheadline)
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }

@@ -41,8 +41,20 @@ final class FirestoreServiceRoundTripTests: XCTestCase {
             startedReadingDate: Date(timeIntervalSince1970: 1_690_000_000),
             readingEntries: [
                 ReadingEntry(id: "e1", date: Date(timeIntervalSince1970: 1_690_100_000), pagesRead: 40, note: "başlangıç"),
-                ReadingEntry(id: "e2", date: Date(timeIntervalSince1970: 1_695_000_000), pagesRead: 60, note: nil)
-            ]
+                ReadingEntry(id: "e2", date: Date(timeIntervalSince1970: 1_695_000_000), pagesRead: 60, note: nil),
+                ReadingEntry(id: "e3", date: Date(timeIntervalSince1970: 1_695_100_000), pagesRead: 0, note: "alıntı", isQuote: true, unit: .minutes)
+            ],
+            startPage: 12,
+            pastReadings: [PastReading(
+                id: "p1", startedDate: Date(timeIntervalSince1970: 1_500_000_000), finishedDate: Date(timeIntervalSince1970: 1_510_000_000),
+                amount: 320, unit: .pages, rating: 4
+            )],
+            unit: .minutes,
+            durationMinutes: 700,
+            addedDate: Date(timeIntervalSince1970: 1_400_000_000),
+            tags: ["ödünç"],
+            isHidden: true,
+            queueOrder: 3
         )
     }
 
@@ -55,6 +67,7 @@ final class FirestoreServiceRoundTripTests: XCTestCase {
         let original = makeFullBook()
         let result = try XCTUnwrap(roundTrip(original))
 
+        XCTAssertEqual(result, original, "Hiçbir alan kaybolmamalı")
         XCTAssertEqual(result.id, original.id)
         XCTAssertEqual(result.title, original.title)
         XCTAssertEqual(result.authors, original.authors)
@@ -116,7 +129,7 @@ final class FirestoreServiceRoundTripTests: XCTestCase {
         let result = try XCTUnwrap(roundTrip(original))
         let entries = try XCTUnwrap(result.readingEntries)
 
-        XCTAssertEqual(entries.count, 2)
+        XCTAssertEqual(entries.count, 3)
         XCTAssertEqual(entries[0].id, "e1")
         XCTAssertEqual(entries[0].pagesRead, 40)
         XCTAssertEqual(entries[0].note, "başlangıç")

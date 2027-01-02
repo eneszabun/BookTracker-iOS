@@ -77,6 +77,21 @@ struct WelcomeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("google-sign-in")
+
+            Button("Hesap açmadan devam et", action: session.continueAsGuest)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.onHero)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("guest-mode")
+            Text("Hesapsız kullanımda kitapların yalnızca bu cihazda saklanır.")
+                .font(.footnote)
+                .foregroundStyle(Theme.onHeroSecondary)
+                .multilineTextAlignment(.center)
+            Link("Gizlilik politikası", destination: Constants.Web.privacy)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.onHero)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("privacy-policy")
         }
         .disabled(session.isWorking)
         .overlay {

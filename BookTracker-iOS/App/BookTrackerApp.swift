@@ -1,3 +1,4 @@
+import GoogleSignIn
 import SwiftUI
 
 @main
@@ -9,6 +10,10 @@ struct BookTrackerApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(sessionManager)
+                .environmentObject(AppRouter.shared)
+                .onOpenURL { url in
+                    if !GIDSignIn.sharedInstance.handle(url) { AppRouter.shared.open(url) }
+                }
         }
     }
 }

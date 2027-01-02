@@ -8,7 +8,7 @@ struct RootView: View {
         Group {
             if let account = session.account {
                 // Hesap değiştiğinde önceki kullanıcının listeleri bellekte kalmasın
-                MainTabView().id(account.uid)
+                MainTabView(account: account).id(account.uid)
             } else {
                 WelcomeView()
             }

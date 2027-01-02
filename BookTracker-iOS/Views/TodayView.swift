@@ -7,8 +7,9 @@ struct TodayView: View {
 
     @EnvironmentObject private var session: UserSessionManager
     @EnvironmentObject private var library: LibraryViewModel
-    @AppStorage(Constants.Preferences.readingGoal) private var goal = Constants.Preferences.defaultReadingGoal
+    @Binding var opensEntry: Bool
     @State private var entryBook: BookClass?
+    @State private var showsNotes = false
 
     var body: some View {
         NavigationStack {
@@ -19,6 +20,13 @@ struct TodayView: View {
             .screenBackground()
             .navigationTitle(greeting)
             .navigationDestination(for: BookClass.self) { BookDetailView(book: $0) }
+            .navigationDestination(for: BuddyReadLink.self) { BuddyReadView(id: $0.id) }
+            .navigationDestination(isPresented: $showsNotes) { NotesView() }
+        }
+        .onChange(of: opensEntry && !library.isLoading, initial: true) { _, shouldOpen in
+            guard shouldOpen else { return }
+            opensEntry = false
+            entryBook = library.currentlyReadingBooks.first
         }
         .sheet(item: $entryBook) { ReadingEntrySheet(book: $0) }
     }
@@ -43,7 +51,7 @@ struct TodayView: View {
                 .controlSize(.large)
                 .frame(maxWidth: .infinity, minHeight: 320)
         } else {
-            let stats = ReadingStats(read: library.readBooks, reading: library.currentlyReadingBooks)
+            let stats = library.stats
             VStack(alignment: .leading, spacing: 28) {
                 VStack(spacing: 12) {
                     if let current = library.currentlyReadingBooks.first {
@@ -59,7 +67,7 @@ struct TodayView: View {
 
                 VStack(spacing: 12) {
                     WeekCard(stats: stats)
-                    GoalCard(done: stats.booksThisYear.count, goal: goal, year: stats.year)
+                    GoalCard(stats: stats, goal: library.goal(for: stats.year))
                 }
                 .padding(.horizontal, Constants.UI.spacing)
 
@@ -73,7 +81,7 @@ struct TodayView: View {
                 }
 
                 if !stats.recentNotes.isEmpty {
-                    NotesSection(notes: stats.recentNotes)
+                    NotesSection(notes: stats.recentNotes) { showsNotes = true }
                         .padding(.horizontal, Constants.UI.spacing)
                 }
             }
@@ -128,7 +136,7 @@ private struct CurrentBookCard: View {
                             .foregroundStyle(Theme.onHeroSecondary)
                             .lineLimit(2)
                         Spacer(minLength: 12)
-                        if book.pageCount ?? 0 > 0 {
+                        if book.totalAmount ?? 0 > 0 {
                             ProgressLine(progress: book.progressFraction, tint: Theme.mint, track: .white.opacity(0.18))
                         }
                         Text(book.progressText)
@@ -182,7 +190,7 @@ private struct WeekCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(stats.pagesThisWeek == 0 ? "Bu hafta henüz okuma yok" : "Son 7 günde \(stats.pagesThisWeek) sayfa")
+                Text(title)
                     .font(.headline)
                     .foregroundStyle(Theme.textPrimary)
                 Text(streakText)
@@ -193,6 +201,11 @@ private struct WeekCard: View {
             if stats.pagesThisWeek > 0 { chart }
         }
         .cardStyle()
+    }
+
+    private var title: String {
+        let amounts = [(stats.pagesThisWeek, "sayfa"), (stats.minutesThisWeek, "dakika")].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }
+        return amounts.isEmpty ? "Bu hafta henüz okuma yok" : "Son 7 günde " + amounts.joined(separator: ", ")
     }
 
     private var streakText: String {
@@ -244,21 +257,22 @@ private struct WeekCard: View {
 }
 
 private struct GoalCard: View {
-    let done: Int
-    let goal: Int
-    let year: Int
+    let stats: ReadingStats
+    let goal: ReadingGoal
+
+    private var left: Int { goal.target - goal.done(in: stats) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(String(year)) hedefi: \(done) / \(goal) kitap")
+                Text("\(String(stats.year)) hedefi: \(goal.done(in: stats)) / \(goal.text(for: goal.target))")
                     .font(.headline)
                     .foregroundStyle(Theme.textPrimary)
-                Text(done >= goal ? "Hedefini tamamladın." : "Hedefe \(goal - done) kitap kaldı.")
+                Text(left <= 0 ? "Hedefini tamamladın." : "Hedefe \(goal.text(for: left)) kaldı.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
             }
-            ProgressLine(progress: Double(done) / Double(max(goal, 1)))
+            ProgressLine(progress: Double(goal.done(in: stats)) / Double(max(goal.target, 1)))
         }
         .cardStyle()
         .accessibilityElement(children: .combine)
@@ -269,26 +283,12 @@ private struct GoalCard: View {
 
 private struct NotesSection: View {
     let notes: [ReadingStats.Note]
+    let onShowAll: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Son notların")
-            ForEach(notes) { note in
-                NavigationLink(value: note.book) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(note.text)
-                            .font(.body)
-                            .foregroundStyle(Theme.textPrimary)
-                            .lineLimit(4)
-                        Text("\(note.book.title) · \(note.date.shortTurkishText)")
-                            .font(.caption)
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .cardStyle()
-                }
-                .buttonStyle(.plain)
-            }
+            SectionHeader(title: "Son notların", actionTitle: "Tümü", action: onShowAll)
+            ForEach(notes) { NoteCard(note: $0, lineLimit: 4) }
         }
     }
 }

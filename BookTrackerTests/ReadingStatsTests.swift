@@ -2,6 +2,21 @@ import XCTest
 @testable import BookTracker_iOS
 
 final class ReadingStatsTests: XCTestCase {
+    func testWidgetSnapshotAgesWithoutTheApp() throws {
+        let day: TimeInterval = 86_400, now = Date()
+        let snapshot = WidgetSnapshot(goalText: "1 / 12 kitap", goalProgress: 0.1, streak: 3, pagesToday: 20, hasReadToday: true, date: now)
+        XCTAssertEqual(snapshot.asOf(now), snapshot)
+        XCTAssertEqual(snapshot.asOf(now + day).streak, 3, "Dün okundu, seri bugün hâlâ sürdürülebilir")
+        XCTAssertEqual(snapshot.asOf(now + day).pagesToday, 0)
+        XCTAssertEqual(snapshot.asOf(now + 2 * day).streak, 0)
+
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "widget-test"))
+        WidgetSnapshot.save(snapshot, to: defaults)
+        XCTAssertEqual(WidgetSnapshot.load(from: defaults)?.goalText, "1 / 12 kitap")
+        WidgetSnapshot.save(nil, to: defaults)
+        XCTAssertNil(WidgetSnapshot.load(from: defaults))
+    }
+
     private var calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Istanbul")!
@@ -66,6 +81,46 @@ final class ReadingStatsTests: XCTestCase {
         let result = stats(read: [makeBook("a", entries: [entry])], reading: [makeBook("a", entries: [entry])], now: date(2026, 3, 1))
         XCTAssertEqual(result.totalPages, 12)
         XCTAssertEqual(result.recentNotes.map { $0.text }, ["not"])
+    }
+
+    func testRereadingKeepsEarlierYearsCount() {
+        var book = makeBook("a")
+        book.pageCount = 200
+        let first = book.finishingReading(at: date(2025, 5, 1), previousRead: nil)
+        let second = book.startingReading(at: date(2026, 2, 1)).finishingReading(at: date(2026, 3, 1), previousRead: first)
+
+        XCTAssertEqual(ReadingStats(read: [second], reading: [], year: 2025, now: date(2026, 4, 1), calendar: calendar).booksThisYear.count, 1)
+        let current = stats(read: [second], now: date(2026, 4, 1))
+        XCTAssertEqual(current.booksThisYear.count, 1)
+        XCTAssertEqual(current.rereadCount, 1)
+        XCTAssertEqual(current.totalBooks, 1)
+        XCTAssertEqual(current.totalPages, 400)
+        XCTAssertEqual(current.availableYears, [2026, 2025])
+    }
+
+    func testUnloggedPagesCountInYearButNotInStreak() {
+        var book = makeBook("a", entries: [ReadingEntry(date: date(2026, 2, 1), pagesRead: 40)])
+        book.pageCount = 160
+        let result = stats(read: [book.finishingReading(at: date(2026, 2, 3), previousRead: nil)], now: date(2026, 2, 3))
+        XCTAssertEqual(result.pagesThisYear, 160)
+        XCTAssertEqual(result.totalPages, 160)
+        XCTAssertEqual(result.pagesThisWeek, 40)
+        XCTAssertEqual(result.daysReadThisYear, 1)
+    }
+
+    func testAbandonedBookKeepsPagesAndMinutesStaySeparate() {
+        let abandoned = makeBook("a", entries: [ReadingEntry(date: date(2026, 3, 1), pagesRead: 30)])
+        var audio = makeBook("b", entries: [ReadingEntry(date: date(2026, 3, 2), pagesRead: 45, unit: .minutes)])
+        audio.unit = .minutes
+        let result = ReadingStats(read: [], reading: [audio], abandoned: [abandoned], now: date(2026, 3, 2), calendar: calendar)
+        XCTAssertEqual(result.totalPages, 30)
+        XCTAssertEqual(result.minutesThisWeek, 45)
+        XCTAssertEqual(result.streak, 2)
+    }
+
+    func testGoalKinds() {
+        let result = stats(reading: [makeBook("a", entries: [ReadingEntry(date: date(2026, 3, 1), pagesRead: 30)])], now: date(2026, 3, 1))
+        XCTAssertEqual(ReadingGoal.Kind.allCases.map { ReadingGoal(kind: $0, target: 1).done(in: result) }.sorted(), [0, 1, 30])
     }
 
     func testEmptyLibrary() {

@@ -23,8 +23,25 @@ extension BookClass {
             .trimmingCharacters(in: .whitespaces)
     }
 
-    private var titleKey: String {
-        Self.folded(title).replacingOccurrences(of: Self.editionMarkers, with: "", options: .regularExpression)
+    private static let titleKeys = NSCache<NSString, NSString>()
+
+    /// Ayraçtan sonra gelen yayınevi dizisi; rakam varsa birden çok kitaplık set olabilir
+    private static let seriesMarker = "^[^0-9]*\\b(serisi|dizisi|klasikleri|klasikler|resimli)$"
+
+    /// Aynı eserin baskılarında ortak ad. Hesabı pahalıdır, sonuç saklanır.
+    var titleKey: String {
+        let cacheKey = "\(title)\n\(authors.first ?? "")" as NSString
+        if let key = Self.titleKeys.object(forKey: cacheKey) { return key as String }
+        var name = title
+        if let separator = title.range(of: ": | - | – ", options: [.regularExpression]) {
+            let suffix = Self.folded(String(title[separator.upperBound...]))
+            if authors.contains(where: { Self.folded($0) == suffix }) || suffix.range(of: Self.seriesMarker, options: .regularExpression) != nil {
+                name = String(title[..<separator.lowerBound])
+            }
+        }
+        let key = Self.folded(name).replacingOccurrences(of: Self.editionMarkers, with: "", options: .regularExpression)
+        Self.titleKeys.setObject(key as NSString, forKey: cacheKey)
+        return key
     }
 
     /// Soyadının ilk dört harfi: "Dostoyevski", "Dostoyevsky" ve "Dostoevskij" aynı yazardır
@@ -89,6 +106,10 @@ extension BookClass {
         let best = editions.map(score).max()
         var result = editions.first { score($0) == best } ?? editions[0]
         result.otherEditions = editions.filter { $0.id != result.id }
+        // "Huzur: Modern Klasikler Dizisi" yerine eserin yalın adı
+        if let plain = editions.filter({ $0.language == result.language && $0.titleKey == result.titleKey }).map(\.title).min(by: { $0.count < $1.count }) {
+            result.title = plain
+        }
 
         if result.displayImageURL == nil {
             result.imageLinks = editions.first { $0.displayImageURL != nil }?.imageLinks
